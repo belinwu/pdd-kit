@@ -151,7 +151,7 @@ describe("PDD Kit for Atomic", () => {
     assert.match(plain[2]!, /^│ Next: Reviewers check them +│$/);
     assert.ok(plain.some(line => /^│ ▸ ● Contracts written and checked +now +│$/.test(line)), `the pointer starts on the step under way: ${plain.join("\n")}`);
     assert.ok(plain.some(line => /^│ {3}○ You approve the plan +to do +│$/.test(line)), plain.join("\n"));
-    assert.match(plain.at(-1)!, /^╰─ ↑↓ choose · Enter open · Esc close ─+╯$/);
+    assert.match(plain.at(-1)!, /^╰─ ↑↓ choose · Enter open · g graph · Esc close ─+╯$/);
     const footnote = plain.findLastIndex(line => /^│ +│$/.test(line)) + 1;
     assert.equal(plain.slice(footnote, -1).map(line => line.replace(/^│ | *│$/g, "")).join(" "), "Recorded by pdd-kit on this machine. CI's trust gate decides what's proven.", "the panel ends with the same footnote as pdd-kit tool progress show");
     assert.ok(lines.slice(footnote, -1).every(line => line.includes("<muted>")), "in the muted colour");

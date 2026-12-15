@@ -406,7 +406,7 @@ const linked = (link: Span | undefined) => link === undefined ? {} : { link };
 export const stepPlace = (entries: readonly StepEntry[]): ChatPlace | undefined => entries.findLast(recorded => recorded.chat !== undefined)?.chat;
 
 /** What a checklist ends with, in every surface: the record is pdd-kit's note of the run on this machine, not a proof of it. */
-const recordFootnote = "Recorded by pdd-kit on this machine. CI's trust gate decides what's proven.";
+export const recordFootnote = "Recorded by pdd-kit on this machine. CI's trust gate decides what's proven.";
 
 /** The checklist's title: the plan (of how many), or the inline or setup work. */
 export function checklistHeading(record: ProgressRecord): string | undefined {

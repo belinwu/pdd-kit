@@ -4,7 +4,7 @@ import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@bastani/atomic";
 import { Key, matchesKey, Text, truncateToWidth, visibleWidth } from "@bastani/atomic-tui";
-import { astGrepSummary, astGrepTool, atomicReader, progressDisplay, progressPanel, runAstGrep, sessionEnvironment, storedSessionReader, type AstGrepToolDetails, type PanelKey } from "@githubnext/pdd-kit-core";
+import { astGrepSummary, astGrepTool, atomicReader, progressDisplay, progressPanel, runAstGrep, sessionEnvironment, storedSessionReader, type AstGrepToolDetails, type PanelKey, type PanelView } from "@githubnext/pdd-kit-core";
 
 /**
  * The theme colour of each tone in the /pdd-status and /pdd-graph panels: green for done, the warning colour (the theme's orange) for the step under way, red for a
@@ -76,23 +76,31 @@ export default function pddKit(atomic: ExtensionAPI): void {
     if (ctx.hasUI) await progress.start(ctx.cwd, { setStatus: (key, text) => ctx.ui.setStatus(key, text), ...ctx.ui.theme === undefined ? {} : { paint: themePaint(ctx.ui.theme) } });
   });
 
+  const openPanel = async (ctx: Parameters<Parameters<typeof atomic.registerCommand>[1]["handler"]>[1], view: PanelView) => {
+    if (!ctx.hasUI) return;
+    await ctx.ui.custom<void>((tui, theme, _keybindings, done) => progressPanel(ctx.cwd, {
+      view,
+      requestRender: () => tui.requestRender(),
+      close: () => done(),
+      isClose: data => matchesKey(data, Key.escape) || data === "q",
+      keyOf: panelKeyOf,
+      measure: visibleWidth,
+      fit: (text, width) => truncateToWidth(text, width),
+      paint: themePaint(theme),
+      rows: () => tui.terminal.rows,
+      putInPrompt: text => ctx.ui.pasteToEditor(text),
+      readers: { atomic: storedSessionReader(atomicReader, async session => (await ctx.sessionManager.getSessionStore().load(session)).entries) },
+    }), { overlay: true });
+  };
+
   atomic.registerCommand("pdd-status", {
     description: "Show where this project's verification stands, step by step",
-    handler: async (_args, ctx) => {
-      if (!ctx.hasUI) return;
-      await ctx.ui.custom<void>((tui, theme, _keybindings, done) => progressPanel(ctx.cwd, {
-        requestRender: () => tui.requestRender(),
-        close: () => done(),
-        isClose: data => matchesKey(data, Key.escape) || data === "q",
-        keyOf: panelKeyOf,
-        measure: visibleWidth,
-        fit: (text, width) => truncateToWidth(text, width),
-        paint: themePaint(theme),
-        rows: () => tui.terminal.rows,
-        putInPrompt: text => ctx.ui.pasteToEditor(text),
-        readers: { atomic: storedSessionReader(atomicReader, async session => (await ctx.sessionManager.getSessionStore().load(session)).entries) },
-      }), { overlay: true });
-    },
+    handler: async (_args, ctx) => await openPanel(ctx, "checklist"),
+  });
+
+  atomic.registerCommand("pdd-graph", {
+    description: "Show this project's verification as a graph: each step, the path the run took and each move back",
+    handler: async (_args, ctx) => await openPanel(ctx, "graph"),
   });
 
   atomic.on("tool_execution_end", async () => {

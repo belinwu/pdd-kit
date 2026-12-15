@@ -7,7 +7,10 @@ import { chatLink, type Agent } from "./chat-place.ts";
 import { previewFound, previewSpans, previewOf, type Preview } from "./chat-preview.ts";
 import type { ChatReader } from "./chat-readers/reader.ts";
 import { planDecisions, type Decision } from "./decisions.ts";
-import { checklistRows, focusPlan, layoutRows, linePrefix, terminalStyle, progressChecklist, progressGroups, progressLine, progressNowNext, progressPercent, progressTitle, type BackendTitles, type ChecklistRow, type Openable, type ProgressGroup, type RenderStyle, type Tone } from "./render.ts";
+import { checklistRows, focusPlan, layoutRows, linePrefix, statusMark, terminalStyle, progressChecklist, progressGroups, progressLine, progressNowNext, progressPercent, progressTitle, recordFootnote, type BackendTitles, type ChecklistRow, type Openable, type ProgressGroup, type RenderStyle, type Span, type StepStatus, type Tone } from "./render.ts";
+import type { Drawing, GraphRows } from "./graph-view.ts";
+import { metroRows } from "./metro.ts";
+import { flowRows } from "./flow.ts";
 
 /** The short name people know each backend by: its title up to the first comma, such as Verus. */
 export const backendTitles = (backends: readonly ProofBackend[]): BackendTitles =>
@@ -23,7 +26,13 @@ async function registryTitles(): Promise<BackendTitles> {
 }
 
 /** What an agent integration draws: the status line, the checklist, and what is happening now and next. */
-export interface ProgressView { root: string; line: string; checklist: string[]; groups: ProgressGroup[]; title?: string; percent?: number; now?: string; nowTone?: Tone; next?: string; plan?: string }
+export interface ProgressView { root: string; line: string; checklist: string[]; groups: ProgressGroup[]; title?: string; percent?: number; now?: string; nowTone?: Tone; next?: string; plan?: string; plans?: PlanSummary[] }
+
+/** One plan in the summary a panel shows when a request has several: its slug and where it stands. */
+export interface PlanSummary { slug: string; status: StepStatus }
+
+/** Which plan a view shows instead of the one in focus, and which "+N earlier" items are open. */
+export interface ViewOptions { plan?: string; expanded?: ReadonlySet<string> }
 
 /**
  * The progress of the project `cwd` is in, as an integration draws it, or undefined when the project records none: an
@@ -34,16 +43,25 @@ export async function progressView(cwd: string, width?: number): Promise<Progres
 }
 
 /** The same, for a project whose root is already known: it reads one file and starts no program. */
-export async function progressViewAt(root: string, width?: number, style: RenderStyle = {}): Promise<ProgressView | undefined> {
-  return (await snapshot(root))?.render(width, style);
+export async function progressViewAt(root: string, width?: number, style: RenderStyle = {}, options: ViewOptions = {}): Promise<ProgressView | undefined> {
+  return (await snapshot(root, options))?.render(width, style);
+}
+
+/** Where a plan stands as a whole: done once shipped, stopped when blocked or failed, to do before its first step. */
+function planStatus(plan: PlanProgress): StepStatus {
+  if (plan.step === undefined) return "to-do";
+  if (plan.step === "ship.done") return "done";
+  return plan.step === "blocked" || plan.step === "failed" ? "stopped" : "now";
 }
 
 type RenderView = (width?: number, style?: RenderStyle) => ProgressView;
 type ShowStatus = (render: RenderView | undefined) => void;
 
-async function snapshot(root: string): Promise<{ render: RenderView; plan?: PlanProgress } | undefined> {
+async function snapshot(root: string, options: ViewOptions = {}): Promise<{ render: RenderView; plan?: PlanProgress } | undefined> {
   try {
-    const record = await readProgress(root);
+    const read = await readProgress(root);
+    const chosen = options.plan;
+    const record = chosen !== undefined && read.active?.kind !== "quick" && read.plans.some(plan => plan.slug === chosen) ? { ...read, active: { kind: "plan" as const, slug: chosen } } : read;
     if (record.plans.length === 0 && record.setup.length === 0 && record.quick === undefined) return undefined;
     // Only a backend's setup names it, so a record with none needs no titles.
     const titles = record.setup.length === 0 ? {} : await registryTitles();
@@ -54,7 +72,8 @@ async function snapshot(root: string): Promise<{ render: RenderView; plan?: Plan
       plan: record.active?.kind === "quick" || record.active?.kind === "setup" ? undefined : plan,
       render: (width, style) => ({
         root, line: progressLine(record, titles, width, style), ...tone === undefined ? {} : { nowTone: tone },
-        checklist: progressChecklist(record, titles, { footnote: true }), groups: progressGroups(record, titles),
+        checklist: progressChecklist(record, titles, { footnote: true }), groups: progressGroups(record, titles, options.expanded === undefined ? {} : { expanded: options.expanded }),
+        ...record.plans.length > 1 ? { plans: record.plans.map(entry => ({ slug: entry.slug, status: planStatus(entry) })) } : {},
         now, ...next === undefined ? {} : { next },
         ...title === undefined ? {} : { title },
         ...plan === undefined || record.active?.kind === "quick" ? {} : { percent: progressPercent(plan.step), plan: plan.slug },
@@ -201,7 +220,14 @@ export interface ProgressPanelHost {
   putInPrompt?(text: string): void;
   /** Whether the terminal shows only ASCII marks, as for TERM=dumb. */
   ascii?: boolean;
+  /** Which view the panel opens on: the checklist (/pdd-status) or the graph (/pdd-graph). `g` switches between them. */
+  view?: PanelView;
+  /** Which drawing the graph view uses while both candidates exist. Default: the metro map. */
+  drawing?: Drawing;
 }
+
+/** The panel's two views of the same items. */
+export type PanelView = "checklist" | "graph";
 
 /** A panel over the chat that shows the whole checklist, follows the record while open, and closes on Esc. */
 export interface ProgressPanel {
@@ -216,11 +242,13 @@ export const panelCloseCue = "Esc to close";
 /** The cues a panel's bottom edge names, each key with its action, in the order they are dropped on a narrow screen: last first. */
 export const panelCues = {
   list: ["↑↓ choose", "Enter open", "Esc close"],
+  checklist: ["↑↓ choose", "Enter open", "g graph", "Esc close"],
+  graph: ["↑↓ choose", "Enter open", "g checklist", "Esc close"],
   preview: ["↑↓ scroll", "p put in prompt", "Esc back"],
 } as const;
 
 /** What a panel shows: its heading (the plan and how far it is), what is happening now and next, the stages, and the plan's answered questions. */
-export interface PanelContent { heading?: string; now?: string; nowTone?: Tone; next?: string; groups: readonly ProgressGroup[]; decisions?: readonly Decision[] }
+export interface PanelContent { heading?: string; now?: string; nowTone?: Tone; next?: string; groups: readonly ProgressGroup[]; decisions?: readonly Decision[]; plans?: readonly PlanSummary[]; plan?: string }
 
 type BoxHost = Pick<ProgressPanelHost, "measure" | "fit" | "paint" | "ascii">;
 
@@ -264,15 +292,56 @@ function pointed(rows: readonly ChecklistRow[], selected: string | undefined, st
  * recorded, and each answered question, ends with a word that says whether it links to the chat; `selected` names the
  * one the pointer is on. It ends, as the printed checklist does, by saying the record is what pdd-kit noted on this machine.
  */
-export function panelRows(content: PanelContent, width: number, host: BoxHost, selected?: string): string[] {
+export function panelRows(content: PanelContent, width: number, host: BoxHost, selected?: string, listCues: readonly string[] = panelCues.list): string[] {
   const style = styleOf(host);
-  const rows = pointed(panelChecklist(content, style), selected, style);
+  const rows = [...plansRow(content, style), ...pointed(panelChecklist(content, style), selected, style)];
   const heading = `PDD Kit${content.heading === undefined ? "" : ` · ${content.heading}`}`;
   const opens = rows.some(row => row.open !== undefined);
-  const cues = opens ? panelCues.list : [panelCloseCue];
+  const cues = opens ? listCues : [panelCloseCue];
   const natural = Math.max(...layoutRows(rows.filter(row => row.kind !== "note"), style).map(line => host.measure(line)));
   const inner = Math.max(1, Math.min(Math.max(natural, host.measure(heading) + 4) + 2, width - 2));
   return boxed(host.ascii ? heading.replaceAll("·", "-") : heading, layoutRows(rows, style, Math.max(1, inner - 2)), cues.map(cue => host.ascii ? cue.replace("↑↓", "Up/Down") : cue), width, natural, host);
+}
+
+/** The drawing each candidate's name stands for. */
+export const graphDrawings: Readonly<Record<Drawing, GraphRows>> = { metro: metroRows, flow: flowRows };
+
+/** The plans a request needs, each with its mark, the shown one in bold: `plans  ✓ ledger  ● refunds  ○ payouts`. */
+function plansRow(content: PanelContent, style: RenderStyle): ChecklistRow[] {
+  if (content.plans === undefined || content.plans.length < 2) return [];
+  return [{ kind: "heading", left: [{ text: "plans", tone: "muted" }, ...content.plans.flatMap(plan => [{ text: "  " }, { text: statusMark(plan.status, style), tone: plan.status }, { text: " " }, { text: plan.slug, ...plan.slug === content.plan ? { tone: "strong" as const } : {} }])] }];
+}
+
+/** The selected item, named as the checklist names it, after the checklist's pointer: `▸ ● Reviewers agree with the contracts   now, try 2 of 5`. */
+function selectedRow(groups: readonly ProgressGroup[], selected: string | undefined, style: RenderStyle): ChecklistRow[] {
+  const item = groups.flatMap(group => group.items).find(entry => entry.key === selected);
+  if (item === undefined) return [];
+  const rows = checklistRows({ groups: [{ label: "", status: item.status, mark: item.mark, items: [item] }] }, style).filter(row => row.kind === "step");
+  return pointed(rows.map(row => ({ ...row, open: { kind: "step", key: item.key!, label: item.label, entries: item.entries ?? [] } })), selected, style).map(row => ({ ...row, left: row.left.map((span, index) => index === 0 ? span : span.text === "    " ? { text: "" } : span) }));
+}
+
+/**
+ * The progress as a graph, in the same box as the checklist: the same title, Now and Next, Set up and the record note,
+ * with `drawing` in place of the plan's stages, and below it the selected item in the checklist's own words.
+ */
+export function graphPanelRows(content: PanelContent, width: number, host: BoxHost, selected: string | undefined, drawing: Drawing): string[] {
+  const style = styleOf(host);
+  const plain = { ...style, paint: undefined } satisfies RenderStyle;
+  const planGroups = content.groups.filter(group => group.label === "Plan" || group.label === "Prove" || group.label === "Ship");
+  const otherGroups = content.groups.filter(group => !planGroups.includes(group));
+  const heading = `PDD Kit${content.heading === undefined ? "" : ` · ${content.heading}`}`;
+  const inner = Math.max(1, width - 4);
+  const top = [...plansRow(content, style), ...checklistRows({ now: content.now, ...content.nowTone === undefined ? {} : { nowTone: content.nowTone }, next: content.next, groups: otherGroups }, style)];
+  const topLines = layoutRows(top, style, inner);
+  const drawn = planGroups.length === 0 ? [] : graphDrawings[drawing]({ groups: planGroups, ...selected === undefined ? {} : { selected } }, inner, style);
+  const paintSpan = (span: Span) => span.tone === undefined || host.paint === undefined ? span.text : host.paint(span.tone, span.text);
+  const drawnLines = drawn.map(row => row.map(paintSpan).join(""));
+  const bottom = [...selectedRow(planGroups, selected, style), ...planGroups.length === 0 ? [] : [{ kind: "gap" as const, left: [] }, { kind: "note" as const, left: [{ text: recordFootnote, tone: "muted" as const }] }]];
+  const natural = Math.max(host.measure(heading) + 4, ...layoutRows(top.filter(row => row.kind !== "note"), plain).map(line => host.measure(line)), ...drawn.map(row => row.reduce((sum, span) => sum + host.measure(span.text), 0)));
+  const room = Math.max(1, Math.min(natural, inner));
+  const lines = [...topLines, ...topLines.length > 0 && drawnLines.length > 0 ? [""] : [], ...drawnLines, ...drawnLines.length > 0 ? [""] : [], ...layoutRows(bottom, style, room)];
+  const cues = panelCues.graph.map(cue => host.ascii ? cue.replace("↑↓", "Up/Down") : cue);
+  return boxed(host.ascii ? heading.replaceAll("·", "-") : heading, lines, cues, width, room, host);
 }
 
 /** A preview in a box: `scroll` lines down, as many lines as `height` holds, and the keys it takes in its bottom edge. */
@@ -299,18 +368,22 @@ export function progressPanel(cwd: string, given: ProgressPanelHost): ProgressPa
   let closed = false;
   let selected: string | undefined;
   let open: { preview: Preview; scroll: number } | undefined;
+  let view: PanelView = host.view ?? "checklist";
+  let chosenPlan: string | undefined;
+  const expanded = new Set<string>();
   const aborter = new AbortController();
   const previews = new Map<string, Preview>();
   const root = progressRoot(cwd).catch(() => cwd);
   const openables = () => panelChecklist(content).flatMap(row => row.open === undefined ? [] : [row.open]);
   const load = async () => {
     const at = await root;
-    const view = await progressViewAt(at).catch(() => undefined);
-    const decisions = view?.plan === undefined ? [] : await planDecisions(at, view.plan).catch(() => []);
+    const shown = await progressViewAt(at, undefined, {}, { ...chosenPlan === undefined ? {} : { plan: chosenPlan }, expanded }).catch(() => undefined);
+    const decisions = shown?.plan === undefined ? [] : await planDecisions(at, shown.plan).catch(() => []);
     if (closed) return;
-    content = { groups: view?.groups ?? [], ...view?.title === undefined ? {} : { heading: view.title }, ...view?.now === undefined ? {} : { now: view.now }, ...view?.nowTone === undefined ? {} : { nowTone: view.nowTone }, ...view?.next === undefined ? {} : { next: view.next }, ...decisions.length === 0 ? {} : { decisions } };
+    content = { groups: shown?.groups ?? [], ...shown?.title === undefined ? {} : { heading: shown.title }, ...shown?.now === undefined ? {} : { now: shown.now }, ...shown?.nowTone === undefined ? {} : { nowTone: shown.nowTone }, ...shown?.next === undefined ? {} : { next: shown.next }, ...decisions.length === 0 ? {} : { decisions }, ...shown?.plans === undefined ? {} : { plans: shown.plans }, ...shown?.plan === undefined ? {} : { plan: shown.plan } };
     const keys = openables().map(entry => entry.key);
-    if (selected === undefined || !keys.includes(selected)) selected = keys.findLast((key, index) => openables()[index]!.kind === "step") ?? keys[0];
+    const isMove = (key: string) => key.includes(":jump:") || key.includes(":fold:");
+    if (selected === undefined || !keys.includes(selected)) selected = keys.findLast((key, index) => openables()[index]!.kind === "step" && !isMove(key)) ?? keys[0];
     host.requestRender();
   };
   const show = async (target: Openable) => {
@@ -350,10 +423,12 @@ export function progressPanel(cwd: string, given: ProgressPanelHost): ProgressPa
   };
   const height = () => Math.max(3, host.rows?.() ?? 24);
   return {
-    render: width => open === undefined ? panelRows(content, width, host, selected) : previewRows(open.preview, width, height(), open.scroll, host),
+    render: width => open !== undefined ? previewRows(open.preview, width, height(), open.scroll, host)
+      : view === "graph" ? graphPanelRows(content, width, host, selected, host.drawing ?? "metro")
+      : panelRows(content, width, host, selected, panelCues.checklist),
     invalidate() {},
     handleInput(data) {
-      const key = host.keyOf?.(data) ?? (data === "j" ? "down" : data === "k" ? "up" : undefined);
+      const key = host.keyOf?.(data) ?? (data === "j" ? "down" : data === "k" ? "up" : data === "g" ? "switch-view" : data === "\t" ? "next-plan" : undefined);
       if (open !== undefined) {
         if (host.isClose(data)) {
           open = undefined;
@@ -384,9 +459,28 @@ export function progressPanel(cwd: string, given: ProgressPanelHost): ProgressPa
         move(key === "down" ? 1 : -1);
         return true;
       }
+      if (key === "switch-view") {
+        view = view === "checklist" ? "graph" : "checklist";
+        host.requestRender();
+        return true;
+      }
+      if (key === "next-plan") {
+        const plans = content.plans ?? [];
+        if (plans.length < 2) return false;
+        const at = plans.findIndex(plan => plan.slug === content.plan);
+        chosenPlan = plans[(at + 1) % plans.length]!.slug;
+        void load();
+        return true;
+      }
       if (key === "open") {
         const target = openables().find(entry => entry.key === selected);
         if (target === undefined) return false;
+        if (target.kind === "step" && target.key.includes(":fold:")) {
+          if (expanded.has(target.key)) expanded.delete(target.key);
+          else expanded.add(target.key);
+          void load();
+          return true;
+        }
         void show(target);
         return true;
       }
