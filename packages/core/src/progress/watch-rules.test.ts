@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { currentSelection, missingTerminal, screenWindow, spotAltQ, spotInterrupt, type WatchAction } from "./watch-rules.ts";
+import { currentSelection, missingTerminal, screenWindow, spotAltQ, spotInterrupt, spotCapitalG, spotNextPlan, spotShiftTab, spotSwitchView, type WatchAction } from "./watch-rules.ts";
 
 test("spotAltQ", () => assert.equal(spotAltQ(), "other"));
 
@@ -12,6 +12,28 @@ export function refuteAltQ(): WatchAction {
 }
 
 test("spotInterrupt", () => assert.equal(spotInterrupt(), "interrupt"));
+
+test("spotSwitchView", () => assert.equal(spotSwitchView(), "switch-view"));
+
+// pdd_refute: capital_g_switches_view
+//@ skip
+//@ ensures \result === "switch-view"
+export function refuteCapitalG(): WatchAction {
+  return spotCapitalG();
+}
+
+test("spotNextPlan", () => assert.equal(spotNextPlan(), "next-plan"));
+
+test("spotCapitalG", () => assert.equal(spotCapitalG(), "other"));
+
+test("spotShiftTab", () => assert.equal(spotShiftTab(), "other"));
+
+// pdd_refute: shift_tab_moves_to_the_next_plan
+//@ skip
+//@ ensures \result === "next-plan"
+export function refuteShiftTab(): WatchAction {
+  return spotShiftTab();
+}
 
 // pdd_refute: ctrl_c_only_closes_the_preview
 //@ skip

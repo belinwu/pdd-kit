@@ -12,8 +12,10 @@ method watchAction (key : String) returns (res : WatchAction)
   ensures ensures_3: (res = WatchAction.open ↔ key = "" ∨ key = "\n" ∨ key = esc ++ "OM" : Prop)
   ensures ensures_4: (res = WatchAction.«page-up» ↔ key = esc ++ "[5~" : Prop)
   ensures ensures_5: (res = WatchAction.«page-down» ↔ key = esc ++ "[6~" : Prop)
-  ensures ensures_6: (res = WatchAction.close ↔ key = esc ∨ key = "q" : Prop)
-  ensures ensures_7: (res = WatchAction.interrupt ↔ key = interruptKey : Prop)
+  ensures ensures_6: (res = WatchAction.«switch-view» ↔ key = "g" : Prop)
+  ensures ensures_7: (res = WatchAction.«next-plan» ↔ key = "	" : Prop)
+  ensures ensures_8: (res = WatchAction.close ↔ key = esc ∨ key = "q" : Prop)
+  ensures ensures_9: (res = WatchAction.interrupt ↔ key = interruptKey : Prop)
   do
     return Pure.watchAction key
 
@@ -50,6 +52,26 @@ method spotAltQ  returns (res : WatchAction)
   ensures ensures_1: (res = WatchAction.other : Prop)
   do
     return Pure.spotAltQ
+
+method spotSwitchView  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.«switch-view» : Prop)
+  do
+    return Pure.spotSwitchView
+
+method spotCapitalG  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.other : Prop)
+  do
+    return Pure.spotCapitalG
+
+method spotShiftTab  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.other : Prop)
+  do
+    return Pure.spotShiftTab
+
+method spotNextPlan  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.«next-plan» : Prop)
+  do
+    return Pure.spotNextPlan
 
 method spotInterrupt  returns (res : WatchAction)
   ensures ensures_1: (res = WatchAction.interrupt : Prop)

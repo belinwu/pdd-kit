@@ -21,6 +21,22 @@ prove_correct spotAltQ by
   velvet_vcgen [spotAltQ] with (expose_names)
   all_goals decide
 
+prove_correct spotSwitchView by
+  velvet_vcgen [spotSwitchView] with (expose_names)
+  all_goals decide
+
+prove_correct spotCapitalG by
+  velvet_vcgen [spotCapitalG] with (expose_names)
+  all_goals decide
+
+prove_correct spotShiftTab by
+  velvet_vcgen [spotShiftTab] with (expose_names)
+  all_goals decide
+
+prove_correct spotNextPlan by
+  velvet_vcgen [spotNextPlan] with (expose_names)
+  all_goals decide
+
 prove_correct spotInterrupt by
   velvet_vcgen [spotInterrupt] with (expose_names)
   all_goals decide

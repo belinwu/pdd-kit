@@ -9,6 +9,8 @@ inductive WatchAction where
   | open : WatchAction
   | «page-up» : WatchAction
   | «page-down» : WatchAction
+  | «switch-view» : WatchAction
+  | «next-plan» : WatchAction
   | close : WatchAction
   | interrupt : WatchAction
   | other : WatchAction
@@ -42,13 +44,19 @@ def watchAction (key : String) : WatchAction :=
           if key = "[6~" then
             WatchAction.«page-down»
           else
-            if key = esc ∨ key = "q" then
-              WatchAction.close
+            if key = "g" then
+              WatchAction.«switch-view»
             else
-              if key = interruptKey then
-                WatchAction.interrupt
+              if key = "	" then
+                WatchAction.«next-plan»
               else
-                WatchAction.other
+                if key = esc ∨ key = "q" then
+                  WatchAction.close
+                else
+                  if key = interruptKey then
+                    WatchAction.interrupt
+                  else
+                    WatchAction.other
 
 def missingTerminal (inputTTY : Bool) (outputTTY : Bool) : String :=
   if inputTTY then
@@ -78,6 +86,18 @@ def currentSelection (hasExpected : Bool) (expected : String) (actual : String) 
 
 def spotAltQ  : WatchAction :=
   watchAction "q"
+
+def spotSwitchView  : WatchAction :=
+  watchAction "g"
+
+def spotCapitalG  : WatchAction :=
+  watchAction "G"
+
+def spotShiftTab  : WatchAction :=
+  watchAction "[Z"
+
+def spotNextPlan  : WatchAction :=
+  watchAction "	"
 
 def spotInterrupt  : WatchAction :=
   watchAction ""
