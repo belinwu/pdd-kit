@@ -448,6 +448,11 @@ lean_lib SpotFileRules where
   srcDir := "src/backends/lemmascript"
   roots := #[`«spot-file-rules.types», `«spot-file-rules.def», `«spot-file-rules.proof», `«spot-file-rules.test.def»]
 
+-- src/progress/graph-rules.ts and its tests
+lean_lib GraphRules where
+  srcDir := "src/progress"
+  roots := #[`«graph-rules.types», `«graph-rules.def», `«graph-rules.spec», `«graph-rules.proof», `«graph-rules.test.def»]
+
 -- src/progress/step-rules.ts and its tests
 lean_lib StepRules where
   srcDir := "src/progress"

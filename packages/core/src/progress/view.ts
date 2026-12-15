@@ -174,7 +174,7 @@ export function progressDisplay(terminal?: ProgressTerminal): ProgressDisplay {
 }
 
 /** A key the panel acts on, as the agent's terminal reads it. */
-export type PanelKey = "up" | "down" | "open" | "page-up" | "page-down";
+export type PanelKey = "up" | "down" | "open" | "page-up" | "page-down" | "switch-view" | "next-plan";
 
 /** What a progress panel needs from the agent's terminal: how to redraw, close, read a key, and measure and style text. */
 export interface ProgressPanelHost {

@@ -145,7 +145,7 @@ describe("PDD Kit for Atomic", () => {
     await ready;
     assert.equal(options.overlay, true);
     const lines: string[] = panel.render(80);
-    const plain = lines.map(line => line.replace(/<\/?(?:b|success|accent|muted|error)>/g, ""));
+    const plain = lines.map(line => line.replace(/<\/?(?:b|success|warning|muted|error)>/g, ""));
     assert.match(plain[0]!, /^╭─ PDD Kit · refunds · 19% ─+╮$/);
     assert.match(plain[1]!, /^│ Now:  Writing and checking the contracts +│$/);
     assert.match(plain[2]!, /^│ Next: Reviewers check them +│$/);
@@ -155,7 +155,7 @@ describe("PDD Kit for Atomic", () => {
     const footnote = plain.findLastIndex(line => /^│ +│$/.test(line)) + 1;
     assert.equal(plain.slice(footnote, -1).map(line => line.replace(/^│ | *│$/g, "")).join(" "), "Recorded by pdd-kit on this machine. CI's trust gate decides what's proven.", "the panel ends with the same footnote as pdd-kit tool progress show");
     assert.ok(lines.slice(footnote, -1).every(line => line.includes("<muted>")), "in the muted colour");
-    assert.ok(lines.some(line => line.includes("<accent>●</accent> <b>Contracts written and checked</b>") && line.includes("<accent>now</accent>")), "the step under way leads in the accent colour and bold");
+    assert.ok(lines.some(line => line.includes("<warning>●</warning> <b>Contracts written and checked</b>") && line.includes("<warning>now</warning>")), "the step under way leads in the warning colour, the theme's orange, and bold");
     assert.ok(lines.some(line => line.includes("<muted>○</muted> <muted>You approve the plan</muted>")), "a step still to do recedes in the muted colour, never the fainter dim");
     assert.ok(lines.every(line => !line.includes("<dim>")));
     assert.equal(panel.handleInput("\x1b"), true);

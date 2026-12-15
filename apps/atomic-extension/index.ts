@@ -7,14 +7,14 @@ import { Key, matchesKey, Text, truncateToWidth, visibleWidth } from "@bastani/a
 import { astGrepSummary, astGrepTool, atomicReader, progressDisplay, progressPanel, runAstGrep, sessionEnvironment, storedSessionReader, type AstGrepToolDetails, type PanelKey } from "@githubnext/pdd-kit-core";
 
 /**
- * The theme colour of each tone in the /pdd-status panel: green for done, the accent for the step under way, red for a
+ * The theme colour of each tone in the /pdd-status and /pdd-graph panels: green for done, the warning colour (the theme's orange) for the step under way, red for a
  * stop, and muted (not dim, which is too faint to read) for what is still to do. A mark and a word always say the same.
  */
-const toneColours = { done: "success", now: "accent", "to-do": "muted", stopped: "error", attention: "warning", muted: "muted" } as const;
+const toneColours = { done: "success", now: "warning", "to-do": "muted", stopped: "error", attention: "warning", muted: "muted" } as const;
 
 /** A tone in the agent's theme: bold for what leads, and bold in the warning colour for what waits on the person. */
 const themePaint = (theme: { fg(color: (typeof toneColours)[keyof typeof toneColours], text: string): string; bold(text: string): string }) =>
-  (tone: keyof typeof toneColours | "strong", text: string) => tone === "strong" ? theme.bold(text) : tone === "attention" ? theme.bold(theme.fg("warning", text)) : theme.fg(toneColours[tone], text);
+  (tone: keyof typeof toneColours | "strong" | "selected", text: string) => tone === "selected" ? `\x1b[7m${theme.bold(text)}\x1b[27m` : tone === "strong" ? theme.bold(text) : tone === "attention" ? theme.bold(theme.fg("warning", text)) : theme.fg(toneColours[tone], text);
 
 /** Which of the /pdd-status panel's keys `data` is: the arrows, Enter, Page Up and Page Down. */
 const panelKeyOf = (data: string): PanelKey | undefined =>
