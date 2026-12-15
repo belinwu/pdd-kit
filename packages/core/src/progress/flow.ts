@@ -1,0 +1,322 @@
+import type { GraphContent, GraphRows } from "./graph-view.ts";
+import { armColumn, arrowLength, boxLeft, boxRow, freeColumn, halfOf, jumpFill, keptChars, railColumn, spineColumn, stopsBeside, wideFits } from "./flow-rules.ts";
+import { clockOf, milestoneShortNames, statusMark, type ProgressGroup, type ProgressItem, type RenderStyle, type Span, type Tone } from "./render.ts";
+
+/**
+ * The flow chart of /pdd-graph: the plan's milestones as boxes on one vertical spine, read top to bottom. A step is a
+ * box, `[ ✓ intent ]`, and a step that decides something is a question, `< ● reviewers? >`, whose answers are labelled
+ * exits. Every jump back into the same box shares one return line on the left. Security has its repair loop on the
+ * right and its two stops as dead ends. Below 57 columns there is no room for the return lines, and each jump is a
+ * branch under its box that names where it went. flow-rules.ts decides where each part goes.
+ */
+
+/** The milestones that decide something, drawn as questions, and the answer that leads down the spine from each. */
+const exits: Readonly<Record<number, string>> = { 2: "yes", 4: "yes", 6: "proven" };
+
+/** The milestone with the repair loop and the two stops. */
+const security = 6;
+
+/**
+ * The longest label the repair loop has while security testing stays within its ten tries, which sets where its arm
+ * stands, so the arm doesn't move as repairs happen.
+ */
+const widestRepairs = " 9 repairs ";
+
+interface Glyphs {
+  solid: string; dotted: string; up: string; upDotted: string; topLeft: string; bottomLeft: string; tee: string;
+  teeLeft: string; cross: string; topRight: string; bottomRight: string; right: string; left: string; back: string;
+  dot: string; times: string; ellipsis: string; loop?: string;
+}
+
+const unicode: Glyphs = {
+  solid: "─", dotted: "┄", up: "│", upDotted: "┊", topLeft: "┌", bottomLeft: "└", tee: "├", teeLeft: "┤", cross: "┼",
+  topRight: "┐", bottomRight: "┘", right: "▶", left: "◀", back: "↩", dot: "·", times: "×", ellipsis: "…", loop: "⟲",
+};
+
+const ascii: Glyphs = {
+  solid: "=", dotted: ".", up: "|", upDotted: ":", topLeft: "+", bottomLeft: "+", tee: "+", teeLeft: "+", cross: "+",
+  topRight: "+", bottomRight: "+", right: ">", left: "<", back: "<-", dot: "-", times: "x", ellipsis: "...",
+};
+
+/** A box of the chart: its milestone, the "+N earlier" fold after it, its jumps back, and the stage it starts. */
+interface Box { item: ProgressItem; milestone: number; fold?: ProgressItem; jumps: ProgressItem[]; stage?: ProgressGroup }
+
+/** Text placed at a column of a row. */
+interface Piece { col: number; spans: Span[] }
+
+const len = (spans: readonly Span[]) => spans.reduce((sum, span) => sum + [...span.text].length, 0);
+
+/** The pieces of a row as spans, each at its column, with spaces between them. Pieces never overlap. */
+function place(pieces: readonly Piece[]): Span[] {
+  const row: Span[] = [];
+  let at = 0;
+  for (const piece of [...pieces].sort((a, b) => a.col - b.col)) {
+    if (piece.col < at) throw new Error(`flow chart: two parts overlap at column ${piece.col}`);
+    if (piece.col > at) row.push({ text: " ".repeat(piece.col - at) });
+    row.push(...piece.spans);
+    at = piece.col + len(piece.spans);
+  }
+  return merged(row);
+}
+
+/** Spans with neighbours of one tone joined, and none empty. */
+function merged(spans: readonly Span[]): Span[] {
+  const out: Span[] = [];
+  for (const span of spans) {
+    if (span.text === "") continue;
+    const last = out.at(-1);
+    if (last !== undefined && last.tone === span.tone) out[out.length - 1] = { ...last, text: last.text + span.text };
+    else out.push({ ...span });
+  }
+  return out;
+}
+
+const span = (text: string, tone?: Tone): Span => tone === undefined ? { text } : { text, tone };
+
+/** A row cut to `width` columns, ending in an ellipsis when it is cut and there is room for one. */
+function cut(spans: readonly Span[], width: number, glyphs: Glyphs): Span[] {
+  const total = len(spans);
+  const ellipsis = [...glyphs.ellipsis].length;
+  const kept = keptChars(total, width, ellipsis);
+  if (kept === total) return [...spans];
+  const out: Span[] = [];
+  let left = kept;
+  let tone: Tone | undefined;
+  for (const piece of spans) {
+    const chars = [...piece.text];
+    if (left <= 0) break;
+    tone = piece.tone;
+    out.push(span(chars.slice(0, left).join(""), piece.tone));
+    left -= Math.min(left, chars.length);
+  }
+  if (width > ellipsis) out.push(span(glyphs.ellipsis, tone));
+  return merged(out);
+}
+
+/** The boxes of the chart in milestone order, each with the items progressGroups lists after it. */
+function boxesOf(groups: readonly ProgressGroup[]): Box[] {
+  const boxes: Box[] = [];
+  for (const group of groups) {
+    let first = true;
+    for (const item of group.items) {
+      if (item.milestone !== undefined) {
+        boxes.push({ item, milestone: item.milestone, jumps: [], ...first ? { stage: group } : {} });
+        first = false;
+      } else if (item.folded !== undefined) boxes.at(-1)!.fold = item;
+      else if (item.jump !== undefined) boxes.at(-1)!.jumps.push(item);
+    }
+  }
+  return boxes;
+}
+
+/** What draws each part of the chart in the style's symbols and tones. */
+class Painter {
+  readonly g: Glyphs;
+  readonly style: RenderStyle;
+  readonly selected: string | undefined;
+  constructor(style: RenderStyle, selected: string | undefined) {
+    this.style = style;
+    this.selected = selected;
+    this.g = style.ascii ? ascii : unicode;
+  }
+
+  tone(item: ProgressItem, tone: Tone | undefined): Tone | undefined {
+    return item.key !== undefined && item.key === this.selected ? "selected" : tone;
+  }
+
+  stage(group: ProgressGroup): Span[] {
+    return [span(statusMark(group.status, this.style), group.status), span(" "), span(group.label, "strong")];
+  }
+
+  box(box: Box): Span[] {
+    const { item } = box;
+    const question = exits[box.milestone] !== undefined;
+    const bracket: Tone = item.status === "now" ? "now" : "muted";
+    const name = item.status === "now" ? "strong" : item.status === "to-do" ? "muted" : undefined;
+    return [
+      span(question ? "< " : "[ ", bracket), span(statusMark(item.status, this.style), item.status), span(" "),
+      span(`${milestoneShortNames[box.milestone]}${question ? "?" : ""}`, this.tone(item, name)), span(question ? " >" : " ]", bracket),
+    ];
+  }
+
+  /** The facts beside a box: its tries, and how often it was redone. */
+  note(box: Box): Span[] {
+    const { item } = box;
+    const facts: Span[] = [];
+    if (item.tries !== undefined) {
+      const counting = item.status === "now";
+      const words = counting && this.g.loop !== undefined && box.milestone !== security ? item.tries.replace(/^try /, `${this.g.loop} `) : item.tries;
+      facts.push(span(words, counting ? "now" : "muted"));
+    }
+    if (item.redone !== undefined) facts.push(span(`redone ${this.g.times}${item.redone}`, "muted"));
+    return facts.flatMap((fact, index) => index === 0 ? [fact] : [span(", ", "muted"), fact]);
+  }
+
+  /** The answer a jump back takes out of its box: no, from a question that can refuse, else an edit. */
+  word(box: Box): string {
+    return box.milestone === 2 || box.milestone === 4 ? "no" : "edit";
+  }
+
+  stamp(jump: ProgressItem): Span {
+    const clock = clockOf(jump.jump!.at);
+    return span(clock === "" ? this.g.back : `${this.g.back} ${clock}`, this.tone(jump, "done"));
+  }
+
+  fold(fold: ProgressItem): Span {
+    return span(`+${fold.folded} earlier`, this.tone(fold, "muted"));
+  }
+
+  repairs(box: Box): string {
+    const repairs = box.item.repairs ?? 0;
+    return repairs === 0 ? "repair" : `${repairs} repair${repairs === 1 ? "" : "s"}`;
+  }
+
+  /** Which stop the run ended in, when security testing stopped it. */
+  stopped(box: Box): string | undefined {
+    if (box.item.status !== "stopped") return undefined;
+    return box.item.entries?.at(-1)?.step;
+  }
+
+  line(count: number, solid: boolean): string {
+    return (solid ? this.g.solid : this.g.dotted).repeat(Math.max(0, count));
+  }
+}
+
+/** Whether the run reached the box after `index`: the spine down to it is travelled. */
+const reached = (boxes: readonly Box[], index: number) => boxes[index + 1] !== undefined && boxes[index + 1]!.item.status !== "to-do";
+
+/** The chart with a return line for each box jumped back to, or undefined when it doesn't fit `width`. */
+function wideRows(boxes: readonly Box[], width: number, paint: Painter): Span[][][] | undefined {
+  const { g } = paint;
+  const isAscii = paint.style.ascii === true;
+  const jumps = boxes.flatMap(box => box.jumps);
+  const targets = [...new Set(jumps.map(jump => jump.jump!.to))].sort((a, b) => a - b);
+  const rank = new Map(targets.map((target, index) => [target, index]));
+  const lastInto = new Map(jumps.map((jump, index) => [jump.jump!.to, index]));
+  const free = freeColumn(targets.length, isAscii);
+  const rail = (target: number) => railColumn(rank.get(target)!, isAscii);
+  const jumpLabel = (box: Box, jump: ProgressItem): Span[] => [span(` ${paint.word(box)}: `, "done"), paint.stamp(jump), span(" ", "done")];
+  const foldLabel = (fold: ProgressItem): Span[] => [span(" "), paint.fold(fold)];
+  const labels = boxes.flatMap(box => [...box.fold === undefined ? [] : [len(foldLabel(box.fold))], ...box.jumps.map(jump => len(jumpLabel(box, jump)))]);
+  const half = Math.max(...boxes.map(box => halfOf(len(paint.box(box)))));
+  const axis = spineColumn(width, isAscii, targets.length, Math.max(0, ...labels), half);
+  // The return lines that pass a row of box `index`'s part, `drawn` jumps in: those into a box above, or into this one
+  // below its own row, with a jump still to come.
+  const passing = (index: number, drawn: number, own: boolean) =>
+    targets.filter(target => (target < index || (own && target === index)) && lastInto.get(target)! >= drawn);
+  const rails = (targetsShown: readonly number[]): Piece[] => targetsShown.map(target => ({ col: rail(target), spans: [span(g.up, "done")] }));
+  let drawn = 0;
+  const sections = boxes.map((box, index): Span[][] => {
+    const rows: Piece[][] = [];
+    const shape = paint.box(box);
+    const left = boxLeft(axis, len(shape), free);
+    const right = left + len(shape);
+    const note = paint.note(box);
+    const looped = (box.item.repairs ?? 0) > 0;
+    const loopTone: Tone = looped ? "done" : "muted";
+    const repairWords = ` ${paint.repairs(box)} `;
+    const arm = box.milestone === security ? armColumn(axis, right, Math.max([...repairWords].length, [...widestRepairs].length)) : undefined;
+    const armPiece = (): Piece[] => arm === undefined ? [] : [{ col: arm, spans: [span(looped ? g.up : g.upDotted, loopTone)] }];
+    const head: Piece[] = [...rails(passing(index, drawn, false)), { col: left, spans: shape }];
+    if (box.stage !== undefined) head.push({ col: 0, spans: paint.stage(box.stage) });
+    if (rank.has(index)) head.push({ col: rail(index), spans: [span(`${g.topLeft}${g.solid.repeat(arrowLength(rail(index), left))}${g.right}`, "done")] });
+    if (arm !== undefined) head.push({ col: right, spans: [span(`${g.left}${paint.line(arm - right - 1, looped)}${g.topRight}`, loopTone)] });
+    if (note.length > 0) head.push({ col: (arm ?? right) + 2, spans: note });
+    rows.push(head);
+    if (box.fold !== undefined) rows.push([...rails(passing(index, drawn, true)), { col: free, spans: foldLabel(box.fold) }, { col: axis, spans: [span(g.up, "done")] }, ...armPiece()]);
+    box.jumps.forEach((jump, k) => {
+      const target = jump.jump!.to;
+      const others = passing(index, drawn, true).filter(other => other !== target);
+      const crossing = new Set(others.filter(other => rail(other) > rail(target)).map(rail));
+      let across = lastInto.get(target) === drawn ? g.bottomLeft : g.tee;
+      for (let col = rail(target) + 1; col < free; col++) across += crossing.has(col) ? g.cross : g.solid;
+      const label = jumpLabel(box, jump);
+      const end = index === boxes.length - 1 && k === box.jumps.length - 1 ? g.bottomRight : g.teeLeft;
+      rows.push([
+        ...rails(others.filter(other => rail(other) < rail(target))),
+        { col: rail(target), spans: [span(across, "done")] },
+        { col: free, spans: [...label, span(`${g.solid.repeat(jumpFill(axis, free, len(label)))}${end}`, "done")] },
+        ...armPiece(),
+      ]);
+      drawn++;
+    });
+    if (arm !== undefined) {
+      const passed = rails(passing(index, drawn, true));
+      rows.push([...passed, { col: axis, spans: [span(`${g.tee}${paint.line(1, looped)}${repairWords}${paint.line(arm - axis - 2 - [...repairWords].length, looped)}${g.bottomRight}`, loopTone)] }]);
+      const stop = paint.stopped(box);
+      const stopTone = (outcome: string): Tone => stop === outcome ? "stopped" : "muted";
+      const stopLine = (outcome: string, count: number) => paint.line(count, stop === outcome);
+      const blocked = `blocked ${g.dot} stop`;
+      const failed = `failed ${g.dot} stop`;
+      const leftStop = [span(`${blocked} ${g.left}${stopLine("blocked", 3)}`, stopTone("blocked"))];
+      if (stopsBeside(width, axis, free, len(leftStop))) {
+        rows.push([...passed, { col: axis - len(leftStop), spans: [...leftStop, span(g.cross, stop === undefined ? "muted" : "stopped"), span(`${stopLine("failed", 3)}${g.right} ${failed}`, stopTone("failed"))] }]);
+      } else {
+        for (const [outcome, words] of [["blocked", blocked], ["failed", failed]] as const) {
+          rows.push([...passed, { col: axis, spans: [span(`${g.tee}${stopLine(outcome, 1)}${g.right} ${words}`, stopTone(outcome))] }]);
+        }
+      }
+    }
+    if (index < boxes.length - 1) {
+      const travelled = reached(boxes, index);
+      const exit = exits[box.milestone] === undefined ? "" : ` ${exits[box.milestone]}`;
+      rows.push([...rails(passing(index, drawn, true)), { col: axis, spans: [span(`${travelled ? g.up : g.upDotted}${exit}`, travelled ? "done" : "muted")] }]);
+    }
+    return rows.map(place);
+  });
+  return wideFits(width, isAscii, sections.flat().map(len)) ? sections : undefined;
+}
+
+/** The chart without return lines: each jump is a branch under its box that names the box it went back to. */
+function branchRows(boxes: readonly Box[], width: number, paint: Painter): Span[][][] {
+  const { g } = paint;
+  return boxes.map((box, index) => {
+    const rows: Span[][] = [];
+    const last = index === boxes.length - 1;
+    if (box.stage !== undefined) rows.push(paint.stage(box.stage));
+    rows.push(paint.box(box));
+    const note = paint.note(box);
+    if (note.length > 0) rows.push(note);
+    if (box.fold !== undefined) rows.push([span(`${box.jumps.length === 0 && last ? g.bottomLeft : g.tee}${g.solid} `, "done"), paint.fold(box.fold)]);
+    box.jumps.forEach((jump, k) => {
+      const joint = last && k === box.jumps.length - 1 ? g.bottomLeft : g.tee;
+      rows.push([span(`${joint}${g.solid} ${paint.word(box)} ${g.solid}${g.right} `, "done"), paint.stamp(jump), span(` to ${milestoneShortNames[jump.jump!.to]}`, "done")]);
+    });
+    if (box.milestone === security) {
+      const looped = (box.item.repairs ?? 0) > 0;
+      rows.push([span(`${g.tee}${paint.line(1, looped)} ${paint.repairs(box)} ${paint.line(1, looped)}${g.right} try again`, looped ? "done" : "muted")]);
+      const stop = paint.stopped(box);
+      for (const outcome of ["blocked", "failed"]) {
+        rows.push([span(`${g.tee}${paint.line(1, stop === outcome)} ${outcome} ${paint.line(1, stop === outcome)}${g.right} stop`, stop === outcome ? "stopped" : "muted")]);
+      }
+    }
+    if (!last) {
+      const travelled = reached(boxes, index);
+      const exit = exits[box.milestone] === undefined ? "" : ` ${exits[box.milestone]}`;
+      rows.push([span(`${travelled ? g.up : g.upDotted}${exit}`, travelled ? "done" : "muted")]);
+    }
+    return rows.map(row => cut(merged(row), width, g));
+  });
+}
+
+/**
+ * The flow chart's rows for a plan's groups, each within `width` columns: with a return line on the left for each box
+ * jumped back to when the width has room, else with each jump as a named branch under its box.
+ */
+export const flowRows: GraphRows = (content: GraphContent, width: number, style: RenderStyle): Span[][] => {
+  const boxes = boxesOf(content.groups);
+  if (boxes.length === 0) return [];
+  const paint = new Painter(style, content.selected);
+  const wide = wideRows(boxes, width, paint);
+  const sections = wide ?? branchRows(boxes, width, paint);
+  // The row each box goes on, from the rows each part of the chart takes: the box leads its part, after its stage tag
+  // when the jumps are branches.
+  const heights = sections.map(section => section.length);
+  const rows: Span[][] = [];
+  sections.forEach((section, index) => {
+    const lead = wide === undefined && boxes[index]!.stage !== undefined ? 1 : 0;
+    const start = boxRow(heights, index, lead) - lead;
+    section.forEach((row, k) => { rows[start + k] = row; });
+  });
+  return rows;
+};
