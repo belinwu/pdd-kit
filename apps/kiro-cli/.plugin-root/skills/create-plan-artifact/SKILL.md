@@ -48,8 +48,9 @@ and asks one question: "Is this what my code must do?" Every word of it, and all
    or tools that produced it belong in the hand-off. A decision reads as the behavior it chose.
 8. **Tests kept back stay out.** A test or a mutant a reviewer keeps back to check the proof later stays unseen
    until approved; the hand-off says how many.
-9. **Writing comes before building.** Writing changes the plan alone; the build writes proofs. Before the formal
-   source exists, mark code `// proposed` and formal parts "Not written yet".
+9. **Write from the target modules.** Use the signatures and contracts `pdd-plan` put there, even for new
+   functions. Leave implementation and proofs to `pdd-prove`. For a request for the readable plan alone,
+   change only the plan. Before the formal source exists, mark code `// proposed` and formal parts "Not written yet".
 
 ## The shape
 
@@ -90,7 +91,9 @@ its scenario. A plan that fails it isn't ready to prove.
 3. Follow [references/writing.md](references/writing.md) and [pdd-voice](../pdd-voice/SKILL.md).
 4. For concurrent or shared state, read [references/concurrency.md](references/concurrency.md) first.
 5. Write `.pdd-kit/plans/<slug>/plan.md`, or the path the person asked for, with each link to code at a commit on
-   the repository's host (GitHub, Azure DevOps `version=GC<sha>`, GitLab, Bitbucket).
+   the repository's host (GitHub, Azure DevOps `version=GC<sha>`, GitLab, Bitbucket). If no commit holds the
+   new lines yet, link the local files and name the symbols in the draft. Keep it a draft until you can pin
+   the links to the matching commit. Don't invent a commit or commit changes without permission.
 6. Read it as a newcomer, check the list below, and hand back its path with promises, open items, assumptions, and exclusions.
 
 ## Revising a plan
@@ -113,7 +116,8 @@ meant?" (60 characters or less; cover behavior, conditions, scope and trust limi
 these choices: **Matches my intent**, **Change the intent** (name the promise to change), **Explain or
 simplify** (another example or a diagram, with the same promises), **Review the formal spec**. Ask it in the
 chat, or with your agent's question prompt when it has one, and record the answer in the plan folder's
-`decisions.md`. When nobody can answer,
+`decisions.md`. After the answer, follow `pdd-plan`’s [progress handoff](../pdd-plan/SKILL.md#after-an-answer)
+before continuing. Saving a decision doesn't advance the bar. When nobody can answer,
 leave the review open and say so in the hand-off; the plan stays labelled not reviewed, and work goes on.
 "This makes sense" is comprehension, not confirmation. Once the engineer confirms, the plan is the
 specification of record: when code or formal text later disagrees with it, report the disagreement and keep
@@ -133,8 +137,8 @@ the plan's wording is wrong, offer a one-line fix, and edit the plan when asked.
 
 1. Are the `#` sections present, in order: Summary, Entrypoints, Glossary, each entrypoint numbered?
 2. Is the Summary its two bullets, each entrypoint's entry its Description word for word?
-3. Is each entrypoint itself specified and proven? Its own fold shows its linked full signature and whole
-   contract, and each outside call is a trusted piece.
+3. Does the plan specify each entrypoint itself and say what remains unproven? Its own fold shows its
+   linked full signature and whole contract, and each outside call is a trusted piece.
 4. Is each invariant a closed fold under its entrypoint's `### Invariants`, titled with one plain sentence, opening
    with a diagram that fits its rule?
 5. Does every promise the engineer gave have an invariant: formally checked, tested, or trusted?

@@ -98,6 +98,10 @@ lean_lib CommitLinkRules where
   roots := #[`«commit-link-rules.types», `«commit-link-rules.def», `«commit-link-rules.spec», `«commit-link-rules.proof»,
     `«commit-link-rules.test.def»]
 
+lean_lib CompletionDelay where
+  srcDir := "src/progress"
+  roots := #[`«completion-delay.types», `«completion-delay.def», `«completion-delay.proof», `«completion-delay.test.types», `«completion-delay.test.def», `«completion-delay.test.proof»]
+
 -- src/plans/contract-name-rules.ts and its tests
 lean_lib ContractNameRules where
   srcDir := "src/plans"
@@ -373,6 +377,10 @@ lean_lib ReleaseRules where
 lean_lib ReplayRules where
   srcDir := "src/backends/tla"
   roots := #[`«replay-rules.types», `«replay-rules.def», `«replay-rules.proof», `«replay-rules.test.types», `«replay-rules.test.def», `«replay-rules.test.proof»]
+
+lean_lib ReviewMessage where
+  srcDir := "src/progress"
+  roots := #[`«review-message.types», `«review-message.def», `«review-message.proof», `«review-message.test.types», `«review-message.test.def», `«review-message.test.proof»]
 
 -- src/backends/route-rules.ts and its tests
 lean_lib RouteRules where
