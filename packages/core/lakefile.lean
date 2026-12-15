@@ -453,6 +453,11 @@ lean_lib GraphRules where
   srcDir := "src/progress"
   roots := #[`«graph-rules.types», `«graph-rules.def», `«graph-rules.spec», `«graph-rules.proof», `«graph-rules.test.def»]
 
+-- src/progress/flow-rules.ts and its tests
+lean_lib FlowRules where
+  srcDir := "src/progress"
+  roots := #[`«flow-rules.types», `«flow-rules.def», `«flow-rules.spec», `«flow-rules.proof», `«flow-rules.test.def»]
+
 -- src/progress/step-rules.ts and its tests
 lean_lib StepRules where
   srcDir := "src/progress"
