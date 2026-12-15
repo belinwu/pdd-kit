@@ -1,6 +1,297 @@
-import type { GraphRows } from "./graph-view.ts";
-import { milestoneShortNames, statusMark } from "./render.ts";
+import type { GraphContent, GraphRows } from "./graph-view.ts";
+import { tryCaps } from "./progress-rules.ts";
+import { clockOf, milestoneShortNames, statusMark, type ProgressGroup, type ProgressItem, type RenderStyle, type Span, type StepStatus, type Tone } from "./render.ts";
+import { column, cutKeep, fitsWidth, gap, labelRoom, perRowChoice, perRowChoices, rowLength, runsLeft, shownWidth, stationsPerRow, stubRoom, tagShowsCount, trackLabelStart, trackLabelWidth, turnAt, turnColumn } from "./metro-rules.ts";
 
-/** A placeholder until the drawing lands: one line for each item, in order. */
-export const metroRows: GraphRows = (content, width, style) =>
-  content.groups.flatMap(group => group.items).map(item => [{ text: `${statusMark(item.status, style)} ${item.milestone === undefined ? item.label : milestoneShortNames[item.milestone]}`.slice(0, Math.max(1, width)), ...item.key !== undefined && item.key === content.selected ? { tone: "selected" as const } : { tone: item.status } }]);
+/** The characters a map is drawn with, in Unicode or ASCII. Only the symbols differ between the two. */
+interface Glyphs {
+  solid: string; dotted: string; up: string; upDotted: string; back: string; forth: string; down: string; ellipsis: string;
+  trackLeft: string; trackRight: string;
+  turnRight: [string, string]; turnRightDotted: [string, string]; turnLeft: [string, string]; turnLeftDotted: [string, string];
+  marks: Record<StepStatus, string>; jump: string; dot: string; times: string; loop: string; repair: string;
+}
+
+const unicode: Glyphs = {
+  solid: "━", dotted: "┄", up: "┃", upDotted: "┊", back: "◀", forth: "▶", down: "▼", ellipsis: "…",
+  trackLeft: "┏", trackRight: "┓",
+  turnRight: ["┓", "┛"], turnRightDotted: ["╮", "╯"], turnLeft: ["┏", "┗"], turnLeftDotted: ["╭", "╰"],
+  marks: { done: "✓", now: "●", "to-do": "○", stopped: "✗" }, jump: "↩ ", dot: " · ", times: "×", loop: "⟲ ", repair: "⇄ ",
+};
+
+const ascii: Glyphs = {
+  solid: "=", dotted: "-", up: "|", upDotted: ":", back: "<", forth: ">", down: "v", ellipsis: ".",
+  trackLeft: "+", trackRight: "+",
+  turnRight: ["+", "+"], turnRightDotted: ["+", "+"], turnLeft: ["+", "+"], turnLeftDotted: ["+", "+"],
+  marks: { done: "x", now: "*", "to-do": "o", stopped: "!" }, jump: "<- ", dot: " - ", times: "x", loop: "", repair: "",
+};
+
+const columns = (text: string) => [...text].length;
+
+/** `text` cut to `room` columns by metro-rules.ts's cutKeep, ending in an ellipsis when cut. */
+function cut(text: string, room: number, glyphs: Glyphs): string {
+  const length = columns(text);
+  const keep = cutKeep(length, room);
+  if (keep === length) return text;
+  return room >= 1 ? `${[...text].slice(0, keep).join("")}${glyphs.ellipsis}` : "";
+}
+
+/** Spans cut together to `room` columns, the last span shown ending in an ellipsis when cut. */
+function cutSpans(spans: readonly Span[], room: number, glyphs: Glyphs): Span[] {
+  const whole = spans.map(span => span.text).join("");
+  const shown = cut(whole, room, glyphs);
+  if (shown === whole) return [...spans];
+  const out: Span[] = [];
+  let left = [...shown];
+  for (const span of spans) {
+    if (left.length === 0) break;
+    const take = left.slice(0, columns(span.text));
+    left = left.slice(take.length);
+    out.push(toned(take.join(""), span.tone));
+  }
+  return out;
+}
+
+const toned = (text: string, tone: Tone | undefined): Span => tone === undefined ? { text } : { text, tone };
+
+/** A milestone of the plan drawn as a station: its item, its label and the notes under it. */
+interface Station { item: ProgressItem; label: string; notes: Span[] }
+
+/** A move back drawn above the station it left: a side track or a stub, or the "+N earlier" fold of its oldest moves. */
+interface Move { from: number; item: ProgressItem; to?: number; clock?: string; when: number }
+
+/** A stage's tag above its first station: the stage's mark and name, and its count when there's room. */
+interface Tag { station: number; name: string; bare: Span[]; count: Span }
+
+/** How a loop milestone counts its tries: the reviewers' rounds or the security tests. */
+const loopCaps: Readonly<Record<number, number>> = { 2: tryCaps.review, 6: tryCaps.attack };
+
+/** The notes under a station: its tries, how often it was redone, its repairs, and "may stop" under security testing. */
+function notesOf(item: ProgressItem, glyphs: Glyphs, style: RenderStyle): Span[] {
+  const notes: Span[] = [];
+  const milestone = item.milestone!;
+  const cap = loopCaps[milestone];
+  const loop = style.ascii ? item.tries : item.tries?.replace(/^try /, "");
+  if (loop !== undefined) notes.push(toned(`${glyphs.loop}${loop}`, item.status === "now" ? "now" : "muted"));
+  else if (cap !== undefined && item.status === "to-do") notes.push(toned(`${glyphs.loop}up to ${cap}`, "muted"));
+  if (item.redone !== undefined) notes.push(toned(`redone ${glyphs.times}${item.redone}`, "muted"));
+  if (item.repairs !== undefined) notes.push(toned(`${glyphs.repair}${item.repairs} repair${item.repairs === 1 ? "" : "s"}`, "muted"));
+  if (milestone === 6 && (item.status === "to-do" || item.status === "now")) notes.push(toned("may stop", "muted"));
+  return notes;
+}
+
+const labelTone: Record<StepStatus, Tone | undefined> = { done: undefined, now: "strong", "to-do": "muted", stopped: undefined };
+
+/** The Plan, Prove and Ship groups read as stations, the moves back out of each, and each stage's tag. */
+function readGroups(groups: readonly ProgressGroup[], glyphs: Glyphs, style: RenderStyle) {
+  const stations: Station[] = [];
+  const moves: Move[] = [];
+  const tags: Tag[] = [];
+  for (const group of groups) {
+    let tagged = false;
+    for (const item of group.items) {
+      if (item.milestone !== undefined) {
+        if (!tagged && group.total !== undefined) {
+          tags.push({ station: stations.length, name: group.label, bare: [toned(style.ascii ? statusMark(group.status, style) : group.mark, group.status), { text: " " }, toned(group.label, "strong")], count: toned(`  ${group.done} of ${group.total} done`, "muted") });
+          tagged = true;
+        }
+        stations.push({ item, label: milestoneShortNames[item.milestone]!, notes: notesOf(item, glyphs, style) });
+      } else if (stations.length > 0 && (item.jump !== undefined || item.folded !== undefined)) {
+        const from = stations.length - 1;
+        if (item.jump === undefined) moves.push({ from, item, when: Number.NEGATIVE_INFINITY });
+        else moves.push({ from, item, to: item.jump.to, clock: clockOf(item.jump.at), when: Date.parse(item.jump.at) });
+      }
+    }
+  }
+  for (const move of moves) if (move.to !== undefined) move.to = stations.findIndex(station => station.item.milestone === move.to);
+  return { stations, moves: moves.filter(move => move.to !== -1), tags };
+}
+
+/** Text placed on the map: where it starts, its line, and its spans. */
+interface Placed { x: number; y: number; spans: Span[] }
+
+/** The map's characters, line by line, each a list of cells with their tone. */
+class Canvas {
+  private readonly lines = new Map<number, { char: string; tone: Tone | undefined }[]>();
+  last = -1;
+
+  put(x: number, y: number, text: string, tone: Tone | undefined): void {
+    const line = this.lines.get(y) ?? [];
+    [...text].forEach((char, k) => {
+      while (line.length <= x + k) line.push({ char: " ", tone: undefined });
+      if (char !== " " || line[x + k]!.char === " ") line[x + k] = { char, tone };
+    });
+    this.lines.set(y, line);
+    this.last = Math.max(this.last, y);
+  }
+
+  place({ x, y, spans }: Placed): void {
+    let at = x;
+    for (const span of spans) {
+      this.put(at, y, span.text, span.tone);
+      at += columns(span.text);
+    }
+  }
+
+  /** The lines as spans, each cut to `width` columns by metro-rules.ts's shownWidth. */
+  rows(width: number): Span[][] {
+    const rows: Span[][] = [];
+    for (let y = 0; y <= this.last; y++) {
+      const cells = this.lines.get(y) ?? [];
+      const blank = (end: number) => end > 0 && cells[end - 1]!.char === " " && cells[end - 1]!.tone !== "selected";
+      let natural = cells.length;
+      while (blank(natural)) natural--;
+      let shown = shownWidth(natural, width);
+      while (blank(shown)) shown--;
+      const spans: Span[] = [];
+      for (const cell of cells.slice(0, shown)) {
+        const previous = spans.at(-1);
+        if (previous !== undefined && previous.tone === cell.tone) previous.text += cell.char;
+        else spans.push(toned(cell.char, cell.tone));
+      }
+      rows.push(spans);
+    }
+    return rows;
+  }
+}
+
+/** Where each station stands with `perRow` stations a row: its row and its slot, in the order the run reaches them. */
+function placeStations(count: number, perRow: number) {
+  const rows: number[][] = [];
+  const rowOf: number[] = [];
+  const slotOf: number[] = [];
+  let start = 0;
+  while (start < count) {
+    const length = rowLength(start, count, perRow);
+    const row: number[] = [];
+    for (let slot = 0; slot < length; slot++) {
+      rowOf.push(rows.length);
+      slotOf.push(slot);
+      row.push(start + slot);
+    }
+    rows.push(row);
+    start += length;
+  }
+  const at = (station: number) => column(slotOf[station]!, perRow, runsLeft(rowOf[station]!));
+  return { rows, rowOf, at };
+}
+
+const spanColumns = (spans: readonly Span[]) => spans.reduce((sum, span) => sum + columns(span.text), 0);
+
+/**
+ * The metro map (§5.5 of the /pdd-graph design): each milestone a station on one line that snakes down the map, each
+ * move back a side track above its row or a stub above the station it left, and each loop a note under its station.
+ * metro-rules.ts decides every position and room.
+ */
+export const metroRows: GraphRows = (content: GraphContent, width: number, style: RenderStyle) => {
+  const glyphs = style.ascii ? ascii : unicode;
+  const { stations, moves, tags } = readGroups(content.groups, glyphs, style);
+  if (stations.length === 0) return [];
+  const room = labelRoom(width);
+  const longRoom = stubRoom(width);
+  const selected = (item: ProgressItem) => item.key !== undefined && item.key === content.selected;
+  const labels = stations.map(station => cut(station.label, room, glyphs));
+  const notes = stations.map(station => station.notes.map(note => toned(cut(note.text, room, glyphs), note.tone)));
+  const bareTags = tags.map(tag => cutSpans(tag.bare, room, glyphs));
+  const stubText = (move: Move) => move.to === undefined
+    ? cut(`+${move.item.folded} earlier`, longRoom, glyphs)
+    : cut(`${glyphs.jump}to ${stations[move.to]!.label}${glyphs.dot}${move.clock}`, longRoom, glyphs);
+  const widest = (station: number) => Math.max(1, columns(labels[station]!), ...notes[station]!.map(note => columns(note.text)));
+
+  const layoutFor = (perRow: number) => {
+    const placed = placeStations(stations.length, perRow);
+    const crosses = (move: Move) => move.to === undefined || placed.rowOf[move.from] !== placed.rowOf[move.to];
+    const ends = [
+      ...stations.map((_, station) => placed.at(station) + widest(station)),
+      ...tags.map((tag, k) => placed.at(tag.station) + Math.max(spanColumns(bareTags[k]!), Math.min(room, columns(tag.name) + 4))),
+      ...moves.filter(crosses).map(move => placed.at(move.from) + columns(stubText(move))),
+    ];
+    const turn = turnColumn(ends);
+    return { ...placed, crosses, turn, fits: fitsWidth(turn, width) };
+  };
+  const fits: boolean[] = [];
+  for (let j = 0; j < perRowChoices; j++) fits.push(layoutFor(perRowChoice(j)).fits);
+  const perRow = stationsPerRow(fits);
+  const { rows, at, crosses, turn } = layoutFor(perRow);
+
+  const canvas = new Canvas();
+  const reached = (station: number) => stations[station]!.item.status !== "to-do";
+  const lineTone = (station: number): Tone => reached(station) ? "done" : "muted";
+  const order = (a: Move, b: Move) => a.when - b.when;
+  let y = 0;
+  let previousLine = 0;
+  rows.forEach((row, r) => {
+    const leftward = runsLeft(r);
+    if (r > 0) y++;
+    const rowTags = tags.map((tag, k) => ({ tag, bare: bareTags[k]! })).filter(({ tag }) => row.includes(tag.station));
+    if (rowTags.length > 0) {
+      const xs = rowTags.map(({ tag }) => at(tag.station));
+      for (const { tag, bare } of rowTags) {
+        const x = at(tag.station);
+        const nextTag = Math.min(turn, ...xs.filter(other => other > x));
+        const withCount = bare.length === tag.bare.length && tagShowsCount(x, spanColumns(bare), columns(tag.count.text), nextTag, turn);
+        canvas.place({ x, y, spans: withCount ? [...bare, tag.count] : bare });
+      }
+      y++;
+    }
+    const rowMoves = moves.filter(move => row.includes(move.from));
+    for (const move of rowMoves.filter(move => move.to === undefined)) {
+      canvas.place({ x: at(move.from), y, spans: [toned(stubText(move), selected(move.item) ? "selected" : "muted")] });
+      y++;
+    }
+    for (const move of rowMoves.filter(move => move.to !== undefined && !crosses(move)).sort(order)) {
+      const a = Math.min(at(move.from), at(move.to!));
+      const b = Math.max(at(move.from), at(move.to!));
+      const label = style.ascii ? ` <-${move.clock} ` : ` ${glyphs.jump}${move.clock} `;
+      const shown = trackLabelWidth(a, b, columns(label));
+      const start = trackLabelStart(a, b, shown);
+      canvas.put(a, y, `${glyphs.trackLeft}${glyphs.solid.repeat(start - a - 1)}`, "done");
+      canvas.put(start, y, cut(label, shown, glyphs), selected(move.item) ? "selected" : "done");
+      canvas.put(start + shown, y, `${glyphs.solid.repeat(b - start - shown)}${glyphs.trackRight}`, "done");
+      canvas.put(at(move.to!), y + 1, glyphs.down, "done");
+      canvas.put(at(move.from), y + 1, glyphs.up, "done");
+      y += 2;
+    }
+    for (const move of rowMoves.filter(move => move.to !== undefined && crosses(move)).sort(order)) {
+      canvas.put(at(move.from), y, stubText(move), selected(move.item) ? "selected" : "done");
+      canvas.put(at(move.from), y + 1, glyphs.up, "done");
+      y += 2;
+    }
+    const line = y;
+    row.forEach((station, slot) => {
+      const { item } = stations[station]!;
+      const x = at(station);
+      canvas.put(x, line, glyphs.marks[item.status], item.status);
+      const next = row[slot + 1];
+      if (next !== undefined) {
+        const segment = (reached(next) ? glyphs.solid : glyphs.dotted).repeat(gap - 1);
+        canvas.put(Math.min(x, at(next)) + 1, line, leftward ? `${glyphs.back}${segment.slice(1)}` : segment, lineTone(next));
+      }
+      canvas.put(x, line + 1, labels[station]!, selected(item) ? "selected" : labelTone[item.status]);
+      notes[station]!.forEach((note, k) => canvas.put(x, line + 2 + k, note.text, note.tone));
+    });
+    const bottom = line + 1 + Math.max(...row.map(station => notes[station]!.length));
+    if (r > 0) {
+      const first = row[0]!;
+      const tone = lineTone(first);
+      const solid = reached(first);
+      const along = solid ? glyphs.solid : glyphs.dotted;
+      const down = solid ? glyphs.up : glyphs.upDotted;
+      const edge = turnAt(r - 1, turn);
+      if (edge === 0) canvas.put(edge, line, `${(solid ? glyphs.turnLeft : glyphs.turnLeftDotted)[1]}${glyphs.forth}`, tone);
+      else canvas.put(at(first) + 1, line, `${leftward ? glyphs.back : along}${along.repeat(edge - at(first) - 2)}${(solid ? glyphs.turnRight : glyphs.turnRightDotted)[1]}`, tone);
+      for (let between = previousLine + 1; between < line; between++) canvas.put(edge, between, down, tone);
+    }
+    if (r + 1 < rows.length) {
+      const last = row.at(-1)!;
+      const next = rows[r + 1]![0]!;
+      const tone = lineTone(next);
+      const along = reached(next) ? glyphs.solid : glyphs.dotted;
+      const edge = turnAt(r, turn);
+      if (edge === 0) canvas.put(edge, line, `${(reached(next) ? glyphs.turnLeft : glyphs.turnLeftDotted)[0]}${along.repeat(at(last) - 1)}`, tone);
+      else canvas.put(at(last) + 1, line, `${along.repeat(edge - at(last) - 1)}${(reached(next) ? glyphs.turnRight : glyphs.turnRightDotted)[0]}`, tone);
+    }
+    previousLine = line;
+    y = bottom + 1;
+  });
+  return canvas.rows(width);
+};

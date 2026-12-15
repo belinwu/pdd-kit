@@ -1,0 +1,306 @@
+import "./support/setup.ts";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { metroRows } from "../src/progress/metro.ts";
+import type { ProgressRecord } from "../src/progress/progress-record.ts";
+import { milestoneShortNames, progressGroups, type ProgressGroup, type RenderStyle, type Span } from "../src/progress/render.ts";
+
+const entry = (step: string, at: string, extra: { try?: number } = {}) => ({ step, at, ...extra }) as ProgressRecord["plans"][number]["history"][number];
+const reviewed = [
+  entry("plan.intent", "2026-12-15T13:10:00Z"), entry("plan.backend", "2026-12-15T13:20:00Z"), entry("plan.spec", "2026-12-15T13:30:00Z"),
+  entry("plan.check", "2026-12-15T13:40:00Z"), entry("plan.review", "2026-12-15T13:50:00Z", { try: 1 }), entry("plan.spec", "2026-12-15T14:02:00Z"),
+  entry("plan.check", "2026-12-15T14:10:00Z"), entry("plan.review", "2026-12-15T14:20:00Z", { try: 2 }),
+];
+const proving = [
+  entry("plan.write", "2026-12-15T14:40:00Z"), entry("plan.intent-review", "2026-12-15T14:50:00Z"), entry("plan.ready", "2026-12-15T15:00:00Z"),
+  entry("approved", "2026-12-15T15:05:00Z"), entry("prove.implement", "2026-12-15T15:30:00Z"), entry("prove.attack", "2026-12-15T16:00:00Z", { try: 1 }),
+  entry("prove.repair", "2026-12-15T16:10:00Z"), entry("prove.attack", "2026-12-15T16:20:00Z", { try: 2 }), entry("prove.repair", "2026-12-15T16:30:00Z"),
+  entry("plan.spec", "2026-12-15T16:40:00Z"), entry("plan.check", "2026-12-15T16:45:00Z"), entry("plan.review", "2026-12-15T16:50:00Z", { try: 1 }),
+  entry("plan.write", "2026-12-15T17:00:00Z"), entry("plan.intent-review", "2026-12-15T17:05:00Z"), entry("plan.ready", "2026-12-15T17:10:00Z"),
+  entry("approved", "2026-12-15T17:12:00Z"), entry("prove.implement", "2026-12-15T17:30:00Z"), entry("prove.attack", "2026-12-15T17:50:00Z", { try: 1 }),
+];
+const record = (step: "plan.review" | "prove.attack", history: ProgressRecord["plans"][number]["history"], tries: { review: number; attack: number }): ProgressRecord => ({
+  version: 1, setup: [{ backend: "verus", step: "setup.ready", at: "2026-12-15T13:00:00Z" }], active: { kind: "plan", slug: "refunds" },
+  plans: [{ slug: "refunds", step, tries, backends: ["verus"], history }],
+});
+
+/** State A of the design, at 31%: the reviewers sent the contracts back at 14:02 and are on try 2 of 5. */
+const stateA = record("plan.review", reviewed, { review: 2, attack: 0 });
+/** State B of the design, at 81%: security testing sent the run back to the contracts at 16:40, and it is on security try 1 of 10. */
+const stateB = record("prove.attack", [...reviewed, ...proving], { review: 1, attack: 1 });
+
+const planGroups = (progress: ProgressRecord): ProgressGroup[] => progressGroups(progress).filter(group => group.total !== undefined);
+const keyed = (groups: readonly ProgressGroup[]) => groups.flatMap(group => group.items).filter(item => item.key !== undefined);
+const securityJump = keyed(planGroups(stateB)).find(item => item.jump?.from === 6)!.key!;
+const text = (rows: readonly Span[][]) => rows.map(row => row.map(span => span.text).join(""));
+const draw = (progress: ProgressRecord, selected: string | undefined, width: number, style: RenderStyle = {}) =>
+  text(metroRows({ groups: planGroups(progress), ...selected === undefined ? {} : { selected } }, width, style));
+const selectedSpans = (rows: readonly Span[][]) => rows.flatMap((row, line) => {
+  let x = 0;
+  return row.flatMap(span => {
+    const at = x;
+    x += [...span.text].length;
+    return span.tone === "selected" ? [{ line, x: at, text: span.text }] : [];
+  });
+});
+
+// The drawings below fill a panel at 104, 84, 64 and 44 terminal columns. The panel's box takes 4 of them.
+
+test("at a 104-column terminal the map holds all eight stations on one row", () => {
+  assert.deepEqual(draw(stateA, "plan:refunds:2", 100), [
+    "  ● Plan  2 of 5 done                                         ○ Prove  0 of 2 done    ○ Ship",
+    "              ┏━ ↩ 14:02 ━┓",
+    "              ▼           ┃",
+    "  ✓━━━━━━━━━━━✓━━━━━━━━━━━●┄┄┄┄┄┄┄┄┄┄┄○┄┄┄┄┄┄┄┄┄┄┄○┄┄┄┄┄┄┄┄┄┄┄○┄┄┄┄┄┄┄┄┄┄┄○┄┄┄┄┄┄┄┄┄┄┄○",
+    "  intent      contracts   reviewers   plan        approval    code+proof  security    ship",
+    "              redone ×1   ⟲ 2 of 5                                        ⟲ up to 10",
+    "                                                                          may stop",
+  ]);
+});
+
+test("a jump back across one row is a side track, the most recent nearest the line", () => {
+  assert.deepEqual(draw(stateB, securityJump, 100), [
+    "  ✓ Plan  5 of 5 done                                         ● Prove  1 of 2 done    ○ Ship",
+    "              ┏━ ↩ 14:02 ━┓",
+    "              ▼           ┃",
+    "              ┏━━━━━━━━━━━━━━━━━━━━━━━━━ ↩ 16:40 ━━━━━━━━━━━━━━━━━━━━━━━━━┓",
+    "              ▼                                                           ┃",
+    "  ✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━●┄┄┄┄┄┄┄┄┄┄┄○",
+    "  intent      contracts   reviewers   plan        approval    code+proof  security    ship",
+    "              redone ×2                                                   ⟲ 1 of 10",
+    "                                                                          may stop",
+  ]);
+});
+
+test("at 84 columns the line turns down at the right edge and the next row runs right to left", () => {
+  assert.deepEqual(draw(stateA, "plan:refunds:2", 80), [
+    "  ● Plan  2 of 5 done                                         ○ Prove",
+    "              ┏━ ↩ 14:02 ━┓",
+    "              ▼           ┃",
+    "  ✓━━━━━━━━━━━✓━━━━━━━━━━━●┄┄┄┄┄┄┄┄┄┄┄○┄┄┄┄┄┄┄┄┄┄┄○┄┄┄┄┄┄┄┄┄┄┄○┄┄┄┄┄┄┄┄┄┄╮",
+    "  intent      contracts   reviewers   plan        approval    code+proof ┊",
+    "              redone ×1   ⟲ 2 of 5                                       ┊",
+    "                                                                         ┊",
+    "                                                  ○ Ship  0 of 1 done    ┊",
+    "                                                  ○◀┄┄┄┄┄┄┄┄┄┄○◀┄┄┄┄┄┄┄┄┄╯",
+    "                                                  ship        security",
+    "                                                              ⟲ up to 10",
+    "                                                              may stop",
+  ]);
+});
+
+test("a jump back between rows is a stub above the station it left, naming where it went", () => {
+  assert.deepEqual(draw(stateB, securityJump, 80), [
+    "  ✓ Plan  5 of 5 done",
+    "              ┏━ ↩ 14:02 ━┓",
+    "              ▼           ┃",
+    "  ✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━┓",
+    "  intent      contracts   reviewers   plan        approval   ┃",
+    "              redone ×2                                      ┃",
+    "                                                             ┃",
+    "                          ○ Ship  0 of 1 done     ● Prove    ┃",
+    "                                      ↩ to contracts · 16:40 ┃",
+    "                                      ┃                      ┃",
+    "                          ○◀┄┄┄┄┄┄┄┄┄┄●◀━━━━━━━━━━✓◀━━━━━━━━━┛",
+    "                          ship        security    code+proof",
+    "                                      ⟲ 1 of 10",
+    "                                      may stop",
+  ]);
+});
+
+test("at 64 columns each row holds four stations", () => {
+  assert.deepEqual(draw(stateA, "plan:refunds:2", 60), [
+    "  ● Plan  2 of 5 done",
+    "              ┏━ ↩ 14:02 ━┓",
+    "              ▼           ┃",
+    "  ✓━━━━━━━━━━━✓━━━━━━━━━━━●┄┄┄┄┄┄┄┄┄┄┄○┄┄┄┄┄┄┄┄╮",
+    "  intent      contracts   reviewers   plan     ┊",
+    "              redone ×1   ⟲ 2 of 5             ┊",
+    "                                               ┊",
+    "  ○ Ship  0 of 1 done     ○ Prove  0 of 2 done ┊",
+    "  ○◀┄┄┄┄┄┄┄┄┄┄○◀┄┄┄┄┄┄┄┄┄┄○◀┄┄┄┄┄┄┄┄┄┄○◀┄┄┄┄┄┄┄╯",
+    "  ship        security    code+proof  approval",
+    "              ⟲ up to 10",
+    "              may stop",
+  ]);
+  assert.deepEqual(draw(stateB, securityJump, 60), [
+    "  ✓ Plan  5 of 5 done",
+    "              ┏━ ↩ 14:02 ━┓",
+    "              ▼           ┃",
+    "  ✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━┓",
+    "  intent      contracts   reviewers   plan     ┃",
+    "              redone ×2                        ┃",
+    "                                               ┃",
+    "  ○ Ship  0 of 1 done     ● Prove  1 of 2 done ┃",
+    "              ↩ to contracts · 16:40           ┃",
+    "              ┃                                ┃",
+    "  ○◀┄┄┄┄┄┄┄┄┄┄●◀━━━━━━━━━━✓◀━━━━━━━━━━✓◀━━━━━━━┛",
+    "  ship        security    code+proof  approval",
+    "              ⟲ 1 of 10",
+    "              may stop",
+  ]);
+});
+
+test("at 44 columns each row holds three stations, and the third row turns at the left edge", () => {
+  assert.deepEqual(draw(stateA, "plan:refunds:2", 40), [
+    "  ● Plan  2 of 5 done",
+    "              ┏━ ↩ 14:02 ━┓",
+    "              ▼           ┃",
+    "  ✓━━━━━━━━━━━✓━━━━━━━━━━━●┄┄┄┄┄┄┄┄┄╮",
+    "  intent      contracts   reviewers ┊",
+    "              redone ×1   ⟲ 2 of 5  ┊",
+    "                                    ┊",
+    "  ○ Prove  0 of 2 done              ┊",
+    "╭┄○◀┄┄┄┄┄┄┄┄┄┄○◀┄┄┄┄┄┄┄┄┄┄○◀┄┄┄┄┄┄┄┄╯",
+    "┊ code+proof  approval    plan",
+    "┊",
+    "┊             ○ Ship  0 of 1 done",
+    "╰▶○┄┄┄┄┄┄┄┄┄┄┄○",
+    "  security    ship",
+    "  ⟲ up to 10",
+    "  may stop",
+  ]);
+  assert.deepEqual(draw(stateB, securityJump, 40), [
+    "  ✓ Plan  5 of 5 done",
+    "              ┏━ ↩ 14:02 ━┓",
+    "              ▼           ┃",
+    "  ✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━┓",
+    "  intent      contracts   reviewers ┃",
+    "              redone ×2             ┃",
+    "                                    ┃",
+    "  ● Prove  1 of 2 done              ┃",
+    "┏━✓◀━━━━━━━━━━✓◀━━━━━━━━━━✓◀━━━━━━━━┛",
+    "┃ code+proof  approval    plan",
+    "┃",
+    "┃             ○ Ship  0 of 1 done",
+    "┃ ↩ to contracts · 16:40",
+    "┃ ┃",
+    "┗▶●┄┄┄┄┄┄┄┄┄┄┄○",
+    "  security    ship",
+    "  ⟲ 1 of 10",
+    "  may stop",
+  ]);
+});
+
+test("in ASCII only the symbols change, and a running loop says its try in words", () => {
+  assert.deepEqual(draw(stateB, securityJump, 60, { ascii: true }), [
+    "  [x] Plan  5 of 5 done",
+    "              += <-14:02 =+",
+    "              v           |",
+    "  x===========x===========x===========x========+",
+    "  intent      contracts   reviewers   plan     |",
+    "              redone x2                        |",
+    "                                               |",
+    "  [ ] Ship  0 of 1 done   [>] Prove            |",
+    "              <- to contracts - 16:40          |",
+    "              |                                |",
+    "  o<----------*<==========x<==========x<=======+",
+    "  ship        security    code+proof  approval",
+    "              try 1 of 10",
+    "              may stop",
+  ]);
+  assert.deepEqual(draw(stateA, "plan:refunds:2", 40, { ascii: true }), [
+    "  [>] Plan  2 of 5 done",
+    "              += <-14:02 =+",
+    "              v           |",
+    "  x===========x===========*----------+",
+    "  intent      contracts   reviewers  :",
+    "              redone x1   try 2 of 5 :",
+    "                                     :",
+    "  [ ] Prove  0 of 2 done             :",
+    "+-o<----------o<----------o<---------+",
+    ": code+proof  approval    plan",
+    ":",
+    ":             [ ] Ship  0 of 1 done",
+    "+>o-----------o",
+    "  security    ship",
+    "  up to 10",
+    "  may stop",
+  ]);
+});
+
+/** A plan whose reviewers sent the contracts back four times: the oldest move back folds into "+1 earlier". */
+const folding = (() => {
+  const history = [entry("plan.intent", "2026-12-15T13:10:00Z"), entry("plan.backend", "2026-12-15T13:20:00Z")];
+  for (let round = 1; round <= 5; round++) {
+    history.push(entry("plan.spec", `2026-12-15T1${3 + round}:00:00Z`), entry("plan.check", `2026-12-15T1${3 + round}:10:00Z`), entry("plan.review", `2026-12-15T1${3 + round}:20:00Z`, { try: round }));
+  }
+  return record("plan.review", history, { review: 5, attack: 0 });
+})();
+
+test("a station's oldest moves back fold into one selectable \"+N earlier\" above its side tracks", () => {
+  const fold = keyed(planGroups(folding)).find(item => item.folded !== undefined)!.key!;
+  assert.deepEqual(draw(folding, fold, 100).slice(0, 8), [
+    "  ● Plan  2 of 5 done                                         ○ Prove  0 of 2 done    ○ Ship",
+    "                          +1 earlier",
+    "              ┏━ ↩ 16:00 ━┓",
+    "              ▼           ┃",
+    "              ┏━ ↩ 17:00 ━┓",
+    "              ▼           ┃",
+    "              ┏━ ↩ 18:00 ━┓",
+    "              ▼           ┃",
+  ]);
+  assert.deepEqual(selectedSpans(metroRows({ groups: planGroups(folding), selected: fold }, 100, {})), [{ line: 1, x: 26, text: "+1 earlier" }]);
+});
+
+const states = [stateA, stateB, folding];
+const styles: RenderStyle[] = [{}, { ascii: true }];
+
+test("every line of the map fits its width, at every width from 1 to 120, in Unicode and ASCII", () => {
+  for (const progress of states) {
+    for (const style of styles) {
+      for (let width = 1; width <= 120; width++) {
+        for (const line of draw(progress, undefined, width, style)) assert.ok([...line].length <= width, `${[...line].length} > ${width}: ${line}`);
+      }
+    }
+  }
+});
+
+test("each selectable item is drawn exactly once, and only the selected one has the selected tone", () => {
+  for (const progress of states) {
+    const groups = planGroups(progress);
+    for (const style of styles) {
+      for (let width = 5; width <= 120; width++) {
+        assert.deepEqual(selectedSpans(metroRows({ groups }, width, style)), []);
+        for (const item of keyed(groups)) {
+          const shown = selectedSpans(metroRows({ groups, selected: item.key! }, width, style));
+          assert.equal(shown.length, 1, `${item.key} at ${width}`);
+          if (item.milestone !== undefined && width >= 15) assert.equal(shown[0]!.text, milestoneShortNames[item.milestone]);
+        }
+      }
+    }
+  }
+});
+
+test("reading the rows in snake order names the stations in milestone order, each once", () => {
+  const names = new Set<string>(milestoneShortNames);
+  for (const progress of states) {
+    for (const style of styles) {
+      for (let width = 15; width <= 120; width++) {
+        const lines = draw(progress, undefined, width, style);
+        const read: string[] = [];
+        lines.forEach((line, index) => {
+          const words = line.replace(/^[┃┊|:]|[┃┊|:]$/g, "").trim().split(/\s{2,}/);
+          if (words.length === 0 || !words.every(word => names.has(word))) return;
+          const leftward = /[◀<]/.test(lines[index - 1]!);
+          read.push(...leftward ? words.reverse() : words);
+        });
+        assert.deepEqual(read, [...milestoneShortNames], `at ${width}`);
+      }
+    }
+  }
+});
+
+test("colour goes on marks and travelled lines; labels are plain when done, bold when now and dim when to do", () => {
+  const rows = metroRows({ groups: planGroups(stateA) }, 100, {});
+  const toneOf = (text: string) => rows.flat().find(span => span.text === text)?.tone;
+  assert.equal(toneOf("intent"), undefined);
+  assert.equal(toneOf("reviewers"), "strong");
+  assert.equal(toneOf("plan"), "muted");
+  assert.equal(toneOf("●"), "now");
+  assert.equal(rows.flat().find(span => span.text.startsWith("✓━━━"))?.tone, "done");
+  assert.equal(rows.flat().find(span => span.text.startsWith("┄┄┄"))?.tone, "muted");
+  assert.equal(toneOf("redone ×1"), "muted");
+  assert.equal(toneOf("⟲ 2 of 5"), "now");
+});
