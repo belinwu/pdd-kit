@@ -8,7 +8,7 @@ import { test, type TestContext } from "node:test";
 
 import { applyClaim, emptyRecord, progressFile, type ProgressRecord } from "../src/progress/progress-record.ts";
 import { progressBar, progressChecklist, progressGroups, progressLine, progressNowNext, progressPercent, progressTitle, terminalStyle, type Tone } from "../src/progress/render.ts";
-import { graphPanelRows, panelRows, progressDisplay, progressViewAt } from "../src/progress/view.ts";
+import { graphDrawings, graphPanelRows, panelRows, progressDisplay, progressViewAt } from "../src/progress/view.ts";
 import { eventually } from "./support/eventually.ts";
 
 const at = "2026-12-11T10:00:00.000Z";
@@ -400,5 +400,19 @@ test("the panel's lines never run past the width, down to one column, in both vi
       const drawn = [panelRows(content, width, host), panelRows({ groups: [] }, width, host), graphPanelRows(content, width, host, undefined, "metro"), graphPanelRows(content, width, host, undefined, "flow"), graphPanelRows({ groups: [] }, width, host, undefined, "flow")];
       for (const lines of drawn) for (const line of lines) assert.ok([...line].length <= width, `${width} ${ascii}: ${line}`);
     }
+  }
+});
+
+test("a drawing whose layout faults leaves the graph view showing the checklist, not an error in the agent's screen", () => {
+  const drawings = graphDrawings as Record<string, unknown>;
+  const metro = drawings.metro;
+  drawings.metro = () => { throw new Error("metro map: two parts overlap"); };
+  try {
+    const content = { ...progressNowNext(reviewing()), groups: progressGroups(reviewing()) };
+    const lines = graphPanelRows(content, 80, plainHost, "plan:refunds:2", "metro");
+    assert.ok(lines.some(line => line.includes("Reviewers agree with the contracts")));
+    assert.match(lines.at(-1)!, /g checklist/);
+  } finally {
+    drawings.metro = metro;
   }
 });

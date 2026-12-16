@@ -311,6 +311,15 @@ export function panelRows(content: PanelContent, width: number, host: BoxHost, s
 /** The graph view's cues when it has nothing to choose: it still names the view `g` goes back to. */
 const idleGraphCues = panelCues.graph.filter(cue => cue !== "↑↓ choose" && cue !== "Enter open");
 
+/** The drawing, or nothing when its layout faults, so the panel shows the checklist rather than break the agent's screen. */
+function drawnOrNothing(draw: () => Span[][]): Span[][] | undefined {
+  try {
+    return draw();
+  } catch {
+    return undefined;
+  }
+}
+
 /** The drawing each candidate's name stands for. */
 export const graphDrawings: Readonly<Record<Drawing, GraphRows>> = { metro: metroRows, flow: flowRows };
 
@@ -351,7 +360,8 @@ export function graphPanelRows(content: PanelContent, width: number, host: BoxHo
   const topRows = checklistRows({ now: content.now, ...content.nowTone === undefined ? {} : { nowTone: content.nowTone }, next: content.next, groups: otherGroups, links: true }, style);
   const top = [...plansRow(content, style), ...pointed(topRows.map(row => ({ ...row, link: undefined })), selected, style)];
   const topLines = layoutRows(top, style, inner);
-  const drawn = planGroups.length === 0 ? [] : graphDrawings[drawing]({ groups: planGroups, ...selected === undefined ? {} : { selected } }, inner, style);
+  const drawn = planGroups.length === 0 ? [] : drawnOrNothing(() => graphDrawings[drawing]({ groups: planGroups, ...selected === undefined ? {} : { selected } }, inner, style));
+  if (drawn === undefined) return panelRows(content, width, host, selected, panelCues.graph, idleGraphCues);
   const paintSpan = (span: Span) => span.tone === undefined || host.paint === undefined ? span.text : host.paint(span.tone, span.text);
   const drawnLines = drawn.map(row => row.map(paintSpan).join(""));
   const bottom = [...selectedRow(planGroups, selected, style), ...selectedDecision(content.decisions, selected, style), ...planGroups.length === 0 ? [] : [{ kind: "gap" as const, left: [] }, { kind: "note" as const, left: [{ text: recordFootnote, tone: "muted" as const }] }]];
