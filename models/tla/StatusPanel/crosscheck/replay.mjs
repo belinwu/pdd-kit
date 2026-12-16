@@ -21,9 +21,18 @@ const at = "2026-12-12T09:00:00.000Z";
 const markers = { first: "pk1234abcd", second: "pk1234abce", answer: "pk1234abcf" };
 const link = (agent, row) => `[chat, 12 Dec 09:00 UTC](pdd-chat:${markers[row]}?at=2026-12-12T09%3A00%3A00.000Z&${agent}=synthetic)`;
 const entry = row => ({ type: "message", message: { role: "toolResult", toolCallId: "r", toolName: "bash", content: [{ type: "text", text: `Chat mark: ${markers[row]}` }] } });
-const bytes = { up: "\x1b[A", down: "\x1b[B", enter: "\r", esc: "\x1b", p: "p", j: "j", k: "k", q: "q" };
+const bytes = { up: "\x1b[A", down: "\x1b[B", enter: "\r", esc: "\x1b", p: "p", j: "j", k: "k", q: "q", g: "g" };
 const names = { j: "down", k: "up", q: "esc" };
-const labels = { old: "What it should do, and how to check it", plan: "Contracts written and checked", answer: "Mode", first: "first", second: "second" };
+const labels = { old: "What it should do, and how to check it", plan: "Contracts written and checked", review: "Reviewers agree with the contracts", answer: "Mode", first: "first", second: "second" };
+// Move back k goes from the reviewers to the contracts 2k minutes after 09:00. Its row says "back to the contracts" and that time.
+const moves = n => Array.from({ length: n }, (_, k) => `jump${k + 1}`);
+const clock = jump => `09:${String(2 * Number(jump.slice(4))).padStart(2, "0")}`;
+const movesIn = rows => rows.filter(row => row.startsWith("jump")).length && Math.max(...rows.filter(row => row.startsWith("jump")).map(row => Number(row.slice(4))));
+// The rows a list of moves back shows: the three most recent, or every one once its fold is open.
+const shown = (rows, open) => rows.includes("fold") ? ["plan", "review", "fold", ...moves(movesIn(rows)).slice(open ? 0 : -3)] : rows;
+const nameOf = (line, below = "") => line.includes("back to the contracts")
+  ? moves(5).find(jump => line.includes(clock(jump)) || below.includes(`${clock(jump)} UTC`))
+  : line.includes("earlier move") ? "fold" : Object.keys(labels).find(name => line.includes(labels[name]));
 
 async function record(cwd, agent, rows) {
   const folder = join(cwd, ".pdd-kit", "state");
@@ -32,7 +41,12 @@ async function record(cwd, agent, rows) {
   await mkdir(plans, { recursive: true });
   const data = { version: 1, setup: [], plans: [] };
   const [row] = rows;
-  if (row === "first" || row === "second") {
+  if (rows.includes("review")) {
+    data.active = { kind: "plan", slug: "demo" };
+    const history = ["plan.spec", ...moves(movesIn(rows)).flatMap(() => ["plan.review", "plan.spec"])].map((step, k) => ({ step, at: `2026-12-12T09:${String(k).padStart(2, "0")}:00.000Z` }));
+    data.plans.push({ slug: "demo", step: "plan.spec", tries: { review: 0, attack: 0 }, backends: [], history });
+    await writeFile(join(plans, "decisions.md"), "");
+  } else if (row === "first" || row === "second") {
     data.active = { kind: "quick" };
     data.quick = { step: "quick.checking", at, note: row, chat: { at, marker: markers[row], sessions: [{ agent, session: "synthetic" }] } };
   } else if (rows.length) {
@@ -45,20 +59,21 @@ async function record(cwd, agent, rows) {
   await rename(join(folder, "next"), join(folder, "progress.json"));
 }
 
-function status(extension) {
-  let command;
-  extension({ on() {}, registerTool() {}, registerMcpServer() {}, registerCommand(name, value) { if (name === "pdd-status") command = value; } });
-  return command.handler;
+function commands(extension) {
+  const named = {};
+  extension({ on() {}, registerTool() {}, registerMcpServer() {}, registerCommand(name, value) { named[name] = value.handler; } });
+  return { checklist: named["pdd-status"], graph: named["pdd-graph"] };
 }
-const handlers = { atomic: status(atomic), pi: status(pi) };
+const handlers = { atomic: commands(atomic), pi: commands(pi) };
 process.env.TERM = "xterm-256color";
 process.env.LANG = "en_US.UTF-8";
 process.env.PI_CODING_AGENT_SESSION_DIR = temporary("panel-pi-");
 await writeFile(join(process.env.PI_CODING_AGENT_SESSION_DIR, "test_synthetic.jsonl"), `${JSON.stringify(entry("answer"))}\n`);
 
-async function trace(agent, rows, script) {
+async function trace(agent, rows, script, view) {
   const cwd = temporary("panel-project-");
   await record(cwd, agent, rows);
+  let current = rows, open = false;
   const reads = [], pastes = [], log = [];
   let redraw = Promise.withResolvers(), start = Promise.withResolvers();
   let panel, closes = 0;
@@ -81,38 +96,47 @@ async function trace(agent, rows, script) {
     },
   };
   const ready = redraw.promise;
-  const opened = handlers[agent]("", { cwd, hasUI: true, ui, sessionManager: { getSessionStore: () => store } });
+  const opened = handlers[agent][view]("", { cwd, hasUI: true, ui, sessionManager: { getSessionStore: () => store } });
   function observe() {
     assert.ok(closes <= 1 && pastes.length <= 1);
     const pasted = pastes.length ? Object.keys(markers).find(row => link(agent, row) === pastes[0]) : "";
     assert.notEqual(pasted, undefined, pastes[0]);
-    if (closes) return ["", "", "", true, pasted];
+    if (closes) return ["", "", "", true, pasted, ""];
     const lines = panel.render(120);
-    const pointer = lines.find(line => line.includes("▸"));
-    const label = pointer ?? lines[1];
-    const row = Object.keys(labels).find(name => label.includes(labels[name]));
-    if (pointer) {
-      assert.ok(row, pointer);
-      return [["first", "second"].includes(row) ? "quick" : row, "", "none", false, pasted];
-    }
-    if (label.includes("No verification in progress")) return ["", "", "none", false, pasted];
-    assert.ok(row, lines.join("\n"));
     const text = lines.join("\n");
+    const cues = lines.at(-1);
+    if (!cues.includes("Esc back")) {
+      // The bottom edge names the other view; a checklist with nothing to open names only Esc.
+      const shownView = cues.includes("g checklist") ? "graph" : "checklist";
+      assert.ok(cues.includes("g graph") || cues.includes("g checklist") || text.includes("No verification in progress"), text);
+      const pointer = lines.find(line => line.includes("▸"));
+      if (pointer === undefined) {
+        // The graph names only a Plan, Prove or Ship item under its drawing, so a selected answer or quick check has no row.
+        assert.ok(shownView === "graph" || text.includes("No verification in progress"), text);
+        return ["", "", "none", false, pasted, shownView];
+      }
+      const row = nameOf(pointer);
+      assert.ok(row, pointer);
+      return [["first", "second"].includes(row) ? "quick" : row, "", "none", false, pasted, shownView];
+    }
+    const row = nameOf(lines[1], lines[2]);
+    assert.ok(row, text);
     const chat = text.includes("Reading the chat") ? "loading" : text.includes("this step") ? "found" : "unreachable";
     if (chat === "found") assert.ok(text.includes(`Chat mark: ${markers[row]}`), text);
     if (chat === "unreachable") assert.match(text, /before pdd-kit kept links|doesn't hold this mark|isn't on this machine/);
-    return ["", row, chat, false, pasted];
+    return ["", row, chat, false, pasted, ""];
   }
   const see = (kind, arg = 0) => log.push([[kind, arg], observe()]);
   try {
     await ready;
-    see("load", rows);
+    see("load", shown(rows, open));
     for (const action of script) {
       if (Array.isArray(action)) {
         const next = redraw.promise;
+        current = action;
         await record(cwd, agent, action);
         await next;
-        see("load", action);
+        see("load", shown(current, open));
       } else if (action === "start") {
         await start.promise;
         log.push([["import", reads.length], []]);
@@ -140,6 +164,19 @@ async function trace(agent, rows, script) {
         reads[id - 1].resolve({ entries: action > 0 ? [entry("first")] : [] });
         await turn();
         see(action > 0 ? "found" : "unreachable", id);
+      } else if (action === "close") {
+        while (closes === 0) {
+          panel.handleInput(bytes.q);
+          see("esc");
+        }
+      } else if (action === "enter" && observe()[0] === "fold") {
+        // Enter on the fold opens or folds its moves back, and the reload it starts shows them.
+        const next = redraw.promise;
+        panel.handleInput(bytes.enter);
+        see("enter");
+        open = !open;
+        await next;
+        see("load", shown(current, open));
       } else {
         panel.handleInput(bytes[action]);
         see(names[action] ?? action);
@@ -154,6 +191,8 @@ async function trace(agent, rows, script) {
 }
 
 const both = ["old", "plan"];
+const four = ["plan", "review", "fold", "jump2", "jump3", "jump4"];
+const five = ["plan", "review", "fold", "jump3", "jump4", "jump5"];
 const overlap = ["enter", "start", "esc", "enter", "start"];
 const edges = [
   ["atomic", ["first"], ["enter", "esc", "cancelled", "esc"]],
@@ -167,14 +206,21 @@ const edges = [
   ["pi", ["answer"], ["enter", "pi-result", "p"]],
   ["pi", both, ["up", "enter", "p", "down", "esc", "q"]],
   ["pi", [], ["enter", "j", "p", "esc"]],
+  ["atomic", four, ["down", "enter", "down", "enter", "esc", "up", "enter", "g", "esc"]],
+  ["pi", four, ["j", "j", five, "g", "enter", "g", "esc", "g", "q"]],
+  ["pi", ["plan", "answer"], ["down", "g", "enter", "pi-result", "esc", "g", "q"], "graph"],
+  ["pi", four, ["k", "j", "j", "enter", "g", "enter", "esc"], "graph"],
+  ["atomic", ["first"], ["g", "g", "q"], "graph"],
+  ["atomic", [], ["g", "g", "esc"], "graph"],
 ];
-const generated = Array.from({ length: count }, () => [pick(["atomic", "pi"]), both, [
-  ...Array.from({ length: 10 }, () => pick(["j", "k", "up", "down"])), "enter", "p", "esc", "q",
-]]);
-const logs = [];
-for (const [agent, rows, script] of [...edges, ...generated]) {
+const generated = Array.from({ length: count }, () => [pick(["atomic", "pi"]), pick([both, four]), [
+  ...Array.from({ length: 10 }, () => pick(["j", "k", "up", "down", "g", "enter"])), "enter", "p", "close",
+], pick(["checklist", "graph"])]);
+const logs = [], opened = [];
+for (const [agent, rows, script, view = "checklist"] of [...edges, ...generated]) {
   const deadline = setTimeout(() => { throw Error(`Timed out on ${agent} ${JSON.stringify(script)}`); }, 10000);
-  try { logs.push(await trace(agent, rows, script)); } finally { clearTimeout(deadline); }
+  try { logs.push(await trace(agent, rows, script, view)); } finally { clearTimeout(deadline); }
+  opened.push(view);
 }
 
 const here = import.meta.dirname;
@@ -186,7 +232,7 @@ await copyFile(join(here, "../StatusPanel.tla"), join(scratch, "StatusPanel.tla"
 await copyFile(join(here, "TraceStatusPanel.tla"), join(scratch, "TraceStatusPanel.tla"));
 await writeFile(join(scratch, "TraceStatusPanel.cfg"), "SPECIFICATION Replay\nCONSTANT MaxReads = 2\nINVARIANT TraceAgrees\nCHECK_DEADLOCK TRUE\n");
 const tla = value => Array.isArray(value) ? `<<${value.map(tla).join(", ")}>>` : typeof value === "boolean" ? String(value).toUpperCase() : JSON.stringify(value);
-await writeFile(join(scratch, "Recorded.tla"), `---- MODULE Recorded ----\nTraces == <<\n${logs.map(tla).join(",\n")}\n>>\n====\n`);
+await writeFile(join(scratch, "Recorded.tla"), `---- MODULE Recorded ----\nOpened == ${tla(opened)}\nTraces == <<\n${logs.map(tla).join(",\n")}\n>>\n====\n`);
 const result = spawnProgramSync(thisNode, [join(root, "bin/pdd-kit.mjs"), "tool", "tla", "tlc", join(scratch, "TraceStatusPanel.tla")], { cwd: scratch, encoding: "utf8" });
 const expected = logs.reduce((n, log) => n + log.length + 1, 0);
 if (result.status !== 0 || !result.stdout.startsWith(`PASS: TLC explored all ${expected} distinct reachable states `)) {

@@ -1,10 +1,21 @@
 ----------------------------- MODULE StatusPanel -----------------------------
 (***************************************************************************
- progressPanel in packages/core/src/progress/view.ts:250-351. One mounted
- Atomic or Pi overlay. Inputs are decoded keys, completed loads and async
+ progressPanel in packages/core/src/progress/view.ts:364-491. One mounted
+ Atomic or Pi overlay, opened by /pdd-status on the checklist or by
+ /pdd-graph on the graph. Inputs are decoded keys, completed loads and async
  continuations. A load supplies the openable rows after all its awaits;
  overlapping loads may complete in any order. No claim about disk freshness,
- the watcher, parsing, text layout, scroll offset or the contents of a chat.
+ the watcher, parsing, text layout, scroll offset, what either view draws or
+ the contents of a chat.
+
+ review is the milestone a plan moved back from. jump1 to jump5 are its
+ moves back, in history order, and none has a place. The panel shows the
+ three most recent moves. The fold row stands for the older ones, which it
+ shows after Enter on fold adds it to expanded. A load may finish with either
+ expansion of a list, whatever expanded holds. A load reads expanded before
+ its last await, and older loads may finish after the one that Enter on fold
+ starts. Tab only starts a load of another plan. The arbitrary loads already
+ include that load, so Tab has no event of its own.
 
  Each string names a whole serialized Openable. first and second are two
  recordings of quick, with different notes and places. old and plan are
@@ -20,9 +31,17 @@ EXTENDS Integers, Sequences, FiniteSets                                      \* 
 CONSTANT MaxReads                                                          \* synth: bound on fresh loading previews
 VARIABLE s                                                                 \* synth: one panel and its pending continuations
 
+Folded4 == <<"plan", "review", "fold", "jump2", "jump3", "jump4">>          \* synth: four moves back, the oldest folded
+Open4 == <<"plan", "review", "fold", "jump1", "jump2", "jump3", "jump4">>   \* synth: the same, opened
+Folded5 == <<"plan", "review", "fold", "jump3", "jump4", "jump5">>          \* synth: a fifth move back folds jump2 too
+Open5 == <<"plan", "review", "fold", "jump1", "jump2", "jump3", "jump4", "jump5">>  \* synth: the same, opened
 Lists == {<<>>, <<"first">>, <<"second">>, <<"answer">>, <<"plan">>,       \* synth: completed loads, including empty and decision-only
-          <<"old", "plan">>, <<"plan", "answer">>, <<"old", "plan", "answer">>}  \* synth: a step can be added before an existing selection
+          <<"old", "plan">>, <<"plan", "answer">>, <<"old", "plan", "answer">>,  \* synth: a step can be added before an existing selection
+          Folded4, Open4, Folded5, Open5}                                  \* synth: moves back, folded and opened
 Linked == {"first", "second", "answer"}                                    \* synth: rows that carry a place
+Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5"}             \* src: const isMove = (key: string) => key.includes(":jump:") || key.includes(":fold:");
+Folds == {"fold"}                                                          \* src: if (target.kind === "step" && target.key.includes(":fold:")) {
+Views == {"checklist", "graph"}                                            \* src: export type PanelView = "checklist" | "graph";
 Key(t) == IF t \in {"first", "second"} THEN "quick" ELSE t                 \* src: const keys = openables().map(entry => entry.key);
 Keys(ls) == {Key(ls[i]) : i \in DOMAIN ls}                                \* src: const keys = openables().map(entry => entry.key);
 Index(ls, k) == CHOOSE i \in DOMAIN ls : Key(ls[i]) = k                   \* src: const at = selected === undefined ? -1 : keys.indexOf(selected);
@@ -31,12 +50,13 @@ Card(t, status, id) == [card |-> t, chat |-> status, ticket |-> id]         \* s
 Empty == Card("", "none", 0)                                               \* synth: no preview
 Initial == [rows |-> <<>>, selected |-> "", closed |-> FALSE,              \* src: let content: PanelContent = { groups: [] };
             target |-> "", visible |-> Empty, pasted |-> "",                \* src: let open: { preview: Preview; scroll: number } | undefined;
-            cache |-> [t \in Linked |-> Empty], jobs |-> <<>>]            \* src: const previews = new Map<string, Preview>();
-Init == s = Initial                                                        \* synth: constructed, waiting for the first load
+            cache |-> [t \in Linked |-> Empty], jobs |-> <<>>,           \* src: const previews = new Map<string, Preview>();
+            view |-> "checklist", expanded |-> {}]                         \* src: const expanded = new Set<string>();
+Init == s \in {[Initial EXCEPT !.view = v] : v \in Views}                  \* src: let view: PanelView = host.view ?? "checklist";
 
 Load(p, ls) ==                                                             \* src: const load = async () => {
-    LET steps == SelectSeq(ls, LAMBDA t : t # "answer")                    \* synth: only answer is a decision
-        pick == IF p.selected \in Keys(ls) THEN p.selected                 \* src: if (selected === undefined || !keys.includes(selected)) selected = keys.findLast((key, index) => openables()[index]!.kind === "step") ?? keys[0];
+    LET steps == SelectSeq(ls, LAMBDA t : t # "answer" /\ t \notin Moves)  \* synth: answer is a decision, and moves back are not steps
+        pick == IF p.selected \in Keys(ls) THEN p.selected                 \* src: if (selected === undefined || !keys.includes(selected)) selected = keys.findLast((key, index) => openables()[index]!.kind === "step" && !isMove(key)) ?? keys[0];
                 ELSE IF steps # <<>> THEN Key(steps[Len(steps)])           \* synth: the last step
                 ELSE IF ls = <<>> THEN "" ELSE Key(ls[1])                  \* synth: otherwise the first row, or undefined
     IN IF p.closed THEN p ELSE [p EXCEPT !.rows = ls, !.selected = pick]  \* src: if (closed) return;
@@ -57,6 +77,8 @@ Show(p, t) ==                                                              \* sr
                  !.cache = IF fresh THEN [@ EXCEPT ![t] = initial] ELSE @,  \* src: if (initial.chat.state === "loading") previews.set(key, initial);
                  !.jobs = IF fresh THEN Append(@, job) ELSE @]            \* synth: asynchronous show calls can overlap
 
+Toggle(p) == [p EXCEPT !.expanded = IF p.selected \in @ THEN @ \ {p.selected} ELSE @ \cup {p.selected}]  \* src: if (expanded.has(target.key)) expanded.delete(target.key);
+
 Resume(p, i, outcome) ==                                                   \* synth: one continuation for job i
     LET job == p.jobs[i]                                                   \* synth: the closure retains its own target and initial Preview
         t == job.target                                                    \* src: const key = JSON.stringify(target);
@@ -76,7 +98,11 @@ Input(p, k) ==                                                             \* sr
                       ELSE [p EXCEPT !.target = "", !.visible = Empty]     \* src: open = undefined;
       [] k = "up" -> Move(p, -1)                                         \* src: move(key === "down" ? 1 : -1);
       [] k = "down" -> Move(p, 1)                                        \* src: move(key === "down" ? 1 : -1);
-      [] k = "enter" /\ p.target = "" /\ p.selected # "" -> Show(p, Target(p))  \* src: void show(target);
+      [] k = "g" -> IF p.target # "" THEN p                               \* src: return false;
+                    ELSE [p EXCEPT !.view = IF @ = "checklist" THEN "graph" ELSE "checklist"]  \* src: view = view === "checklist" ? "graph" : "checklist";
+      [] k = "enter" /\ p.target = "" /\ p.selected # "" ->               \* src: const target = openables().find(entry => entry.key === selected);
+             IF Target(p) \in Folds THEN Toggle(p)                          \* src: if (target.kind === "step" && target.key.includes(":fold:")) {
+             ELSE Show(p, Target(p))                                       \* src: void show(target);
       [] k = "p" /\ p.visible.card \in Linked ->                            \* src: if (data === "p" && host.putInPrompt !== undefined && open.preview.place !== undefined) {
              [p EXCEPT !.pasted = p.visible.card, !.closed = TRUE]         \* src: host.putInPrompt(chatLink(open.preview.place));
       [] OTHER -> p                                                       \* src: return false;
@@ -89,7 +115,7 @@ Outcomes(j) == CASE j.stage = "read" -> {"found", "unreachable", "error"}  \* sy
 Events(p) ==                                                               \* synth: each event has a kind and argument
     (IF p.closed THEN {<<"idle", 0>>}                                     \* synth: the panel can remain disposed
      ELSE {<<"load", ls>> : ls \in Lists}                                  \* src: if (!closed) unwatch = watchProgress(at, () => void load());
-        \cup {<<k, 0>> : k \in {"up", "down", "esc", "p", "dispose"}}    \* synth: host keys and external disposal
+        \cup {<<k, 0>> : k \in {"up", "down", "esc", "p", "g", "dispose"}}  \* synth: host keys and external disposal
         \cup (IF CanEnter(p) THEN {<<"enter", 0>>} ELSE {}))               \* synth: input within the read bound
     \cup UNION {{<<a, i>> : a \in Outcomes(p.jobs[i])} : i \in DOMAIN p.jobs}  \* synth: callbacks may finish after disposal
 Step(p, e) == CASE e[1] = "load" -> Load(p, e[2])                         \* synth: load completion
