@@ -15,7 +15,7 @@
 
 # Entrypoints
 
-## 1. `progressPanel(cwd, host)` → [`progressPanel`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/packages/core/src/progress/view.ts#L396-L523)
+## 1. `progressPanel(cwd, host)` → [`progressPanel`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/packages/core/src/progress/view.ts#L397-L524)
 
 - **Description:** The panel lets you choose a row, open its preview or its earlier moves back, switch between the checklist and the graph, go back or paste its link.
 
@@ -24,13 +24,14 @@
 <details>
 <summary>Formal model</summary>
 
-[`StatusPanelSpec.tla:4-15`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L4-L15)
+[`StatusPanelSpec.tla:4-16`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L4-L16)
 
 ```tla
 Row(t) == IF t = "first" \/ t = "second" THEN "quick" ELSE IF t = "contracts" THEN "plan" ELSE t
 At(ls, k) == {i \in DOMAIN ls : Row(ls[i]) = k}
 Point(ls, k) == CHOOSE i \in At(ls, k) : TRUE
 Places == {"first", "second", "answer", "contracts", "jump5"}
+Answers == {"answer", "answer2"}
 Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5", "fold2", "back1", "back2", "back3", "back4", "back5"}
 Folds == {"fold", "fold2"}
 Other(v) == IF v = "checklist" THEN "graph" ELSE "checklist"
@@ -41,19 +42,20 @@ RECURSIVE Shows(_, _)
 Shows(r, x) == IF Len(r) < 2 THEN r ELSE <<r[1]>> \o (IF r[1] \in x THEN Earlier(r[1], r[2]) ELSE <<>>) \o Shows(Tail(r), x)
 ```
 
-[`StatusPanelSpec.tla:17-31`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L17-L31)
+[`StatusPanelSpec.tla:18-33`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L18-L33)
 
 ```tla
 \* Arrows stop at list ends and reloads keep a surviving key or select the last step that isn't a move back, then the first answer if no step remains.
 Selection(p, e, q) ==
-    /\ q.rows = (IF e[1] = "load" THEN Shows(e[2], p.expanded) ELSE IF e[1] = "stale" THEN Shows(e[2], e[3]) ELSE p.rows)
-    /\ IF q.rows = <<>> THEN q.selected = ""
+    /\ q.rows = (IF ~p.closed /\ e[1] = "load" THEN Shows(e[2], p.expanded) ELSE IF ~p.closed /\ e[1] = "stale" THEN Shows(e[2], e[3]) ELSE p.rows)
+    /\ IF p.closed THEN q.selected = p.selected
+       ELSE IF q.rows = <<>> THEN q.selected = ""
        ELSE LET i == Point(q.rows, q.selected)
                 old == At(q.rows, p.selected)
             IN /\ At(q.rows, q.selected) # {}
                /\ IF old = {} THEN
-                      IF q.rows = <<"answer">> THEN i = 1
-                      ELSE q.rows[i] \notin {"answer"} \cup Moves /\ (\A j \in DOMAIN q.rows : j > i => q.rows[j] \in {"answer"} \cup Moves)
+                      IF \A j \in DOMAIN q.rows : q.rows[j] \in Answers \cup Moves THEN i = 1
+                      ELSE q.rows[i] \notin Answers \cup Moves /\ (\A j \in DOMAIN q.rows : j > i => q.rows[j] \in Answers \cup Moves)
                   ELSE IF p.target = "" /\ e[1] \in {"up", "down"} THEN
                       LET j == Point(p.rows, p.selected)
                           next == IF e[1] = "up" THEN j - 1 ELSE j + 1
@@ -61,7 +63,7 @@ Selection(p, e, q) ==
                   ELSE q.selected = p.selected
 ```
 
-[`StatusPanelSpec.tla:33-47`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L33-L47)
+[`StatusPanelSpec.tla:35-49`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L35-L49)
 
 ```tla
 \* Enter opens the selected recording even on a reused key, and only that preview's read can change its chat before Escape returns to the list.
@@ -81,7 +83,7 @@ Preview(p, e, q) ==
                ELSE q.visible = p.visible
 ```
 
-[`StatusPanelSpec.tla:49-54`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L49-L54)
+[`StatusPanelSpec.tla:51-56`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L51-L56)
 
 ```tla
 \* Only p in a linked preview pastes its link on close, and callbacks after disposal leave the display and cache unchanged.
@@ -92,7 +94,7 @@ Exit(p, e, q) ==
        /\ (p.closed => <<q.rows, q.selected, q.visible, q.cache, q.view, q.expanded>> = <<p.rows, p.selected, p.visible, p.cache, p.view, p.expanded>>)
 ```
 
-[`StatusPanelSpec.tla:56-67`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L56-L67)
+[`StatusPanelSpec.tla:58-69`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L58-L69)
 
 ```tla
 Latest(p, t, i) ==
@@ -109,7 +111,7 @@ Cache(p, e, q) ==
         ELSE q.cache[t] = p.cache[t]
 ```
 
-[`StatusPanelSpec.tla:69-72`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L69-L72)
+[`StatusPanelSpec.tla:71-74`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L71-L74)
 
 ```tla
 \* Switching view with g, either way, keeps the same item selected and changes nothing else.
@@ -118,7 +120,7 @@ View(p, e, q) ==
     ELSE q.view = p.view
 ```
 
-[`StatusPanelSpec.tla:74-79`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L74-L79)
+[`StatusPanelSpec.tla:76-81`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L76-L81)
 
 ```tla
 \* Enter on a +N earlier row opens or folds its earlier moves back, opens no preview and keeps the selection on that row.
@@ -129,7 +131,7 @@ Fold(p, e, q) ==
     ELSE q.expanded = p.expanded
 ```
 
-[`StatusPanelSpec.tla:81-86`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L81-L86)
+[`StatusPanelSpec.tla:83-88`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L83-L88)
 
 ```tla
 \* A load that reads after the latest Enter on a +N earlier row shows that fold's earlier moves exactly when the fold is open, and an older load shows them as they were.
@@ -140,7 +142,7 @@ Reload(p, e, q) ==
           \A f \in Folds \cap Range(q.rows) : Folded(f)[1] \in Range(q.rows) <=> f \in (IF e[1] = "load" THEN q.expanded ELSE e[3]))
 ```
 
-[`StatusPanelSpec.tla:88-90`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L88-L90)
+[`StatusPanelSpec.tla:90-92`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L90-L92)
 
 ```tla
 \* Enter on one +N earlier row leaves every other fold open or folded as it was.
@@ -148,7 +150,7 @@ OtherFolds(p, e, q) ==
     \A f \in Folds : (f \in q.expanded <=> f \in p.expanded) \/ (p.target = "" /\ p.selected = f /\ e[1] = "enter")
 ```
 
-[`MCStatusPanel.tla:6-22`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/MCStatusPanel.tla#L6-L22)
+[`MCStatusPanel.tla:6-22`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/MCStatusPanel.tla#L6-L22)
 
 ```tla
 TypeOK ==
@@ -170,7 +172,7 @@ PanelReload == \A e \in Events(s) : Intent!Reload(s, e, Step(s, e))
 PanelOtherFolds == \A e \in Events(s) : Intent!OtherFolds(s, e, Step(s, e))
 ```
 
-[`MCStatusPanelFolds.tla:3-3`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/MCStatusPanelFolds.tla#L3-L3)
+[`MCStatusPanelFolds.tla:3-3`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/MCStatusPanelFolds.tla#L3-L3)
 
 ```tla
 FoldRecords == {<<>>, <<"answer">>, Folded4, Two}
@@ -196,13 +198,14 @@ flowchart LR
 
 **Formal model**
 
-[`StatusPanelSpec.tla:4-15`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L4-L15)
+[`StatusPanelSpec.tla:4-16`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L4-L16)
 
 ```tla
 Row(t) == IF t = "first" \/ t = "second" THEN "quick" ELSE IF t = "contracts" THEN "plan" ELSE t
 At(ls, k) == {i \in DOMAIN ls : Row(ls[i]) = k}
 Point(ls, k) == CHOOSE i \in At(ls, k) : TRUE
 Places == {"first", "second", "answer", "contracts", "jump5"}
+Answers == {"answer", "answer2"}
 Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5", "fold2", "back1", "back2", "back3", "back4", "back5"}
 Folds == {"fold", "fold2"}
 Other(v) == IF v = "checklist" THEN "graph" ELSE "checklist"
@@ -213,19 +216,20 @@ RECURSIVE Shows(_, _)
 Shows(r, x) == IF Len(r) < 2 THEN r ELSE <<r[1]>> \o (IF r[1] \in x THEN Earlier(r[1], r[2]) ELSE <<>>) \o Shows(Tail(r), x)
 ```
 
-[`StatusPanelSpec.tla:17-31`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L17-L31)
+[`StatusPanelSpec.tla:18-33`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L18-L33)
 
 ```tla
 \* Arrows stop at list ends and reloads keep a surviving key or select the last step that isn't a move back, then the first answer if no step remains.
 Selection(p, e, q) ==
-    /\ q.rows = (IF e[1] = "load" THEN Shows(e[2], p.expanded) ELSE IF e[1] = "stale" THEN Shows(e[2], e[3]) ELSE p.rows)
-    /\ IF q.rows = <<>> THEN q.selected = ""
+    /\ q.rows = (IF ~p.closed /\ e[1] = "load" THEN Shows(e[2], p.expanded) ELSE IF ~p.closed /\ e[1] = "stale" THEN Shows(e[2], e[3]) ELSE p.rows)
+    /\ IF p.closed THEN q.selected = p.selected
+       ELSE IF q.rows = <<>> THEN q.selected = ""
        ELSE LET i == Point(q.rows, q.selected)
                 old == At(q.rows, p.selected)
             IN /\ At(q.rows, q.selected) # {}
                /\ IF old = {} THEN
-                      IF q.rows = <<"answer">> THEN i = 1
-                      ELSE q.rows[i] \notin {"answer"} \cup Moves /\ (\A j \in DOMAIN q.rows : j > i => q.rows[j] \in {"answer"} \cup Moves)
+                      IF \A j \in DOMAIN q.rows : q.rows[j] \in Answers \cup Moves THEN i = 1
+                      ELSE q.rows[i] \notin Answers \cup Moves /\ (\A j \in DOMAIN q.rows : j > i => q.rows[j] \in Answers \cup Moves)
                   ELSE IF p.target = "" /\ e[1] \in {"up", "down"} THEN
                       LET j == Point(p.rows, p.selected)
                           next == IF e[1] = "up" THEN j - 1 ELSE j + 1
@@ -269,7 +273,7 @@ Scenario: The answer does not keep its old position
 ```gherkin
 @test @checked @PanelSelection
 Scenario: An answer is the only row
-  Given one panel with at most two fresh chat reads and twelve possible lists
+  Given one panel with at most two fresh chat reads and thirteen possible lists
   When  a reload replaces first with answer alone
   Then  the pointer selects answer
 ```
@@ -297,6 +301,33 @@ Scenario: A new move back folds the selected one
 Scenario: The last row is not the default after a reload
   Given jump2 is selected when a fifth move back folds it
   When  a claim says the reload selects jump5, the last row
+  Then  TLC rejects the claim
+```
+
+</details>
+
+<details>
+<summary>Scenario: Without a step, the first of two answers is selected</summary>
+
+```gherkin
+@test @checked @SpotPanelFirstAnswer
+Scenario: Without a step, the first of two answers is selected
+  Given plan is selected
+  When  a reload shows only the answers Mode and Size
+  Then  Mode, the first row, is selected
+  And   Down selects Size
+```
+
+</details>
+
+<details>
+<summary>Scenario: The last answer is not the default</summary>
+
+```gherkin
+@test @refuted @RefutedPanelLastAnswer
+Scenario: The last answer is not the default
+  Given a reload shows only the answers Mode and Size
+  When  a claim says the reload selects Size, the last row
   Then  TLC rejects the claim
 ```
 
@@ -340,13 +371,14 @@ sequenceDiagram
 
 **Formal model**
 
-[`StatusPanelSpec.tla:4-15`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L4-L15)
+[`StatusPanelSpec.tla:4-16`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L4-L16)
 
 ```tla
 Row(t) == IF t = "first" \/ t = "second" THEN "quick" ELSE IF t = "contracts" THEN "plan" ELSE t
 At(ls, k) == {i \in DOMAIN ls : Row(ls[i]) = k}
 Point(ls, k) == CHOOSE i \in At(ls, k) : TRUE
 Places == {"first", "second", "answer", "contracts", "jump5"}
+Answers == {"answer", "answer2"}
 Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5", "fold2", "back1", "back2", "back3", "back4", "back5"}
 Folds == {"fold", "fold2"}
 Other(v) == IF v = "checklist" THEN "graph" ELSE "checklist"
@@ -357,7 +389,7 @@ RECURSIVE Shows(_, _)
 Shows(r, x) == IF Len(r) < 2 THEN r ELSE <<r[1]>> \o (IF r[1] \in x THEN Earlier(r[1], r[2]) ELSE <<>>) \o Shows(Tail(r), x)
 ```
 
-[`StatusPanelSpec.tla:33-47`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L33-L47)
+[`StatusPanelSpec.tla:35-49`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L35-L49)
 
 ```tla
 \* Enter opens the selected recording even on a reused key, and only that preview's read can change its chat before Escape returns to the list.
@@ -460,16 +492,16 @@ Scenario: An exceptional rejection leaves the loading card alone
 </details>
 
 <details>
-<summary>Scenario: The specification rejects nineteen incorrect transitions</summary>
+<summary>Scenario: The specification rejects twenty-one incorrect transitions</summary>
 
 ```gherkin
 @test @checked @RejectWrongSteps
-Scenario: The specification rejects nineteen incorrect transitions
-  Given the pointer, replacement, change, repeated opening, view, fold, new move back, older load, linked move back and two folds examples
+Scenario: The specification rejects twenty-one incorrect transitions
+  Given the pointer, replacement, change, repeated opening, view, fold, new move back, older load, linked move back, two folds, two answers and closed panel examples
   When  a step skips a reload, picks a wrong row, changes the card, shows or saves a stale result or pastes the wrong link
   And   a step moves the selection on g, ignores g, switches view in a preview, opens a fold's preview, ignores a fold or picks a move back
   And   a load after Enter on the fold hides jump1, an older load shows the new folds, an Enter forgets that fold was open, or p on jump5 pastes nothing
-  And   Enter on fold closes fold2
+  And   Enter on fold closes fold2, a reload with only answers selects the last one, or a load changes a closed panel
   Then  its selection, preview, cache, exit, view, fold, reload or other folds rule rejects that step
 ```
 
@@ -504,7 +536,7 @@ flowchart LR
 
 **Formal model**
 
-[`StatusPanelSpec.tla:56-67`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L56-L67)
+[`StatusPanelSpec.tla:58-69`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L58-L69)
 
 ```tla
 Latest(p, t, i) ==
@@ -631,13 +663,14 @@ flowchart LR
 
 **Formal model**
 
-[`StatusPanelSpec.tla:4-15`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L4-L15)
+[`StatusPanelSpec.tla:4-16`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L4-L16)
 
 ```tla
 Row(t) == IF t = "first" \/ t = "second" THEN "quick" ELSE IF t = "contracts" THEN "plan" ELSE t
 At(ls, k) == {i \in DOMAIN ls : Row(ls[i]) = k}
 Point(ls, k) == CHOOSE i \in At(ls, k) : TRUE
 Places == {"first", "second", "answer", "contracts", "jump5"}
+Answers == {"answer", "answer2"}
 Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5", "fold2", "back1", "back2", "back3", "back4", "back5"}
 Folds == {"fold", "fold2"}
 Other(v) == IF v = "checklist" THEN "graph" ELSE "checklist"
@@ -648,7 +681,7 @@ RECURSIVE Shows(_, _)
 Shows(r, x) == IF Len(r) < 2 THEN r ELSE <<r[1]>> \o (IF r[1] \in x THEN Earlier(r[1], r[2]) ELSE <<>>) \o Shows(Tail(r), x)
 ```
 
-[`StatusPanelSpec.tla:49-54`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L49-L54)
+[`StatusPanelSpec.tla:51-56`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L51-L56)
 
 ```tla
 \* Only p in a linked preview pastes its link on close, and callbacks after disposal leave the display and cache unchanged.
@@ -741,6 +774,32 @@ Scenario: p on a move back with a place pastes it
 </details>
 
 <details>
+<summary>Scenario: A load that finishes after the panel closed changes nothing</summary>
+
+```gherkin
+@test @checked @SpotPanelLoadAfterClose
+Scenario: A load that finishes after the panel closed changes nothing
+  Given the list shows plan, selected, and Escape closes the panel
+  When  a load of old and plan finishes
+  Then  the list still shows plan alone with plan selected, and the panel stays closed
+```
+
+</details>
+
+<details>
+<summary>Scenario: A late load does not change a closed panel</summary>
+
+```gherkin
+@test @refuted @RefutedPanelLoadAfterClose
+Scenario: A late load does not change a closed panel
+  Given the panel closed while it showed plan
+  When  a claim says a later load shows old and plan
+  Then  TLC rejects the claim
+```
+
+</details>
+
+<details>
 <summary>Scenario: A late reply arrives after disposal</summary>
 
 ```gherkin
@@ -784,13 +843,14 @@ flowchart LR
 
 **Formal model**
 
-[`StatusPanelSpec.tla:4-15`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L4-L15)
+[`StatusPanelSpec.tla:4-16`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L4-L16)
 
 ```tla
 Row(t) == IF t = "first" \/ t = "second" THEN "quick" ELSE IF t = "contracts" THEN "plan" ELSE t
 At(ls, k) == {i \in DOMAIN ls : Row(ls[i]) = k}
 Point(ls, k) == CHOOSE i \in At(ls, k) : TRUE
 Places == {"first", "second", "answer", "contracts", "jump5"}
+Answers == {"answer", "answer2"}
 Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5", "fold2", "back1", "back2", "back3", "back4", "back5"}
 Folds == {"fold", "fold2"}
 Other(v) == IF v = "checklist" THEN "graph" ELSE "checklist"
@@ -801,7 +861,7 @@ RECURSIVE Shows(_, _)
 Shows(r, x) == IF Len(r) < 2 THEN r ELSE <<r[1]>> \o (IF r[1] \in x THEN Earlier(r[1], r[2]) ELSE <<>>) \o Shows(Tail(r), x)
 ```
 
-[`StatusPanelSpec.tla:69-72`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L69-L72)
+[`StatusPanelSpec.tla:71-74`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L71-L74)
 
 ```tla
 \* Switching view with g, either way, keeps the same item selected and changes nothing else.
@@ -845,7 +905,7 @@ Scenario: g does not reset the selection
 ```gherkin
 @test @checked @PanelView
 Scenario: g changes only the view in every reachable state
-  Given one panel with at most two fresh chat reads and twelve possible lists, opened on either view
+  Given one panel with at most two fresh chat reads and thirteen possible lists, opened on either view
   When  g arrives at the list or in a preview
   Then  at the list only the view changes, to the other one
   And   in a preview nothing changes
@@ -870,13 +930,14 @@ flowchart LR
 
 **Formal model**
 
-[`StatusPanelSpec.tla:4-15`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L4-L15)
+[`StatusPanelSpec.tla:4-16`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L4-L16)
 
 ```tla
 Row(t) == IF t = "first" \/ t = "second" THEN "quick" ELSE IF t = "contracts" THEN "plan" ELSE t
 At(ls, k) == {i \in DOMAIN ls : Row(ls[i]) = k}
 Point(ls, k) == CHOOSE i \in At(ls, k) : TRUE
 Places == {"first", "second", "answer", "contracts", "jump5"}
+Answers == {"answer", "answer2"}
 Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5", "fold2", "back1", "back2", "back3", "back4", "back5"}
 Folds == {"fold", "fold2"}
 Other(v) == IF v = "checklist" THEN "graph" ELSE "checklist"
@@ -887,7 +948,7 @@ RECURSIVE Shows(_, _)
 Shows(r, x) == IF Len(r) < 2 THEN r ELSE <<r[1]>> \o (IF r[1] \in x THEN Earlier(r[1], r[2]) ELSE <<>>) \o Shows(Tail(r), x)
 ```
 
-[`StatusPanelSpec.tla:74-79`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L74-L79)
+[`StatusPanelSpec.tla:76-81`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L76-L81)
 
 ```tla
 \* Enter on a +N earlier row opens or folds its earlier moves back, opens no preview and keeps the selection on that row.
@@ -933,7 +994,7 @@ Scenario: Enter on the fold opens no preview
 ```gherkin
 @test @checked @PanelFold
 Scenario: Enter on the fold changes only the open folds in every reachable state
-  Given one panel with at most two fresh chat reads and twelve possible lists
+  Given one panel with at most two fresh chat reads and thirteen possible lists
   When  Enter arrives on the fold at the list
   Then  the fold is added to the open folds or removed from them
   And   the selection, preview and reads stay the same, and no other event changes the open folds
@@ -976,13 +1037,14 @@ sequenceDiagram
 
 **Formal model**
 
-[`StatusPanelSpec.tla:4-15`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L4-L15)
+[`StatusPanelSpec.tla:4-16`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L4-L16)
 
 ```tla
 Row(t) == IF t = "first" \/ t = "second" THEN "quick" ELSE IF t = "contracts" THEN "plan" ELSE t
 At(ls, k) == {i \in DOMAIN ls : Row(ls[i]) = k}
 Point(ls, k) == CHOOSE i \in At(ls, k) : TRUE
 Places == {"first", "second", "answer", "contracts", "jump5"}
+Answers == {"answer", "answer2"}
 Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5", "fold2", "back1", "back2", "back3", "back4", "back5"}
 Folds == {"fold", "fold2"}
 Other(v) == IF v = "checklist" THEN "graph" ELSE "checklist"
@@ -993,7 +1055,7 @@ RECURSIVE Shows(_, _)
 Shows(r, x) == IF Len(r) < 2 THEN r ELSE <<r[1]>> \o (IF r[1] \in x THEN Earlier(r[1], r[2]) ELSE <<>>) \o Shows(Tail(r), x)
 ```
 
-[`StatusPanelSpec.tla:81-86`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L81-L86)
+[`StatusPanelSpec.tla:83-88`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L83-L88)
 
 ```tla
 \* A load that reads after the latest Enter on a +N earlier row shows that fold's earlier moves exactly when the fold is open, and an older load shows them as they were.
@@ -1039,7 +1101,7 @@ Scenario: The load after Enter on the fold shows the older move
 ```gherkin
 @test @checked @PanelReload
 Scenario: Every load shows the folds it read in every reachable state
-  Given one panel with at most two fresh chat reads, ten records and twelve possible lists
+  Given one panel with at most two fresh chat reads, eleven records and thirteen possible lists
   When  a load that read after the latest Enter on the fold finishes
   Then  jump1 shows exactly when the fold is open
   And   a load that read before that Enter shows fold open or folded, as it was when that load read
@@ -1063,13 +1125,14 @@ flowchart LR
 
 **Formal models**
 
-[`StatusPanelSpec.tla:4-15`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L4-L15)
+[`StatusPanelSpec.tla:4-16`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L4-L16)
 
 ```tla
 Row(t) == IF t = "first" \/ t = "second" THEN "quick" ELSE IF t = "contracts" THEN "plan" ELSE t
 At(ls, k) == {i \in DOMAIN ls : Row(ls[i]) = k}
 Point(ls, k) == CHOOSE i \in At(ls, k) : TRUE
 Places == {"first", "second", "answer", "contracts", "jump5"}
+Answers == {"answer", "answer2"}
 Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5", "fold2", "back1", "back2", "back3", "back4", "back5"}
 Folds == {"fold", "fold2"}
 Other(v) == IF v = "checklist" THEN "graph" ELSE "checklist"
@@ -1080,7 +1143,7 @@ RECURSIVE Shows(_, _)
 Shows(r, x) == IF Len(r) < 2 THEN r ELSE <<r[1]>> \o (IF r[1] \in x THEN Earlier(r[1], r[2]) ELSE <<>>) \o Shows(Tail(r), x)
 ```
 
-[`StatusPanelSpec.tla:88-90`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanelSpec.tla#L88-L90)
+[`StatusPanelSpec.tla:90-92`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanelSpec.tla#L90-L92)
 
 ```tla
 \* Enter on one +N earlier row leaves every other fold open or folded as it was.
@@ -1088,7 +1151,7 @@ OtherFolds(p, e, q) ==
     \A f \in Folds : (f \in q.expanded <=> f \in p.expanded) \/ (p.target = "" /\ p.selected = f /\ e[1] = "enter")
 ```
 
-[`MCStatusPanelFolds.tla:3-3`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/MCStatusPanelFolds.tla#L3-L3)
+[`MCStatusPanelFolds.tla:3-3`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/MCStatusPanelFolds.tla#L3-L3)
 
 ```tla
 FoldRecords == {<<>>, <<"answer">>, Folded4, Two}
@@ -1151,7 +1214,7 @@ Scenario: The real panels keep both folds open
 
 </details>
 
-## 2. `Atomic /pdd-status`, `Pi /pdd-status` → [`pddKit`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/apps/atomic-extension/index.ts#L79-L99), [`pddKit`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/apps/pi-extension/index.ts#L81-L100)
+## 2. `Atomic /pdd-status`, `Pi /pdd-status` → [`pddKit`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/apps/atomic-extension/index.ts#L79-L99), [`pddKit`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/apps/pi-extension/index.ts#L81-L100)
 
 - **Description:** Both commands open the panel over the chat when the session has a terminal interface.
 
@@ -1206,16 +1269,16 @@ Scenario: Each overlay shows the current step and closes from the list
 ```gherkin
 @differential @passed
 Scenario: Real handlers replay synthetic keys, replies and record changes
-  Given seed 648 with 100 generated key sequences and twenty-two fixed examples across both handlers and both commands
+  Given seed 648 with 100 generated key sequences and twenty-four fixed examples across both handlers and both commands
   When  TLC compares each observed selection, view, card, chat state, close and paste with the model
-  Then  all 122 traces agree at the recorded observations
+  Then  all 124 traces agree at the recorded observations
 ```
 
 </details>
 
 </details>
 
-## 3. `Atomic /pdd-graph`, `Pi /pdd-graph` → [`pddKit`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/apps/atomic-extension/index.ts#L101-L104), [`pddKit`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/apps/pi-extension/index.ts#L102-L105)
+## 3. `Atomic /pdd-graph`, `Pi /pdd-graph` → [`pddKit`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/apps/atomic-extension/index.ts#L101-L104), [`pddKit`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/apps/pi-extension/index.ts#L102-L105)
 
 - **Description:** Both commands open the same panel on the graph over the chat when the session has a terminal interface.
 
@@ -1257,9 +1320,9 @@ Scenario: Each /pdd-graph opens on the graph and g keeps the step
 ```gherkin
 @differential @passed
 Scenario: Real handlers opened on the graph replay synthetic keys and record changes
-  Given seed 648 with 100 generated key sequences and twenty-two fixed examples across both handlers and both commands
+  Given seed 648 with 100 generated key sequences and twenty-four fixed examples across both handlers and both commands
   When  TLC compares each observed selection, view, card, chat state, close and paste with the model
-  Then  all 122 traces agree at the recorded observations
+  Then  all 124 traces agree at the recorded observations
 ```
 
 </details>
@@ -1295,7 +1358,7 @@ Scenario: The graph names a setup row, a plan item, an answer and a quick check
 
 </details>
 
-## 4. `OpenCode 1 /pdd-status` → [`registerStatusDialog`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/apps/opencode-plugin/tui-plugin.ts#L72-L127)
+## 4. `OpenCode 1 /pdd-status` → [`registerStatusDialog`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/apps/opencode-plugin/tui-plugin.ts#L72-L127)
 
 - **Description:** The command lists recorded steps and answers, shows the selected card and returns to the list on confirmation.
 
@@ -1318,7 +1381,7 @@ sequenceDiagram
     Dialog-->>You: Still showing read 2
 ```
 
-**Caption:** Each opening owns its reply, even when the row is the same. OpenCode uses separate dialogs, not the panel's cache. The [integration tests](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/apps/opencode-plugin/test/status-dialog.test.ts#L60-L148) exercise the registered command with a synthetic host and a reader that can finish after cancellation. TLC does not check this adapter.
+**Caption:** Each opening owns its reply, even when the row is the same. OpenCode uses separate dialogs, not the panel's cache. The [integration tests](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/apps/opencode-plugin/test/status-dialog.test.ts#L60-L148) exercise the registered command with a synthetic host and a reader that can finish after cancellation. TLC does not check this adapter.
 
 **Tests**
 
@@ -1403,7 +1466,7 @@ The card for the **recording** opened with Enter. `Preview` checks card identity
 _Avoid_: current list
 
 **Place**:
-A link destination that the model represents by a **recording**. `Places` and `Linked` name first, second, answer, contracts and jump5. The contracts step holds jump5's entry, so it links to jump5's place. The steps old, plan and review and the other **moves back** have none.
+A link destination that the model represents by a **recording**. `Places` and `Linked` name first, second, answer, contracts and jump5. The second answer, answer2, has none. The contracts step holds jump5's entry, so it links to jump5's place. The steps old, plan and review and the other **moves back** have none.
 _Avoid_: chat contents
 
 **Cache**:
@@ -1445,7 +1508,7 @@ A contract on the code itself. This plan has no in-place proof.
 _Avoid_: model
 
 **Formal model**:
-A hand translation into TLA+ that TLC checks instead of the TypeScript. A load reads one of the records, `Records`, and shows one of `Lists`, each record with its open folds. `Records` is a constant: MCStatusPanel reads ten records and twelve lists, and MCStatusPanelFolds reads the empty list, the answer, four moves back and Two. `MaxReads` bounds fresh linked openings.
+A hand translation into TLA+ that TLC checks instead of the TypeScript. A load reads one of the records, `Records`, and shows one of `Lists`, each record with its open folds. `Records` is a constant: MCStatusPanel reads eleven records and thirteen lists, and MCStatusPanelFolds reads the empty list, the answer, four moves back and Two. `MaxReads` bounds fresh linked openings.
 _Avoid_: verified TypeScript
 
 **Model checking**:
@@ -1466,7 +1529,7 @@ _Avoid_: proof of agreement on unseen executions
 
 ## Relationships
 
-- One panel holds one list of zero to eight rows, one selection or none, one **view** and at most one open preview.
+- One panel holds one list of zero to fifteen rows, one selection or none, one **view** and at most one open preview.
 - One milestone shows its three most recent **moves back**. One **fold** stands for the older ones. Each fold opens and folds on its own.
 - One load reads one record and the open folds. A **stale load** shows the folds it read before the latest Enter on a fold.
 - One recording can have several reads. The standard check admits two fresh linked openings in total. The larger check admits three, and it did not finish in its 25-minute run.
@@ -1482,27 +1545,30 @@ _Avoid_: proof of agreement on unseen executions
 ## Trusted Computing Base
 
 **Model fidelity** *(assumed)*:
-One mounted panel receives decoded keys and arbitrary completed loads. Lists have unique keys. Names distinguish every recording. No keys arrive after disposal. A load shows the folds it read before its last await. A **stale load** can follow any Enter on the fold, because any number of loads can be in flight. Only the lists with one fold have stale loads. MCStatusPanel doesn't read Two, so two folds are checked only with the empty list, the answer and four moves back. Tab has no event of its own: while a plan is shown it only starts a load of another plan, and while a quick check is shown it does nothing. The model states no fairness, so no check shows that a load eventually finishes. → [`StatusPanel.tla:1-155`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/StatusPanel.tla#L1-L155), [`view.ts:499-506`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/packages/core/src/progress/view.ts#L499-L506)
+One mounted panel receives decoded keys and arbitrary completed loads. Lists have unique keys. Names distinguish every recording. No keys arrive after disposal, and a load in flight can finish after it without changing anything. A load shows the folds it read before its last await. A **stale load** can follow any Enter on the fold, because any number of loads can be in flight. Only the lists with one fold have stale loads. MCStatusPanel doesn't read Two, so two folds are checked only with the empty list, the answer and four moves back. Tab has no event of its own: while a plan is shown it only starts a load of another plan, and while a quick check is shown it does nothing. The model states no fairness, so no check shows that a load eventually finishes. → [`StatusPanel.tla:1-159`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/StatusPanel.tla#L1-L159), [`view.ts:500-507`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/packages/core/src/progress/view.ts#L500-L507)
+
+**Tab's next plan** *(assumed)*:
+Each Tab moves one plan on from the plan the last Tab chose, even before the panel shows that plan. The model has no event for Tab, so no check covers a run of Tabs. A test of the running panel checks it. → [`view.ts:500-507`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/packages/core/src/progress/view.ts#L500-L507), [`progress.test.ts:553-570`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/packages/core/test/progress.test.ts#L553-L570)
 
 **List input** *(assumed)*:
-File reads, parsing and ordering supply the modeled rows. The model merges the awaits before each completed load. It does not check file freshness. → [`view.ts:408-419`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/packages/core/src/progress/view.ts#L408-L419)
+File reads, parsing and ordering supply the modeled rows. The model merges the awaits before each completed load. It does not check file freshness. → [`view.ts:409-420`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/packages/core/src/progress/view.ts#L409-L420)
 
 **Row construction** *(assumed)*:
-The renderer assigns the right key and place to each row. Only one answer can occur in a modeled list. Each **move back** keeps its key when a newer one folds it. A step links to the place of its newest entry that has one. → [`render.ts:429-466`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/packages/core/src/progress/render.ts#L429-L466), [`render.ts:323-337`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/packages/core/src/progress/render.ts#L323-L337)
+The renderer assigns the right key and place to each row. A modeled list holds at most two answers, Mode with a place and Size without one. A **move back**'s key is `plan:<slug>:jump:<milestone>><to>@<at>#<n>`: the milestone it left, the one it went back to, its time and how many identical moves came before it. So a move back keeps its key when a newer one folds it or the record gains other entries, and the model names each move back once, as jump1 to jump5 and back1 to back5. A step links to the place of its newest entry that has one. → [`render.ts:432-469`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/packages/core/src/progress/render.ts#L432-L469), [`render.ts:324-340`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/packages/core/src/progress/render.ts#L324-L340)
 
 **Card and place** *(assumed)*:
-Each uncached preview is a fresh object. A reader result changes only its chat. The model omits message text and marker discovery. → [`chat-preview.ts:49-80`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/packages/core/src/progress/chat-preview.ts#L49-L80)
+Each uncached preview is a fresh object. A reader result changes only its chat. The model omits message text and marker discovery. → [`chat-preview.ts:49-80`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/packages/core/src/progress/chat-preview.ts#L49-L80)
 
 **Asynchronous calls** *(assumed)*:
-Import succeeds. Each job can settle once with a result or rejection. Reads may finish out of order or never finish. → [`view.ts:421-438`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/packages/core/src/progress/view.ts#L421-L438)
+Import succeeds. Each job can settle once with a result or rejection. Reads may finish out of order or never finish. → [`view.ts:422-439`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/packages/core/src/progress/view.ts#L422-L439)
 
 **Host and link formatting** *(assumed)*:
-Atomic and Pi offer paste. Callbacks return without reentry. The model omits scroll position, text width, redraw timing and return flags. It treats the link as a recording. → [`view.ts:456-522`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/packages/core/src/progress/view.ts#L456-L522)
+Atomic and Pi offer paste. Callbacks return without reentry. The model omits scroll position, text width, redraw timing and return flags. It treats the link as a recording. → [`view.ts:457-523`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/packages/core/src/progress/view.ts#L457-L523)
 
 **OpenCode 1 dialog callbacks** *(assumed)*:
-The [synthetic host](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/apps/opencode-plugin/test/status-dialog.test.ts#L31-L58) follows OpenCode 1.19.6. [Dismissal, clear and replacement](https://github.com/anomalyco/opencode/blob/f4e363c8295fa90a03dddc451882fffe8fbce357/packages/tui/src/ui/dialog.tsx#L109-L165) call the outgoing dialog's close handler, and [confirmation](https://github.com/anomalyco/opencode/blob/f4e363c8295fa90a03dddc451882fffe8fbce357/packages/tui/src/ui/dialog-alert.tsx#L18-L50) runs before clear. The plugin host calls the registered cleanup on disposal. → [`tui-plugin.ts:310-321`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/apps/opencode-plugin/tui-plugin.ts#L310-L321)
+The [synthetic host](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/apps/opencode-plugin/test/status-dialog.test.ts#L31-L58) follows OpenCode 1.19.6. [Dismissal, clear and replacement](https://github.com/anomalyco/opencode/blob/f4e363c8295fa90a03dddc451882fffe8fbce357/packages/tui/src/ui/dialog.tsx#L109-L165) call the outgoing dialog's close handler, and [confirmation](https://github.com/anomalyco/opencode/blob/f4e363c8295fa90a03dddc451882fffe8fbce357/packages/tui/src/ui/dialog-alert.tsx#L18-L50) runs before clear. The plugin host calls the registered cleanup on disposal. → [`tui-plugin.ts:310-321`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/apps/opencode-plugin/tui-plugin.ts#L310-L321)
 
 **Replay observations** *(assumed)*:
-Synthetic stores, terminal methods and parsing of rendered rows stand in for real hosts. These tests check the handlers, not installed agents. → [`replay.mjs:76-269`](https://github.com/githubnext/pdd-kit/blob/5ad62cdc5d9ed3397dae21af4024ba9dd36156ae/models/tla/StatusPanel/crosscheck/replay.mjs#L76-L269)
+Synthetic stores, terminal methods and parsing of rendered rows stand in for real hosts. These tests check the handlers, not installed agents. → [`replay.mjs:77-272`](https://github.com/githubnext/pdd-kit/blob/25bb21690dcc39775d3a910c5c8e5d46924d2caa/models/tla/StatusPanel/crosscheck/replay.mjs#L77-L272)
 
 </details>

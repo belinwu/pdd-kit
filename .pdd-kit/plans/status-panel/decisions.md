@@ -43,4 +43,14 @@ A reviewer showed that the model let a load finish with the folded list after En
 - **Stale loads only for one fold:** the model has stale loads only for the lists with one fold. They show `fold` open or folded once Enter has opened it. A load in flight across an Enter on `fold2` is not modelled.
 - **Still unchecked:** the larger check, `stress/MaxReads3.cfg`, did not run this round. The model states no fairness, so no check shows that a load or a read eventually finishes.
 
-A sixth round of panel review is next.
+# Round 6 of review
+
+- **A move back passed its selection to another one:** two revisions that replaced a move back at the same index and time gave both the same key, so the pointer moved to a different move back. Inserting an earlier entry changed the key of a move back that hadn't changed. A move back's key is now `plan:<slug>:jump:<milestone>><to>@<at>#<n>`: the milestone it left, the one it went back to, its time and how many identical moves came before it. The model names each move back once and keeps its name across reloads. The new key keeps that assumption true for the records the model and the replay use.
+- **Two quick Tabs moved one plan on:** two Tabs before either load finished both returned true, but the panel moved on once, because each Tab started from the plan last shown. Each Tab now moves on from the plan the last Tab chose. The model still has no event for Tab, because the plan Tab chooses is not in its state. The plan lists the next plan as an assumption that a test of the running panel checks.
+- **The first answer was not checked:** the model had one answer, so a mutant that selected the last row when no step remained passed every check. The model now has a second answer, Size, without a place, and the selection rule requires the first row when only answers and moves back remain. A test and a refuted test cover it, and the mutant fails MCStatusPanel and the stories.
+- **Loads after closing:** the model never let a load finish after the panel closed, so the code's closed guard went unchecked, and the selection rule required a load to change the rows even then. A load in flight can now finish after disposal, and the selection rule keeps the rows and the selection while the panel is closed. A test and a refuted test cover it, and a mutant without the guard fails MCStatusPanel and the stories.
+- **Other fixes in the code:** the panel measures text in terminal columns, so a linked row keeps its "chat" cue with wide characters. One blank line comes before the record note. Atomic and Pi read the Kitty forms of g and Tab.
+- **Row count:** the plan said a list holds zero to eight rows. Two holds up to fifteen, and the plan now says so.
+- **Still unchecked:** the larger check, `stress/MaxReads3.cfg`, did not run this round. The model states no fairness, so no check shows that a load or a read eventually finishes.
+
+Round 7, the panel's fifth and last review round, is next.
