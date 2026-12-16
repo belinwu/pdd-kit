@@ -122,8 +122,8 @@ async function trace(agent, rows, script, view) {
       assert.ok(cues.includes("g graph") || cues.includes("g checklist") || text.includes("No verification in progress"), text);
       const pointer = lines.find(line => line.includes("▸"));
       if (pointer === undefined) {
-        // Only a panel with nothing to choose has no pointer, and both views then say so.
-        assert.ok(text.includes("No verification in progress"), text);
+        // Only a panel with nothing to choose has no pointer, and both views then say so and name the other view's key.
+        assert.ok(text.includes("No verification in progress") && (cues.includes("g graph") || cues.includes("g checklist")), text);
         return ["", "", "none", false, pasted, shownView];
       }
       const row = named(nameOf(pointer));

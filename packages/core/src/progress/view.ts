@@ -311,6 +311,9 @@ export function panelRows(content: PanelContent, width: number, host: BoxHost, s
 /** The graph view's cues when it has nothing to choose: it still names the view `g` goes back to. */
 const idleGraphCues = panelCues.graph.filter(cue => cue !== "↑↓ choose" && cue !== "Enter open");
 
+/** The checklist's cues in the panel when it has nothing to choose: it still names the view `g` switches to. */
+const idleChecklistCues = panelCues.checklist.filter(cue => cue !== "↑↓ choose" && cue !== "Enter open");
+
 /** The drawing, or nothing when its layout faults, so the panel shows the checklist rather than break the agent's screen. */
 function drawnOrNothing(draw: () => Span[][]): Span[][] | undefined {
   try {
@@ -454,7 +457,7 @@ export function progressPanel(cwd: string, given: ProgressPanelHost): ProgressPa
   return {
     render: width => open !== undefined ? previewRows(open.preview, width, height(), open.scroll, host)
       : view === "graph" ? graphPanelRows(content, width, host, selected, host.drawing ?? "metro")
-      : panelRows(content, width, host, selected, panelCues.checklist),
+      : panelRows(content, width, host, selected, panelCues.checklist, idleChecklistCues),
     invalidate() {},
     handleInput(data) {
       const key = host.keyOf?.(data) ?? (data === "j" ? "down" : data === "k" ? "up" : data === "g" ? "switch-view" : data === "\t" ? "next-plan" : undefined);
