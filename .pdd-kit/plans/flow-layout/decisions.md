@@ -13,7 +13,7 @@ These calls were made while nobody could answer. Each one is an assumption you c
 - **Code and contracts together:** the rules' code was written with its contracts, before anyone approved a plan, because the run had to go on unattended. Two independent reviewers then read the contracts and tried to break them. The contracts changed after their findings, as listed below.
 - **The per-unit gate proves the unit:** `pdd-kit tool lemmascript ready` fails in this repository, because `scripts/tools/lean/smoke` has a lakefile and no `lean-toolchain`. The trust gate for flow-rules.ts with flow-rules.test.ts proves the unit. The ready check's failure is a fault in the repository, not in these rules.
 - **No merge to main:** the work is on the branch `feat/pdd-graph`, in a draft pull request, because of the code freeze.
-- **Tests go through the contracts:** 16 tests are in flow-rules.test.ts, where they prove from the imported contracts. The two tests of `boxRow` stay in flow-rules.ts, because its contract names `rowsBefore`, which LemmaScript carries only within that file.
+- **Tests go through the contracts:** 28 tests are in flow-rules.test.ts, where they prove from the imported contracts. Five tests stay in flow-rules.ts, beside the helpers their rules' contracts use: two of `boxRow`, two of `freeColumn` and one of `halfOf`.
 - **Rules that take numbers:** `spineColumn` and `boxLeft` take plain numbers in place of calls to other rules. A test in another file can then prove through their contracts. `boxLeft` takes the box's `half`, which flow.ts works out with `halfOf`.
 - **No result type on `shapeIndex`:** its `//@ type \result nat` line went, because the trust gate refused it on an import. The contract states the bounds instead.
 - **A room of at least one column:** `keptChars` requires a room of 1 or more, because every row the chart cuts has one.
@@ -32,15 +32,16 @@ These calls were made while nobody could answer. Each one is an assumption you c
 - **A stopped security draws its exit solid,** in the stopped tone.
 - **"Same layout" means the same choices:** the same choice of return lines or branches, the same arrangement of the stops and the same shape for each row. Columns in ASCII still sit about two further right, because its marks are three columns wide.
 - **The wider ASCII rows decide the layout.** State B now lists branches at 57 and 58 columns in Unicode too. State A's ASCII chart keeps its return lines at 57 and 58 columns, where the design's prototype listed branches.
-- **Narrow rows drop what they can spare before the cut:** each row has shapes, fullest first, and takes the first that fits in both styles. A branch goes from `├─ no ─▶ ↩ 12:07 to contracts` down to `12:07 contracts`. A box drops its brackets and keeps its mark first.
+- **Narrow rows drop what they can spare before the cut:** each row has shapes, fullest first, and takes the first that fits in both styles. A branch goes from `├─ no ─▶ ↩ 12:07 to contracts` down to `contracts 12:07`, then `con 12:07` and `con`. A box drops its brackets and keeps its mark first.
 - **One-column marks below 3 columns:** ASCII marks become `x`, `*`, `o` and `!`, as on the metro line. Stage tags do the same.
-- **Branches stay distinct from 8 columns.** Below that the ASCII ellipsis, `...`, can hide the time. At 1 column every row is one character, so two branches can't always differ.
+- **A narrow branch names its box before its time:** its narrowest shapes are the box's name and the time, then the box's shortest distinct name and the time, then that name alone. The shortest distinct name is the shortest start of the name that starts no other box's name, such as `con` and `cod`. A row whose barest shape fits is never cut. So branches to different boxes differ from 3 columns on, even in the same minute. This replaced the second round's order, time first, which let two branches read alike at 9 columns.
 - **The security exits have a shortest shape,** `repair: retry`, so the destination survives at 16 columns.
 - **A cut keeps the selection:** when a cut leaves nothing of the selected label, what is left of the row carries the selected tone.
 
 ## Panel decisions the chart follows
 
 - **Tones:** now is orange: 256-colour 208, else yellow, in pdd-kit's own output, and the theme's warning colour in Atomic and Pi. The selection is reverse video and bold. Under `NO_COLOR` only the ▸ row names it.
+- **A faulty layout shows the checklist:** the chart throws when two parts of a row would overlap. The panel then catches the error in `drawnOrNothing` and shows the checklist in place of the graph, so a fault is never a corrupted chart.
 - **Printed width:** `show --format graph` draws for 80 columns when the output isn't a terminal. `--drawing flow` picks this chart, and `watch --view graph --drawing flow` shows it in the panel.
 
 # Review findings and fixes
@@ -68,7 +69,7 @@ New tests at the drawing's boundary followed the fixes:
 - From 8 columns, each branch keeps its time. From 16, it also names the box it went back to.
 - Against the flow.ts and flow-rules.ts from before the fixes, 6 of these tests fail. Against the fixed code, all pass.
 
-## Checks after the fixes
+## Checks after the second review's fixes
 
 - **Trust gate:** `node bin/pdd-kit.mjs tool lemmascript trust packages/core/src/progress/flow-rules.ts packages/core/src/progress/flow-rules.test.ts` exits 0, with 44 functions proven and all 11 refuted tests refused.
 - **Node tests:** the chart's drawing tests, the rules' tests and `lemmascript-faithful.test.ts` ran 100 tests with 0 failures. The faithful test that needs the real LemmaScript passed 61 of 61 when run with it. On the merged branch I ran the drawing and rules tests with the metro map's: 81 of 81 passed.
@@ -81,11 +82,32 @@ New tests at the drawing's boundary followed the fixes:
 
 ## Third review
 
-A third review round is under way. Its findings aren't in this plan yet.
+Two independent reviewers read the contracts and tried to break the chart again. The trust gate passed for both. The first reviewer broke the drawing, and the second found mutants that the tests let through. Each finding below is followed by its fix.
+
+- **Two branches in the same minute read alike.** Security testing sent one run back to the contracts and to the code and its proof, both at 15:16. At 9 columns both branches printed `15:16 co…`. The rules checked only that rows fit, and every narrow shape put the time before the box. Fix: a narrow branch names its box first, down to its shortest distinct name, `con` or `cod`. `shapeIndex` gained the invariant "Branches to different boxes read differently whenever the width allows it". Its clause says a row whose barest shape fits takes a shape that fits. Tests:
+  - The proof test `spotBranchNamesItsBoxAt3` and its refuted test.
+  - The same-minute run drawn at 9, 16 and 3 columns in both styles.
+  - A sweep of every width from 3 to 120 in both styles, which checks that no two branches to different boxes read alike.
+- **Two yes-or-no rules never had to say yes.** Mutants that made `stopsBeside` need 999 columns and `wideFits` need 999 columns passed the proofs and all 18 Node tests together. Fix: `spotStopsBesideAt70` and `spotReturnLinesAt57` prove that each rule says yes, and each has a refuted test that claims no.
+- **Several rules or branches had no proof test.** `freeColumn`, `jumpFill`, `halfOf` and `tagWidth` had none. Nothing tested `railColumn` in Unicode, or `spineColumn` staying at its column or pushed by a box. Nor did anything test `boxLeft` held at the labels' column, or `shapeIndex` falling back to its last shape. Fix: each now has a proof test. The spine pushed by a box and the box held at the labels' column have refuted tests too.
+- **Proof tests now aim at the invariant clauses.** `spotStopsClearTheRails`, `spotWideRowTooLong` and `spotLabelsClearLastRail` each test the clause of its rule's own invariant, and each has a refuted test. `stopsBeside` stacks the stops when the blocked stop would reach the return lines, and `wideFits` lists branches when one row is too long. The labels stand at least 2 columns right of the last return line.
+- **The second reviewer's sweep held for the chart:** every width from 1 to 200, both styles and every odd run it tried gave no throw, overflow or overlap. Both styles drew the same rows, and the selection showed down to 1 column.
+
+## Checks after the third review's fixes
+
+- **Trust gate:** `node bin/pdd-kit.mjs tool lemmascript trust packages/core/src/progress/flow-rules.ts packages/core/src/progress/flow-rules.test.ts` exits 0, with 61 functions proven and all 19 refuted tests refused.
+- **Type check:** `tsc` is clean.
+- **Node tests:** the chart's drawing tests, the rules' tests and `lemmascript-faithful.test.ts` pass. The faithful test passed 61 of 61 when run with the real LemmaScript. On the pushed branch I ran the drawing and rules tests with the panel's render tests: 80 of 80 passed.
+- **Spec mutation, full run:** all 30 mutants were killed.
+- **Code mutation, full run:** still running. Its result is pending.
+
+## Fourth review
+
+A fourth review round is under way. Its findings aren't in this plan yet.
 
 # Where the spec and the code differ
 
 - The spec's layout rules stand the stops side by side from 70 columns and one under the other from 57 to 69. Below 57 the jumps are named branches. The code also stacks the stops when the blocked stop would reach the labels' column in either style. It lists branches whenever any row is too wide in either style.
 - The design's prototype drew state A's ASCII chart with branches at 57 and 58 columns. The code keeps its return lines there. At those widths state B now lists branches in Unicode too.
-- The spec shows one narrow form for each row. The code adds shorter shapes, down to `12:07 contracts` for a branch and `repair: retry` for the repair loop.
+- The spec shows one narrow form for each row. The code adds shorter shapes, down to the box's shortest distinct name, such as `con`, for a branch and `repair: retry` for the repair loop. A narrow branch names its box before its time.
 - The titles of this plan state the spec's promises for the whole chart. Each contract states the one number its rule decides. The Glossary's flagged ambiguities say so.

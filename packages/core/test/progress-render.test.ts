@@ -405,14 +405,16 @@ test("the panel's lines never run past the width, down to one column, in both vi
 
 test("a drawing whose layout faults leaves the graph view showing the checklist, not an error in the agent's screen", () => {
   const drawings = graphDrawings as Record<string, unknown>;
-  const metro = drawings.metro;
-  drawings.metro = () => { throw new Error("metro map: two parts overlap"); };
-  try {
-    const content = { ...progressNowNext(reviewing()), groups: progressGroups(reviewing()) };
-    const lines = graphPanelRows(content, 80, plainHost, "plan:refunds:2", "metro");
-    assert.ok(lines.some(line => line.includes("Reviewers agree with the contracts")));
-    assert.match(lines.at(-1)!, /g checklist/);
-  } finally {
-    drawings.metro = metro;
+  for (const drawing of ["metro", "flow"] as const) {
+    const real = drawings[drawing];
+    drawings[drawing] = () => { throw new Error(`${drawing}: two parts overlap`); };
+    try {
+      const content = { ...progressNowNext(reviewing()), groups: progressGroups(reviewing()) };
+      const lines = graphPanelRows(content, 80, plainHost, "plan:refunds:2", drawing);
+      assert.ok(lines.some(line => line.includes("Reviewers agree with the contracts")), drawing);
+      assert.match(lines.at(-1)!, /g checklist/);
+    } finally {
+      drawings[drawing] = real;
+    }
   }
 });

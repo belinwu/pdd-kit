@@ -6,7 +6,7 @@
 
 # Summary
 
-- **What it does:** Decides, on plain numbers, where the flow chart of /pdd-graph puts its spine, boxes, return lines, labels and security loop. It also decides when the chart keeps its return lines, which shape a narrow row takes and which row each box goes on. Each choice reads both styles' lengths, so ASCII changes only the symbols. LemmaScript checked each rule for every input.
+- **What it does:** Decides, on plain numbers, where the flow chart of /pdd-graph puts its spine, boxes, return lines, labels and security loop. It also decides when the chart keeps its return lines, which shape a narrow row takes and which row each box goes on. Each choice reads both styles' lengths, so ASCII changes only the symbols. A narrow branch names its box before its time. LemmaScript checked each rule for every input.
 - **Entrypoints:**
   - `tagWidth`: Gives how wide a stage tag is at most: 7 columns, or 9 in ASCII.
   - `spineBand`: Gives the spine's column for a width, before the labels or the boxes push it right.
@@ -27,7 +27,7 @@
 
 # Entrypoints
 
-## 1. [`tagWidth`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L11-L16)
+## 1. [`tagWidth`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L11-L16)
 
 - **Description:** Gives how wide a stage tag is at most: 7 columns, or 9 in ASCII.
 
@@ -36,7 +36,7 @@
 <details>
 <summary>Formal spec</summary>
 
-[`flow-rules.ts:11-14`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L11-L14)
+[`flow-rules.ts:11-14`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L11-L14)
 
 ```typescript
 //@ pure
@@ -47,7 +47,7 @@ export function tagWidth(ascii: boolean): number {
 
 </details>
 
-## 2. [`spineBand`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L19-L24)
+## 2. [`spineBand`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L19-L24)
 
 - **Description:** Gives the spine's column for a width, before the labels or the boxes push it right.
 
@@ -56,7 +56,7 @@ export function tagWidth(ascii: boolean): number {
 <details>
 <summary>Formal spec</summary>
 
-[`flow-rules.ts:19-22`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L19-L22)
+[`flow-rules.ts:19-22`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L19-L22)
 
 ```typescript
 //@ pure
@@ -67,7 +67,7 @@ export function spineBand(width: number, ascii: boolean): number {
 
 </details>
 
-## 3. [`halfOf`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L27-L35)
+## 3. [`halfOf`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L27-L35)
 
 - **Description:** Gives half a length, rounded down, which centres a box on the spine.
 
@@ -76,7 +76,7 @@ export function spineBand(width: number, ascii: boolean): number {
 <details>
 <summary>Formal spec</summary>
 
-[`flow-rules.ts:27-32`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L27-L32)
+[`flow-rules.ts:27-32`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L27-L32)
 
 ```typescript
 //@ pure
@@ -89,7 +89,7 @@ export function halfOf(len: number): number {
 
 </details>
 
-## 4. [`railColumn`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L38-L45)
+## 4. [`railColumn`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L38-L45)
 
 - **Description:** Gives the column of the return line with a given rank, counted from the left.
 
@@ -98,7 +98,7 @@ export function halfOf(len: number): number {
 <details>
 <summary>Formal spec</summary>
 
-[`flow-rules.ts:38-43`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L38-L43)
+[`flow-rules.ts:38-43`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L38-L43)
 
 ```typescript
 //@ pure
@@ -125,7 +125,7 @@ flowchart LR
 
 **Formal spec**
 
-[`flow-rules.ts:38-43`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L38-L43)
+[`flow-rules.ts:38-43`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L38-L43)
 
 ```typescript
 //@ pure
@@ -152,6 +152,19 @@ Scenario: in ASCII, the third return line stands at column 14
 </details>
 
 <details>
+<summary>Scenario: the first return line stands at column 8</summary>
+
+```gherkin
+@test @proved @spotFirstRail
+Scenario: the first return line stands at column 8
+  Given the Unicode style
+  When  railColumn places the return line of rank 0
+  Then  it returns 8
+```
+
+</details>
+
+<details>
 <summary>Scenario: the third return line can't ignore the wider ASCII tags</summary>
 
 ```gherkin
@@ -166,7 +179,7 @@ Scenario: the third return line can't ignore the wider ASCII tags
 
 </details>
 
-## 5. [`freeColumn`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L48-L56)
+## 5. [`freeColumn`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L48-L56)
 
 - **Description:** Gives the first column right of the stage tags and the return lines, where the jumps' labels start.
 
@@ -175,7 +188,7 @@ Scenario: the third return line can't ignore the wider ASCII tags
 <details>
 <summary>Formal spec</summary>
 
-[`flow-rules.ts:48-54`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L48-L54)
+[`flow-rules.ts:48-54`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L48-L54)
 
 ```typescript
 //@ pure
@@ -203,7 +216,7 @@ flowchart LR
 
 **Formal spec**
 
-[`flow-rules.ts:48-54`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L48-L54)
+[`flow-rules.ts:48-54`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L48-L54)
 
 ```typescript
 //@ pure
@@ -215,7 +228,7 @@ export function freeColumn(rails: number, ascii: boolean): number {
   //@ ensures \result === tagWidth(ascii) + 1 + 2 * rails
 ```
 
-[`flow-rules.ts:38-43`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L38-L43)
+[`flow-rules.ts:38-43`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L38-L43)
 
 ```typescript
 //@ pure
@@ -226,7 +239,7 @@ export function railColumn(rank: number, ascii: boolean): number {
   //@ ensures \result === (ascii ? 9 : 7) + 1 + 2 * rank
 ```
 
-[`flow-rules.ts:11-14`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L11-L14)
+[`flow-rules.ts:11-14`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L11-L14)
 
 ```typescript
 //@ pure
@@ -236,6 +249,58 @@ export function tagWidth(ascii: boolean): number {
 ```
 
 **Tests**
+
+<details>
+<summary>Scenario: the labels of three return lines start at least two columns right of the last line</summary>
+
+```gherkin
+@test @proved @spotLabelsClearLastRail
+Scenario: the labels of three return lines start at least two columns right of the last line
+  Given three return lines in Unicode
+  When  freeColumn and railColumn give the labels' column and the last line's
+  Then  the labels start at least 2 columns right of the last line
+```
+
+</details>
+
+<details>
+<summary>Scenario: in ASCII, the labels of two return lines start at column 14</summary>
+
+```gherkin
+@test @proved @spotFreeColumnAscii
+Scenario: in ASCII, the labels of two return lines start at column 14
+  Given two return lines in ASCII
+  When  freeColumn gives the labels' column
+  Then  it returns 14
+```
+
+</details>
+
+<details>
+<summary>Scenario: in ASCII a stage tag takes 9 columns</summary>
+
+```gherkin
+@test @proved @spotTagWidthAscii
+Scenario: in ASCII a stage tag takes 9 columns
+  Given the ASCII style
+  When  tagWidth gives a stage tag's width
+  Then  it returns 9
+```
+
+</details>
+
+<details>
+<summary>Scenario: the labels can't need three columns past the last return line</summary>
+
+```gherkin
+@test @refuted @refuteLabelsClearLastRail
+Scenario: the labels can't need three columns past the last return line
+  Given three return lines in Unicode
+  When  a test claims the labels start at least 3 columns right of the last line
+  Then  LemmaScript refuses that claim
+```
+
+</details>
 
 <details>
 <summary>Scenario: return lines into four boxes cross where they must, and a run blocked in security takes its blocked exit</summary>
@@ -254,7 +319,7 @@ Scenario: return lines into four boxes cross where they must, and a run blocked 
 
 </details>
 
-## 6. [`spineColumn`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L62-L73)
+## 6. [`spineColumn`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L62-L73)
 
 - **Description:** Places the spine at its column for the width, or further right when the jumps' labels or the boxes need the room.
 
@@ -263,7 +328,7 @@ Scenario: return lines into four boxes cross where they must, and a run blocked 
 <details>
 <summary>Formal spec</summary>
 
-[`flow-rules.ts:62-68`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L62-L68)
+[`flow-rules.ts:62-68`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L62-L68)
 
 ```typescript
 export function spineColumn(band: number, free: number, labelLen: number, half: number): number {
@@ -293,7 +358,7 @@ flowchart LR
 
 **Formal spec**
 
-[`flow-rules.ts:62-68`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L62-L68)
+[`flow-rules.ts:62-68`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L62-L68)
 
 ```typescript
 export function spineColumn(band: number, free: number, labelLen: number, half: number): number {
@@ -305,7 +370,7 @@ export function spineColumn(band: number, free: number, labelLen: number, half: 
   //@ ensures \result === band || \result === free + labelLen + 1 || \result === free + half
 ```
 
-[`flow-rules.ts:19-22`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L19-L22)
+[`flow-rules.ts:19-22`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L19-L22)
 
 ```typescript
 //@ pure
@@ -358,6 +423,49 @@ Scenario: below 70 columns the ASCII spine stands at column 31
 </details>
 
 <details>
+<summary>Scenario: the spine stays at its column for the width, 33, when the labels and boxes need less</summary>
+
+```gherkin
+@test @proved @spotSpineStaysAtBand
+Scenario: the spine stays at its column for the width, 33, when the labels and boxes need less
+  Given the spine's column for the width is 33
+  And   the labels start at column 10 and are 13 long at most
+  And   the boxes are 8 wide on each side at most
+  When  spineColumn places the spine
+  Then  it returns 33
+```
+
+</details>
+
+<details>
+<summary>Scenario: a box 9 wide on each side pushes the spine from column 15 to column 19, past a short label</summary>
+
+```gherkin
+@test @proved @spotSpinePushedByBox
+Scenario: a box 9 wide on each side pushes the spine from column 15 to column 19, past a short label
+  Given the spine's column for the width is 15
+  And   the labels start at column 10 and are 3 long at most
+  And   the boxes are 9 wide on each side at most
+  When  spineColumn places the spine
+  Then  it returns 19
+```
+
+</details>
+
+<details>
+<summary>Scenario: the spine can't ignore the box</summary>
+
+```gherkin
+@test @refuted @refuteSpinePushedByBox
+Scenario: the spine can't ignore the box
+  Given the spine's column for the width is 15, and a box 9 wide on each side from labels at column 10
+  When  a test claims spineColumn returns 15
+  Then  LemmaScript refuses that claim
+```
+
+</details>
+
+<details>
 <summary>Scenario: the spine can't ignore the labels</summary>
 
 ```gherkin
@@ -372,7 +480,7 @@ Scenario: the spine can't ignore the labels
 
 </details>
 
-## 7. [`boxLeft`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L79-L87)
+## 7. [`boxLeft`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L79-L87)
 
 - **Description:** Gives the column a box starts at: centred on the spine, and never left of the labels' column.
 
@@ -381,7 +489,7 @@ Scenario: the spine can't ignore the labels
 <details>
 <summary>Formal spec</summary>
 
-[`flow-rules.ts:79-85`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L79-L85)
+[`flow-rules.ts:79-85`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L79-L85)
 
 ```typescript
 export function boxLeft(axis: number, len: number, half: number, free: number): number {
@@ -414,7 +522,7 @@ flowchart LR
 
 **Formal spec**
 
-[`flow-rules.ts:79-85`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L79-L85)
+[`flow-rules.ts:79-85`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L79-L85)
 
 ```typescript
 export function boxLeft(axis: number, len: number, half: number, free: number): number {
@@ -426,7 +534,7 @@ export function boxLeft(axis: number, len: number, half: number, free: number): 
   //@ ensures \result === free || len <= 2 * (axis - \result) + 1
 ```
 
-[`flow-rules.ts:27-32`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L27-L32)
+[`flow-rules.ts:27-32`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L27-L32)
 
 ```typescript
 //@ pure
@@ -468,6 +576,33 @@ Scenario: the code+proof box, 16 long, starts at column 21 on a spine at column 
 </details>
 
 <details>
+<summary>Scenario: a box 16 long on a spine at column 20 starts at column 14, the labels' column, not left of it</summary>
+
+```gherkin
+@test @proved @spotBoxClampedAtFree
+Scenario: a box 16 long on a spine at column 20 starts at column 14, the labels' column, not left of it
+  Given a spine at column 20 and labels from column 14
+  And   a box 16 long, whose half is 8
+  When  boxLeft places the box
+  Then  it returns 14
+```
+
+</details>
+
+<details>
+<summary>Scenario: half of a box 15 long, rounded down, is 7</summary>
+
+```gherkin
+@test @proved @spotHalfOfOdd
+Scenario: half of a box 15 long, rounded down, is 7
+  Given a box 15 long
+  When  halfOf halves its length
+  Then  it returns 7
+```
+
+</details>
+
+<details>
 <summary>Scenario: a box can't start at the spine</summary>
 
 ```gherkin
@@ -493,9 +628,22 @@ Scenario: a box of even length can't start a column right of centre
 
 </details>
 
+<details>
+<summary>Scenario: a box can't start left of the labels' column</summary>
+
+```gherkin
+@test @refuted @refuteBoxClampedAtFree
+Scenario: a box can't start left of the labels' column
+  Given a spine at column 20, labels from column 14 and a box 16 long
+  When  a test claims boxLeft returns 12
+  Then  LemmaScript refuses that claim
+```
+
 </details>
 
-## 8. [`arrowLength`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L90-L96)
+</details>
+
+## 8. [`arrowLength`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L90-L96)
 
 - **Description:** Gives how many line characters the arrow from a return line into its box has.
 
@@ -504,7 +652,7 @@ Scenario: a box of even length can't start a column right of centre
 <details>
 <summary>Formal spec</summary>
 
-[`flow-rules.ts:90-94`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L90-L94)
+[`flow-rules.ts:90-94`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L90-L94)
 
 ```typescript
 export function arrowLength(rail: number, left: number): number {
@@ -530,7 +678,7 @@ flowchart LR
 
 **Formal spec**
 
-[`flow-rules.ts:90-94`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L90-L94)
+[`flow-rules.ts:90-94`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L90-L94)
 
 ```typescript
 export function arrowLength(rail: number, left: number): number {
@@ -570,7 +718,7 @@ Scenario: the arrow can't stop short of the box
 
 </details>
 
-## 9. [`jumpFill`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L99-L105)
+## 9. [`jumpFill`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L99-L105)
 
 - **Description:** Gives how many line characters follow a jump's label before its line meets the spine.
 
@@ -579,7 +727,7 @@ Scenario: the arrow can't stop short of the box
 <details>
 <summary>Formal spec</summary>
 
-[`flow-rules.ts:99-103`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L99-L103)
+[`flow-rules.ts:99-103`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L99-L103)
 
 ```typescript
 export function jumpFill(axis: number, free: number, labelLen: number): number {
@@ -605,7 +753,7 @@ flowchart LR
 
 **Formal spec**
 
-[`flow-rules.ts:99-103`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L99-L103)
+[`flow-rules.ts:99-103`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L99-L103)
 
 ```typescript
 export function jumpFill(axis: number, free: number, labelLen: number): number {
@@ -616,6 +764,20 @@ export function jumpFill(axis: number, free: number, labelLen: number): number {
 ```
 
 **Tests**
+
+<details>
+<summary>Scenario: the jump label " no: ↩ 14:02 ", 13 long from column 10, leaves 6 line characters before the spine at 29</summary>
+
+```gherkin
+@test @proved @spotJumpFillAt64
+Scenario: the jump label " no: ↩ 14:02 ", 13 long from column 10, leaves 6 line characters before the spine at 29
+  Given a spine at column 29
+  And   a jump label 13 long from column 10
+  When  jumpFill counts the line after the label
+  Then  it returns 6
+```
+
+</details>
 
 <details>
 <summary>Scenario: state A at 64 columns draws the flow chart the design shows</summary>
@@ -632,7 +794,7 @@ Scenario: state A at 64 columns draws the flow chart the design shows
 
 </details>
 
-## 10. [`armColumn`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L108-L117)
+## 10. [`armColumn`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L108-L117)
 
 - **Description:** Places the security loop's arm right of the security box and of its repair label.
 
@@ -641,7 +803,7 @@ Scenario: state A at 64 columns draws the flow chart the design shows
 <details>
 <summary>Formal spec</summary>
 
-[`flow-rules.ts:108-113`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L108-L113)
+[`flow-rules.ts:108-113`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L108-L113)
 
 ```typescript
 export function armColumn(axis: number, right: number, repairLen: number): number {
@@ -670,7 +832,7 @@ flowchart LR
 
 **Formal spec**
 
-[`flow-rules.ts:108-113`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L108-L113)
+[`flow-rules.ts:108-113`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L108-L113)
 
 ```typescript
 export function armColumn(axis: number, right: number, repairLen: number): number {
@@ -726,7 +888,7 @@ Scenario: the arm can't ignore the repair label
 
 </details>
 
-## 11. [`stopsBeside`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L124-L130)
+## 11. [`stopsBeside`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L124-L130)
 
 - **Description:** Says whether blocked and failed stand side by side, which needs 70 columns and room left of the spine in both styles.
 
@@ -735,7 +897,7 @@ Scenario: the arm can't ignore the repair label
 <details>
 <summary>Formal spec</summary>
 
-[`flow-rules.ts:124-128`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L124-L128)
+[`flow-rules.ts:124-128`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L124-L128)
 
 ```typescript
 export function stopsBeside(width: number, axis: number, free: number, leftLen: number, asciiAxis: number, asciiFree: number, asciiLeftLen: number): boolean {
@@ -762,7 +924,7 @@ flowchart LR
 
 **Formal spec**
 
-[`flow-rules.ts:124-128`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L124-L128)
+[`flow-rules.ts:124-128`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L124-L128)
 
 ```typescript
 export function stopsBeside(width: number, axis: number, free: number, leftLen: number, asciiAxis: number, asciiFree: number, asciiLeftLen: number): boolean {
@@ -772,6 +934,34 @@ export function stopsBeside(width: number, axis: number, free: number, leftLen: 
 ```
 
 **Tests**
+
+<details>
+<summary>Scenario: at 84 columns, blocked and failed stand one under the other when the left stop would reach the return lines</summary>
+
+```gherkin
+@test @proved @spotStopsClearTheRails
+Scenario: at 84 columns, blocked and failed stand one under the other when the left stop would reach the return lines
+  Given a width of 84 columns
+  And   a spine at column 30, labels from column 13 and a blocked stop 18 long
+  And   in ASCII, a spine at column 32, labels from column 15 and a stop 19 long
+  When  stopsBeside decides
+  Then  it returns false
+```
+
+</details>
+
+<details>
+<summary>Scenario: the stops can't stand side by side over the return lines</summary>
+
+```gherkin
+@test @refuted @refuteStopsClearTheRails
+Scenario: the stops can't stand side by side over the return lines
+  Given a width of 84 columns, and a blocked stop that would reach the labels' column
+  When  a test claims stopsBeside returns true
+  Then  LemmaScript refuses that claim
+```
+
+</details>
 
 <details>
 <summary>Scenario: state B at 84 columns draws the flow chart the design shows</summary>
@@ -804,7 +994,7 @@ flowchart LR
 
 **Formal spec**
 
-[`flow-rules.ts:124-128`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L124-L128)
+[`flow-rules.ts:124-128`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L124-L128)
 
 ```typescript
 export function stopsBeside(width: number, axis: number, free: number, leftLen: number, asciiAxis: number, asciiFree: number, asciiLeftLen: number): boolean {
@@ -829,6 +1019,32 @@ Scenario: at 69 columns, blocked and failed stand one under the other
 </details>
 
 <details>
+<summary>Scenario: at 70 columns, blocked and failed stand side by side when they clear the return lines in both styles</summary>
+
+```gherkin
+@test @proved @spotStopsBesideAt70
+Scenario: at 70 columns, blocked and failed stand side by side when they clear the return lines in both styles
+  Given a width of 70 columns, with room left of the spine in both styles
+  When  stopsBeside decides
+  Then  it returns true
+```
+
+</details>
+
+<details>
+<summary>Scenario: the stops can't stay one under the other when they fit side by side</summary>
+
+```gherkin
+@test @refuted @refuteStopsBesideAt70
+Scenario: the stops can't stay one under the other when they fit side by side
+  Given a width of 70 columns, with room left of the spine in both styles
+  When  a test claims stopsBeside returns false
+  Then  LemmaScript refuses that claim
+```
+
+</details>
+
+<details>
 <summary>Scenario: at every width the ASCII chart has the rows of the Unicode chart, with its return lines or its branches alike</summary>
 
 ```gherkin
@@ -845,7 +1061,7 @@ Scenario: at every width the ASCII chart has the rows of the Unicode chart, with
 
 </details>
 
-## 12. [`wideFits`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L136-L164)
+## 12. [`wideFits`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L136-L164)
 
 - **Description:** Says whether the chart keeps its return lines: only from 57 columns, and only when every row fits in both styles.
 
@@ -854,7 +1070,7 @@ Scenario: at every width the ASCII chart has the rows of the Unicode chart, with
 <details>
 <summary>Formal spec</summary>
 
-[`flow-rules.ts:136-145`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L136-L145)
+[`flow-rules.ts:136-145`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L136-L145)
 
 ```typescript
 export function wideFits(width: number, lengths: number[], asciiLengths: number[]): boolean {
@@ -889,7 +1105,7 @@ flowchart LR
 
 **Formal spec**
 
-[`flow-rules.ts:136-145`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L136-L145)
+[`flow-rules.ts:136-145`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L136-L145)
 
 ```typescript
 export function wideFits(width: number, lengths: number[], asciiLengths: number[]): boolean {
@@ -904,6 +1120,33 @@ export function wideFits(width: number, lengths: number[], asciiLengths: number[
 ```
 
 **Tests**
+
+<details>
+<summary>Scenario: at 80 columns, a row 81 long makes the chart list each jump as a branch</summary>
+
+```gherkin
+@test @proved @spotWideRowTooLong
+Scenario: at 80 columns, a row 81 long makes the chart list each jump as a branch
+  Given a width of 80 columns
+  And   rows 56 and 81 long in Unicode, and 56 and 80 long in ASCII
+  When  wideFits decides
+  Then  it returns false
+```
+
+</details>
+
+<details>
+<summary>Scenario: the chart can't keep its return lines with a row too long</summary>
+
+```gherkin
+@test @refuted @refuteWideRowTooLong
+Scenario: the chart can't keep its return lines with a row too long
+  Given a width of 80 columns, and a Unicode row 81 long
+  When  a test claims wideFits returns true
+  Then  LemmaScript refuses that claim
+```
+
+</details>
 
 <details>
 <summary>Scenario: at 56 columns, the chart lists each jump as a branch, even when its rows would fit</summary>
@@ -949,7 +1192,7 @@ flowchart LR
 
 **Formal spec**
 
-[`flow-rules.ts:136-145`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L136-L145)
+[`flow-rules.ts:136-145`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L136-L145)
 
 ```typescript
 export function wideFits(width: number, lengths: number[], asciiLengths: number[]): boolean {
@@ -992,9 +1235,36 @@ Scenario: the Unicode rows alone can't decide the layout
 
 </details>
 
+<details>
+<summary>Scenario: at 57 columns, the chart keeps its return lines when every row fits in both styles</summary>
+
+```gherkin
+@test @proved @spotReturnLinesAt57
+Scenario: at 57 columns, the chart keeps its return lines when every row fits in both styles
+  Given a width of 57 columns
+  And   rows 56 and 57 long in Unicode, and 57 and 40 long in ASCII
+  When  wideFits decides
+  Then  it returns true
+```
+
 </details>
 
-## 13. [`shapeIndex`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L170-L195)
+<details>
+<summary>Scenario: the return lines can't need more than 57 columns</summary>
+
+```gherkin
+@test @refuted @refuteReturnLinesAt57
+Scenario: the return lines can't need more than 57 columns
+  Given a width of 57 columns, and every row 57 long or less in both styles
+  When  a test claims wideFits returns false
+  Then  LemmaScript refuses that claim
+```
+
+</details>
+
+</details>
+
+## 13. [`shapeIndex`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L172-L199)
 
 - **Description:** Picks the shape a row of the narrow chart takes: the fullest that fits in both styles, else the barest.
 
@@ -1003,7 +1273,7 @@ Scenario: the Unicode rows alone can't decide the layout
 <details>
 <summary>Formal spec</summary>
 
-[`flow-rules.ts:170-178`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L170-L178)
+[`flow-rules.ts:172-182`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L172-L182)
 
 ```typescript
 export function shapeIndex(width: number, lengths: number[], asciiLengths: number[]): number {
@@ -1015,6 +1285,8 @@ export function shapeIndex(width: number, lengths: number[], asciiLengths: numbe
   //@ ensures \result + 1 === lengths.length || (\result < lengths.length && lengths[\result] <= width && asciiLengths[\result] <= width)
   // The ASCII style changes only the symbols
   //@ ensures forall(j: nat, j < \result ==> j < lengths.length && (lengths[j] > width || asciiLengths[j] > width))
+  // Branches to different boxes read differently whenever the width allows it
+  //@ ensures forall(j: nat, j < lengths.length && j + 1 === lengths.length && lengths[j] <= width && j < asciiLengths.length && asciiLengths[j] <= width ==> \result < lengths.length && lengths[\result] <= width && asciiLengths[\result] <= width)
 ```
 
 </details>
@@ -1033,7 +1305,7 @@ flowchart LR
 
 **Formal spec**
 
-[`flow-rules.ts:170-178`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L170-L178)
+[`flow-rules.ts:172-182`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L172-L182)
 
 ```typescript
 export function shapeIndex(width: number, lengths: number[], asciiLengths: number[]): number {
@@ -1044,6 +1316,7 @@ export function shapeIndex(width: number, lengths: number[], asciiLengths: numbe
   //@ ensures \result >= 0 && \result < lengths.length
   //@ ensures \result + 1 === lengths.length || (\result < lengths.length && lengths[\result] <= width && asciiLengths[\result] <= width)
   //@ ensures forall(j: nat, j < \result ==> j < lengths.length && (lengths[j] > width || asciiLengths[j] > width))
+  //@ ensures forall(j: nat, j < lengths.length && j + 1 === lengths.length && lengths[j] <= width && j < asciiLengths.length && asciiLengths[j] <= width ==> \result < lengths.length && lengths[\result] <= width && asciiLengths[\result] <= width)
 ```
 
 **Tests**
@@ -1075,6 +1348,20 @@ Scenario: a branch can't keep a shape too wide
 
 </details>
 
+<details>
+<summary>Scenario: at 2 columns, no shape of a branch fits, so it takes its last and barest, which the row then cuts</summary>
+
+```gherkin
+@test @proved @spotBranchFallsBackAt2
+Scenario: at 2 columns, no shape of a branch fits, so it takes its last and barest, which the row then cuts
+  Given a width of 2 columns
+  And   shapes 29, 23, 19, 17, 15, 9 and 3 long in Unicode, and 31, 25, 21, 18, 15, 9 and 3 long in ASCII
+  When  shapeIndex picks the shape
+  Then  it returns 6
+```
+
+</details>
+
 </details>
 
 <details>
@@ -1091,7 +1378,7 @@ flowchart LR
 
 **Formal spec**
 
-[`flow-rules.ts:170-178`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L170-L178)
+[`flow-rules.ts:172-182`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L172-L182)
 
 ```typescript
 export function shapeIndex(width: number, lengths: number[], asciiLengths: number[]): number {
@@ -1102,6 +1389,7 @@ export function shapeIndex(width: number, lengths: number[], asciiLengths: numbe
   //@ ensures \result + 1 === lengths.length || (\result < lengths.length && lengths[\result] <= width && asciiLengths[\result] <= width)
   // The ASCII style changes only the symbols
   //@ ensures forall(j: nat, j < \result ==> j < lengths.length && (lengths[j] > width || asciiLengths[j] > width))
+  //@ ensures forall(j: nat, j < lengths.length && j + 1 === lengths.length && lengths[j] <= width && j < asciiLengths.length && asciiLengths[j] <= width ==> \result < lengths.length && lengths[\result] <= width && asciiLengths[\result] <= width)
 ```
 
 **Tests**
@@ -1121,7 +1409,95 @@ Scenario: at 16 columns the same run takes the same layout in Unicode and ASCII,
 
 </details>
 
-## 14. [`keptChars`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L201-L212)
+<details>
+<summary>Branches to different boxes read differently whenever the width allows it</summary>
+
+```mermaid
+flowchart LR
+    w{"width?"}
+    w -- "16 or more" --> whole["contracts 15:16 and code+proof 15:16"]
+    w -- "9" --> short["con 15:16 and cod 15:16"]
+    w -- "3" --> bare["con and cod"]
+```
+
+**Caption:** Two branches in the same minute, one to the contracts and one to the code and its proof. Each names its box first, so they differ from 3 columns on.
+
+**Formal spec**
+
+[`flow-rules.ts:172-182`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L172-L182)
+
+```typescript
+export function shapeIndex(width: number, lengths: number[], asciiLengths: number[]): number {
+  //@ requires lengths.length >= 1 && asciiLengths.length === lengths.length
+  //@ type k nat
+  //@ type at nat
+  //@ ensures \result >= 0 && \result < lengths.length
+  //@ ensures \result + 1 === lengths.length || (\result < lengths.length && lengths[\result] <= width && asciiLengths[\result] <= width)
+  //@ ensures forall(j: nat, j < \result ==> j < lengths.length && (lengths[j] > width || asciiLengths[j] > width))
+  // Branches to different boxes read differently whenever the width allows it
+  //@ ensures forall(j: nat, j < lengths.length && j + 1 === lengths.length && lengths[j] <= width && j < asciiLengths.length && asciiLengths[j] <= width ==> \result < lengths.length && lengths[\result] <= width && asciiLengths[\result] <= width)
+```
+
+**Tests**
+
+<details>
+<summary>Scenario: at 3 columns a branch takes its barest shape, the name of the box it went back to, whole</summary>
+
+```gherkin
+@test @proved @spotBranchNamesItsBoxAt3
+Scenario: at 3 columns a branch takes its barest shape, the name of the box it went back to, whole
+  Given a width of 3 columns
+  And   shapes 29, 23, 19, 17, 15, 9 and 3 long in Unicode, and 31, 25, 21, 18, 15, 9 and 3 long in ASCII
+  When  shapeIndex picks the shape
+  Then  it returns 6
+```
+
+</details>
+
+<details>
+<summary>Scenario: a narrow branch can't cut its box's name when the name fits</summary>
+
+```gherkin
+@test @refuted @refuteBranchNamesItsBoxAt3
+Scenario: a narrow branch can't cut its box's name when the name fits
+  Given a width of 3 columns, and a barest shape 3 long in both styles
+  When  a test claims shapeIndex returns 5
+  Then  LemmaScript refuses that claim
+```
+
+</details>
+
+<details>
+<summary>Scenario: two moves back in the same minute name their boxes first when the room is tight</summary>
+
+```gherkin
+@unit @passed
+Scenario: two moves back in the same minute name their boxes first when the room is tight
+  Given a run whose security testing sent it back to the contracts and to the code and its proof, both at 15:16
+  When  flowRows draws it in Unicode and in ASCII
+  Then  at 9 columns the two branches read "con 15:16" and "cod 15:16"
+  And   at 16 columns they read "contracts 15:16" and "code+proof 15:16"
+  And   at 3 columns they read "con" and "cod"
+```
+
+</details>
+
+<details>
+<summary>Scenario: branches to different boxes read differently at every width from 3 to 120, in both styles, even in the same minute</summary>
+
+```gherkin
+@unit @passed
+Scenario: branches to different boxes read differently at every width from 3 to 120, in both styles, even in the same minute
+  Given the design's states A and B, a run with jumps into four boxes, a run with five jumps and the same-minute run
+  When  flowRows draws each at every width from 3 to 120 columns, in Unicode and in ASCII
+  Then  no two branches to different boxes are drawn as the same row
+```
+
+</details>
+
+</details>
+
+## 14. [`keptChars`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L205-L216)
 
 - **Description:** Gives how many characters of a row's text a room keeps, leaving room for the ellipsis when it cuts the text.
 
@@ -1130,7 +1506,7 @@ Scenario: at 16 columns the same run takes the same layout in Unicode and ASCII,
 <details>
 <summary>Formal spec</summary>
 
-[`flow-rules.ts:201-208`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L201-L208)
+[`flow-rules.ts:205-212`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L205-L212)
 
 ```typescript
 export function keptChars(len: number, room: number, ellipsis: number): number {
@@ -1163,7 +1539,7 @@ flowchart LR
 
 **Formal spec**
 
-[`flow-rules.ts:201-208`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L201-L208)
+[`flow-rules.ts:205-212`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L205-L212)
 
 ```typescript
 export function keptChars(len: number, room: number, ellipsis: number): number {
@@ -1245,7 +1621,7 @@ Scenario: a row of one column can't keep nothing
 
 </details>
 
-## 15. [`rowsBefore`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L215-L225)
+## 15. [`rowsBefore`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L219-L229)
 
 - **Description:** Counts the rows that the parts of the first boxes of the chart take.
 
@@ -1254,7 +1630,7 @@ Scenario: a row of one column can't keep nothing
 <details>
 <summary>Formal spec</summary>
 
-[`flow-rules.ts:215-222`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L215-L222)
+[`flow-rules.ts:219-226`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L219-L226)
 
 ```typescript
 //@ pure
@@ -1269,7 +1645,7 @@ export function rowsBefore(heights: number[], n: number): number {
 
 </details>
 
-## 16. [`boxRow`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L228-L247)
+## 16. [`boxRow`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L232-L251)
 
 - **Description:** Gives the row a box goes on, from the rows that the parts of the chart before it take.
 
@@ -1278,7 +1654,7 @@ export function rowsBefore(heights: number[], n: number): number {
 <details>
 <summary>Formal spec</summary>
 
-[`flow-rules.ts:228-236`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L228-L236)
+[`flow-rules.ts:232-240`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L232-L240)
 
 ```typescript
 export function boxRow(heights: number[], i: number, lead: number): number {
@@ -1308,7 +1684,7 @@ flowchart TD
 
 **Formal spec**
 
-[`flow-rules.ts:228-236`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L228-L236)
+[`flow-rules.ts:232-240`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L232-L240)
 
 ```typescript
 export function boxRow(heights: number[], i: number, lead: number): number {
@@ -1322,7 +1698,7 @@ export function boxRow(heights: number[], i: number, lead: number): number {
   //@ ensures \result === rowsBefore(heights, i) + lead
 ```
 
-[`flow-rules.ts:215-225`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L215-L225)
+[`flow-rules.ts:219-229`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L219-L229)
 
 ```typescript
 //@ pure
@@ -1537,8 +1913,12 @@ The chart with each **jump** as a **branch**. It applies below 57 columns, or wh
 _Avoid_: compact mode
 
 **Shape**:
-One way to write a row of the **narrow chart**, fullest first. A branch goes from `├─ no ─▶ ↩ 12:07 to contracts` down to `12:07 contracts`.
+One way to write a row of the **narrow chart**, fullest first. A branch goes from `├─ no ─▶ ↩ 12:07 to contracts` down to `contracts 12:07`, `con 12:07` and `con`.
 _Avoid_: variant, form
+
+**Shortest distinct name**:
+The shortest start of a box's short name that starts no other box's name, such as `con` for the contracts and `cod` for code+proof.
+_Avoid_: abbreviation
 
 **lengths**:
 How long each row or each **shape** is in Unicode, such as `[56, 40]`. **asciiLengths** holds the same in ASCII.
@@ -1657,21 +2037,22 @@ _Avoid_: implies arrow
 - Each title states a promise of the whole chart from the design. Each contract states the one number its rule decides, and flow.ts puts the rules together. For example, "No row is wider than the width" over **wideFits** says only which layout the rule allows. flow.ts cuts each narrow row with **keptChars**, and a test checks every width from 1 to 120.
 - "The ASCII style changes only the symbols" means one layout in both styles. Both make the same choice of **return lines** or **branches**, arrange the **stops** alike and give each row the same **shape**. ASCII columns still sit about two further right, because its marks are three wide.
 - "No two labels or lines overlap" stands under seven rules. Each states the one distance its rule keeps, such as **railColumn**'s two columns between **return lines**.
+- "Branches to different boxes read differently" over **shapeIndex** says only that a row takes a shape that fits whenever its barest shape fits. The barest shape is the **shortest distinct name**, which flow.ts builds, and tests check that branches differ from 3 columns.
 - **rowsBefore**'s contract is not read by any proof. It is `//@ pure`, so the proofs use its body.
 - A **jump** in the code is a move back in the checklist. This plan says jump, as the code does.
 
 ## Trusted Computing Base
 
 **lsc-translation** *(assumed)*:
-LemmaScript's translator writes Lean that means what the TypeScript means. Nothing checks this translation. The Node tests run the same tests on the TypeScript. → [`flow-rules.ts:12-247`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L12-L247)
+LemmaScript's translator writes Lean that means what the TypeScript means. Nothing checks this translation. The Node tests run the same tests on the TypeScript. → [`flow-rules.ts:12-251`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L12-L251)
 
 **Numbers are whole numbers** *(assumed)*:
-The proofs read each `number` as a whole number of any size. flow.ts passes whole numbers of columns, lengths and rows, far below 2^53. → [`flow-rules.ts:12-247`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L12-L247)
+The proofs read each `number` as a whole number of any size. flow.ts passes whole numbers of columns, lengths and rows, far below 2^53. → [`flow-rules.ts:12-251`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L12-L251)
 
 **Plain data** *(assumed)*:
-The arrays the rules read, **lengths**, **asciiLengths** and **heights**, are plain arrays of their declared types, with no getters, setters or proxies. The JavaScript standard library is unchanged. The checker checks this only inside flow-rules.ts. → [`flow-rules.ts:136-247`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow-rules.ts#L136-L247)
+The arrays the rules read, **lengths**, **asciiLengths** and **heights**, are plain arrays of their declared types, with no getters, setters or proxies. The JavaScript standard library is unchanged. The checker checks this only inside flow-rules.ts. → [`flow-rules.ts:136-251`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow-rules.ts#L136-L251)
 
 **The caller in flow.ts** *(assumed)*:
-`flowRows` works out **free**, **half** and the **axis** in both styles with **freeColumn**, **halfOf**, **spineBand** and **spineColumn**. It asks **stopsBeside** and **wideFits** with both styles' columns and row lengths. It places boxes, arrows, jump lines and the arm with **boxLeft**, **arrowLength**, **jumpFill** and **armColumn**. In the **narrow chart** it picks each row's **shape** with **shapeIndex** and cuts it with **keptChars**. It places each **part** at **boxRow**. It meets each `//@ requires`. It passes a box's own **half**, a box at least 2 columns right of each **rail** and a spine past every label. Each **room** is 1 or more, and each part at least 1 row. It throws when two parts of a row overlap. Tests draw the chart at every width from 1 to 120 in both styles. → [`flow.ts:379-409`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow.ts#L379-L409), [`flow.ts:238-246`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow.ts#L238-L246), [`flow.ts:83-105`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow.ts#L83-L105), [`flow.ts:53-63`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/flow.ts#L53-L63), [`progress-flow.test.ts:516-538`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/test/progress-flow.test.ts#L516-L538), [`progress-flow.test.ts:543-555`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/test/progress-flow.test.ts#L543-L555), [`progress-flow.test.ts:559-572`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/test/progress-flow.test.ts#L559-L572), [`progress-flow.test.ts:583-600`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/test/progress-flow.test.ts#L583-L600), [`progress-flow.test.ts:618-636`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/test/progress-flow.test.ts#L618-L636)
+`flowRows` works out **free**, **half** and the **axis** in both styles with **freeColumn**, **halfOf**, **spineBand** and **spineColumn**. It asks **stopsBeside** and **wideFits** with both styles' columns and row lengths. It places boxes, arrows, jump lines and the arm with **boxLeft**, **arrowLength**, **jumpFill** and **armColumn**. In the **narrow chart** it picks each row's **shape** with **shapeIndex** and cuts it with **keptChars**. A branch's narrowest shapes name its box before its time, down to the box's **shortest distinct name**. It places each **part** at **boxRow**. It meets each `//@ requires`. It passes a box's own **half**, a box at least 2 columns right of each **rail** and a spine past every label. Each **room** is 1 or more, and each part at least 1 row. It throws when two parts of a row overlap. `graphPanelRows` then catches the error in `drawnOrNothing` and shows the checklist in place of the graph. Tests draw the chart at every width from 1 to 120 in both styles, and one test checks the checklist after a fault. → [`flow.ts:391-421`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow.ts#L391-L421), [`flow.ts:248-256`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow.ts#L248-L256), [`flow.ts:93-115`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow.ts#L93-L115), [`flow.ts:63-73`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow.ts#L63-L73), [`flow.ts:45-49`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/flow.ts#L45-L49), [`view.ts:315-321`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/view.ts#L315-L321), [`view.ts:363-364`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/src/progress/view.ts#L363-L364), [`progress-flow.test.ts:526-532`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/test/progress-flow.test.ts#L526-L532), [`progress-flow.test.ts:553-564`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/test/progress-flow.test.ts#L553-L564), [`progress-flow.test.ts:569-580`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/test/progress-flow.test.ts#L569-L580), [`progress-flow.test.ts:593-610`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/test/progress-flow.test.ts#L593-L610), [`progress-flow.test.ts:628-645`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/test/progress-flow.test.ts#L628-L645), [`progress-flow.test.ts:656-674`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/test/progress-flow.test.ts#L656-L674), [`progress-render.test.ts:406-418`](https://github.com/githubnext/pdd-kit/blob/df2bfe10cd37fafaffe110e4643c7188b315a31c/packages/core/test/progress-render.test.ts#L406-L418)
 
 </details>
