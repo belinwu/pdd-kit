@@ -1206,3 +1206,109 @@ method metroMap (stations : Array MapStation) (moves : Array MapMove) (tags : Ar
     let layout := _t208
     let _t209 ← metroDrawn stations moves tags layout width ascii
     return _t209
+
+method spotLayout  returns (res : MetroLayout)
+  ensures ensures_1: (res = Pure.spotLayout : Prop)
+  do
+    return Pure.spotLayout
+
+method spotFourthStationWraps  returns (res : Int)
+  ensures ensures_1: (res = 1 : Prop)
+  do
+    let _t210 ← placeSnake 5 3
+    let places := _t210
+    return if 3 < (places.rows).size then places.rows[3]! else 0
+
+method spotFifthStationSlot  returns (res : Int)
+  ensures ensures_1: (res = 1 : Prop)
+  do
+    let _t211 ← placeSnake 5 3
+    let places := _t211
+    return if 4 < (places.slots).size then places.slots[4]! else 0
+
+method spotLeftwardRowStartsRight  returns (res : Int)
+  ensures ensures_1: (res = 26 : Prop)
+  do
+    let _t212 ← stationColumns #[0, 0, 0, 1] #[0, 1, 2, 0] 3 false
+    let mut xs : Array Int := _t212
+    return if 3 < xs.size then xs[3]! else 0
+
+method spotNarrowColumn  returns (res : Int)
+  ensures ensures_1: (res = 0 : Prop)
+  do
+    let _t213 ← stationColumns #[0, 1] #[0, 0] 1 true
+    let mut xs : Array Int := _t213
+    return if 1 < xs.size then xs[1]! else 1
+
+method spotStations  returns (res : Array MapStation)
+  ensures ensures_1: (res = Pure.spotStations : Prop)
+  do
+    return Pure.spotStations
+
+method spotTexts  returns (res : MapTexts)
+  ensures ensures_1: (res = Pure.spotTexts : Prop)
+  do
+    return Pure.spotTexts
+
+method spotSecondMarkColumn  returns (res : Int)
+  ensures ensures_1: (res = 14 : Prop)
+  do
+    let _t215 ← spotStations
+    let _t216 ← spotLayout
+    let _t214 ← markCommands _t215 _t216 false
+    let mut marks : Array MapCommand := _t214
+    return if 1 < marks.size then (marks[1]!).x else 0
+
+method spotSecondMark  returns (res : String)
+  ensures ensures_1: (res = "●" : Prop)
+  do
+    let _t218 ← spotStations
+    let _t219 ← spotLayout
+    let _t217 ← markCommands _t218 _t219 false
+    let mut marks : Array MapCommand := _t217
+    return if 1 < marks.size then (marks[1]!).text else ""
+
+method spotSecondMarkAscii  returns (res : String)
+  ensures ensures_1: (res = "*" : Prop)
+  do
+    let _t221 ← spotStations
+    let _t222 ← spotLayout
+    let _t220 ← markCommands _t221 _t222 true
+    let mut marks : Array MapCommand := _t220
+    return if 1 < marks.size then (marks[1]!).text else ""
+
+method spotSelectedLabel  returns (res : String)
+  ensures ensures_1: (res = "SSSSSSSSS" : Prop)
+  do
+    let _t224 ← spotStations
+    let _t225 ← spotLayout
+    let _t226 ← spotTexts
+    let _t223 ← labelCommands _t224 _t225 _t226
+    let mut labels : Array MapCommand := _t223
+    return if 1 < labels.size then (labels[1]!).tones else ""
+
+method spotPlainLabel  returns (res : String)
+  ensures ensures_1: (res = "      " : Prop)
+  do
+    let _t228 ← spotStations
+    let _t229 ← spotLayout
+    let _t230 ← spotTexts
+    let _t227 ← labelCommands _t228 _t229 _t230
+    let mut labels : Array MapCommand := _t227
+    return if 0 < labels.size then (labels[0]!).tones else ""
+
+method spotRowCut  returns (res : Int)
+  ensures ensures_1: (res ≤ 3 : Prop)
+  do
+    let _t231 ← metroCompose #[{ kind := "put", x := 0, y := 0, text := "abcdef", tones := "      ", «to» := 0 }] 1 3 false
+    let drawing := _t231
+    return if 0 < (drawing.lines).size then (drawing.lines[0]!).length else 0
+
+method spotHeight  returns (res : Int)
+  ensures ensures_1: (res = 3 : Prop)
+  do
+    let _t233 ← spotStations
+    let _t234 ← spotLayout
+    let _t232 ← metroDrawn _t233 #[] #[] _t234 40 false
+    let drawing := _t232
+    return (drawing.lines).size

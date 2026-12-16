@@ -457,4 +457,13 @@ def labelCode (station : MapStation) : String :=
   else
     labelTone station.status
 
+def spotLayout  : MetroLayout :=
+  { narrow := false, perRow := 2, turn := 20, height := 3, stationRow := #[0, 0], stationSlot := #[0, 1], stationX := #[2, 14], rowStart := #[0], rowSize := #[2], rowTagLine := #[-1], rowLine := #[0], rowBottom := #[1], moveLine := #[], moveStart := #[], moveCrosses := #[], tagCount := #[], legX := #[], legFrom := #[], legTo := #[], startX := #[], startY := #[] }
+
+def spotStations  : Array MapStation :=
+  #[{ milestone := 0, status := "done", selected := false, tries := "", cap := 0, redone := 0, repairs := 0 }, { milestone := 1, status := "now", selected := true, tries := "", cap := 0, redone := 0, repairs := 0 }]
+
+def spotTexts  : MapTexts :=
+  { labels := #["intent", "contracts"], noteStation := #[], notes := #[], noteTones := #[], tags := #[], tagTones := #[], tagWhole := #[], moves := #[] }
+
 end Pure

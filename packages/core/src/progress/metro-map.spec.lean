@@ -175,4 +175,12 @@ theorem full_keep (rows slots : Array Int) (r s perRow : Int)
     (h : ∀ i : Nat, i + 1 < rows.size → i + 1 < slots.size → rows[i + 1]! = rows[i]! + 1 → slots[i]! = perRow - 1) :
     ∀ i : Nat, i + 1 < rows.size → i + 1 < slots.size → rows[i + 1]! = rows[i]! + 1 → slots[i]! = perRow - 1 := h
 
+/-- A text written `n` times, for a count `n` that is a natural number: the proof tests read it this way. -/
+theorem repeated_nat (t : String) (n : Nat) : Pure.repeated t n = String.join (List.replicate n t) := by
+  induction n with
+  | zero => rw [Pure.repeated]; simp
+  | succ n ih =>
+    rw [Pure.repeated, if_neg (by omega), show ((n + 1 : Nat) : Int) - 1 = (n : Int) by omega, ih]
+    simp [List.replicate_succ]
+
 end MetroMap

@@ -8,9 +8,9 @@ theorem perRowChoice_antitone (i j : Nat) (h : i ≤ j) : Pure.perRowChoice j �
   unfold Pure.perRowChoice
   split_ifs <;> omega
 
-theorem perRowChoice_eq (j : Nat) : Pure.perRowChoice j = (if j = 0 then 8 else if j = 1 then 6 else if j = 2 then 5 else
-    if j = 3 then 4 else if j = 4 then 3 else if j = 5 then 2 else if j = 6 then 1 else 0 : Int) := by
-  unfold Pure.perRowChoice; split_ifs <;> rfl
+theorem perRowChoice_eq (j : Nat) : Pure.perRowChoice j = (if (j : Int) = 0 then 8 else if (j : Int) = 1 then 6 else if (j : Int) = 2 then 5 else
+    if (j : Int) = 3 then 4 else if (j : Int) = 4 then 3 else if (j : Int) = 5 then 2 else if (j : Int) = 6 then 1 else 0 : Int) := by
+  unfold Pure.perRowChoice; split_ifs <;> omega
 
 /-- After the loop, no choice of more stations than the chosen one fits. -/
 theorem chosen_most (fits : Array Bool) (chosen : Int) (found : Bool) (pos j : Nat) (hj : ¬ j < fits.size)
@@ -52,8 +52,8 @@ theorem chosen_least (chosen : Int) (found : Bool) (P Q : Prop)
 
 /-- The first choice that fits records where it is. -/
 theorem chosen_first (fits : Array Bool) (found : Bool) (j : Nat) (a chosen : Int)
-    (ha : a = if j = 0 then 8 else if j = 1 then 6 else if j = 2 then 5 else
-      if j = 3 then 4 else if j = 4 then 3 else if j = 5 then 2 else if j = 6 then 1 else 0)
+    (ha : a = if (j : Int) = 0 then 8 else if (j : Int) = 1 then 6 else if (j : Int) = 2 then 5 else
+      if (j : Int) = 3 then 4 else if (j : Int) = 4 then 3 else if (j : Int) = 5 then 2 else if (j : Int) = 6 then 1 else 0)
     (if_cond : (!found && decide (0 < a) && fits[j]!) = true)
     (h2 : ¬found = true → chosen = 1 ∧ ∀ i < j, 0 < Pure.perRowChoice i → ¬fits[i]! = true) :
     true = true → j < j + 1 ∧ fits[j]! = true ∧ Pure.perRowChoice j = a ∧ 1 ≤ a ∧
@@ -67,8 +67,8 @@ theorem chosen_first (fits : Array Bool) (found : Bool) (j : Nat) (a chosen : In
 
 /-- A flag that isn't taken keeps every flag so far unset or past the table. -/
 theorem chosen_skip (fits : Array Bool) (found : Bool) (j : Nat) (a chosen : Int)
-    (ha : a = if j = 0 then 8 else if j = 1 then 6 else if j = 2 then 5 else
-      if j = 3 then 4 else if j = 4 then 3 else if j = 5 then 2 else if j = 6 then 1 else 0)
+    (ha : a = if (j : Int) = 0 then 8 else if (j : Int) = 1 then 6 else if (j : Int) = 2 then 5 else
+      if (j : Int) = 3 then 4 else if (j : Int) = 4 then 3 else if (j : Int) = 5 then 2 else if (j : Int) = 6 then 1 else 0)
     (if_cond : ¬(!found && decide (0 < a) && fits[j]!) = true)
     (h2 : ¬found = true → chosen = 1 ∧ ∀ i < j, 0 < Pure.perRowChoice i → ¬fits[i]! = true) :
     ¬found = true → chosen = 1 ∧ ∀ i < j + 1, 0 < Pure.perRowChoice i → ¬fits[i]! = true := by

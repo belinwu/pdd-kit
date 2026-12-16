@@ -1185,3 +1185,112 @@ export function metroMap(stations: MapStation[], moves: MapMove[], tags: MapTag[
   const layout = metroLayout(stations, moves, tags, width);
   return metroDrawn(stations, moves, tags, layout, width, ascii);
 }
+
+// The proof tests of these rules live here: their contracts name the helpers above, which lsc carries only within this file.
+
+/** A layout of two stations on one row, at columns 2 and 14 of line 0, for the proof tests below. */
+export function spotLayout(): MetroLayout {
+  // Note: a call's value is the function's own, which the proofs of the proof tests read.
+  //@ ensures \result === spotLayout()
+  return {
+    narrow: false, perRow: 2, turn: 20, height: 3,
+    stationRow: [0, 0], stationSlot: [0, 1], stationX: [2, 14],
+    rowStart: [0], rowSize: [2], rowTagLine: [-1], rowLine: [0], rowBottom: [1],
+    moveLine: [], moveStart: [], moveCrosses: [], tagCount: [],
+    legX: [], legFrom: [], legTo: [], startX: [], startY: [],
+  };
+}
+
+// pdd_spot: With three stations a row, the fourth of five starts the second row.
+//@ ensures \result === 1
+export function spotFourthStationWraps(): number {
+  const places = placeSnake(5, 3);
+  return 3 < places.rows.length ? places.rows[3]! : 0;
+}
+
+// pdd_spot: With three stations a row, the fifth of five stands in the second slot of the second row.
+//@ ensures \result === 1
+export function spotFifthStationSlot(): number {
+  const places = placeSnake(5, 3);
+  return 4 < places.slots.length ? places.slots[4]! : 0;
+}
+
+// pdd_spot: The first station of a row that runs right to left stands at its right end, column 26 of three.
+//@ ensures \result === 26
+export function spotLeftwardRowStartsRight(): number {
+  const xs = stationColumns([0, 0, 0, 1], [0, 1, 2, 0], 3, false);
+  return 3 < xs.length ? xs[3]! : 0;
+}
+
+// pdd_spot: On a narrow map every station stands at column 0.
+//@ ensures \result === 0
+export function spotNarrowColumn(): number {
+  const xs = stationColumns([0, 1], [0, 0], 1, true);
+  return 1 < xs.length ? xs[1]! : 1;
+}
+
+/** Two stations for the proof tests below: intent done, then contracts now and selected. */
+export function spotStations(): MapStation[] {
+  // Note: a call's value is the function's own, which the proofs of the proof tests read.
+  //@ ensures \result === spotStations()
+  return [
+    { milestone: 0, status: "done", selected: false, tries: "", cap: 0, redone: 0, repairs: 0 },
+    { milestone: 1, status: "now", selected: true, tries: "", cap: 0, redone: 0, repairs: 0 },
+  ];
+}
+
+/** The two stations' labels, for the proof tests below. */
+export function spotTexts(): MapTexts {
+  // Note: a call's value is the function's own, which the proofs of the proof tests read.
+  //@ ensures \result === spotTexts()
+  return { labels: ["intent", "contracts"], noteStation: [], notes: [], noteTones: [], tags: [], tagTones: [], tagWhole: [], moves: [] };
+}
+
+// pdd_spot: The second station's mark stands at its column, 14.
+//@ ensures \result === 14
+export function spotSecondMarkColumn(): number {
+  const marks = markCommands(spotStations(), spotLayout(), false);
+  return 1 < marks.length ? marks[1]!.x : 0;
+}
+
+// pdd_spot: The second station, now, is marked ● in Unicode.
+//@ ensures \result === "●"
+export function spotSecondMark(): string {
+  const marks = markCommands(spotStations(), spotLayout(), false);
+  return 1 < marks.length ? marks[1]!.text : "";
+}
+
+// pdd_spot: The second station, now, is marked * in ASCII, at the same column.
+//@ ensures \result === "*"
+export function spotSecondMarkAscii(): string {
+  const marks = markCommands(spotStations(), spotLayout(), true);
+  return 1 < marks.length ? marks[1]!.text : "";
+}
+
+// pdd_spot: The selected station's label is drawn all in the selected tone.
+//@ ensures \result === "SSSSSSSSS"
+export function spotSelectedLabel(): string {
+  const labels = labelCommands(spotStations(), spotLayout(), spotTexts());
+  return 1 < labels.length ? labels[1]!.tones : "";
+}
+
+// pdd_spot: A done station's label that isn't selected is drawn in no tone.
+//@ ensures \result === "      "
+export function spotPlainLabel(): string {
+  const labels = labelCommands(spotStations(), spotLayout(), spotTexts());
+  return 0 < labels.length ? labels[0]!.tones : "";
+}
+
+// pdd_spot: A text six columns wide, drawn at 3 columns of width, shows at most 3.
+//@ ensures \result <= 3
+export function spotRowCut(): number {
+  const drawing = metroCompose([{ kind: "put", x: 0, y: 0, text: "abcdef", tones: "      ", to: 0 }], 1, 3, false);
+  return 0 < drawing.lines.length ? drawing.lines[0]!.length : 0;
+}
+
+// pdd_spot: The map has as many lines as its layout's height, even where nothing is drawn.
+//@ ensures \result === 3
+export function spotHeight(): number {
+  const drawing = metroDrawn(spotStations(), [], [], spotLayout(), 40, false);
+  return drawing.lines.length;
+}

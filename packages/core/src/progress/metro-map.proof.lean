@@ -190,3 +190,86 @@ prove_correct metroDrawn by
 
 prove_correct metroMap by
   velvet_vcgen [metroMap] with (expose_names; try finish)
+
+prove_correct spotLayout by
+  velvet_vcgen [spotLayout] with (expose_names; try finish)
+
+prove_correct spotStations by
+  velvet_vcgen [spotStations] with (expose_names; try finish)
+
+prove_correct spotTexts by
+  velvet_vcgen [spotTexts] with (expose_names; try finish)
+
+prove_correct spotFourthStationWraps by
+  velvet_vcgen [spotFourthStationWraps] with (expose_names; try finish)
+
+prove_correct spotFifthStationSlot by
+  velvet_vcgen [spotFifthStationSlot] with (expose_names; try finish)
+
+prove_correct spotLeftwardRowStartsRight by
+  velvet_vcgen [spotLeftwardRowStartsRight] with (expose_names; try finish)
+
+prove_correct spotNarrowColumn by
+  velvet_vcgen [spotNarrowColumn] with (expose_names; try finish)
+
+prove_correct spotSecondMarkColumn by
+  velvet_vcgen [spotSecondMarkColumn] with (expose_names; try finish)
+  all_goals (
+    have hs : a.size = 2 := by rw [ensures_1]; rfl
+    have h2 : 1 < a_2.size := by omega
+    have h := ensures_2 1 h2 (by omega)
+    rw [if_pos h2]
+    rw [h.2.1, ensures_1_1]
+    simp [Pure.numberAt, Pure.numberFrom, Pure.spotLayout])
+
+prove_correct spotSecondMark by
+  velvet_vcgen [spotSecondMark] with (expose_names; try finish)
+  all_goals (
+    have hs : a.size = 2 := by rw [ensures_1]; rfl
+    have h2 : 1 < a_2.size := by omega
+    have h := ensures_2 1 h2 (by omega)
+    rw [if_pos h2]
+    rw [h.2.2.2.1, ensures_1]
+    simp [Pure.stationMark, Pure.spotStations])
+
+prove_correct spotSecondMarkAscii by
+  velvet_vcgen [spotSecondMarkAscii] with (expose_names; try finish)
+  all_goals (
+    have hs : a.size = 2 := by rw [ensures_1]; rfl
+    have h2 : 1 < a_2.size := by omega
+    have h := ensures_2 1 h2 (by omega)
+    rw [if_pos h2]
+    rw [h.2.2.2.1, ensures_1]
+    simp [Pure.stationMark, Pure.spotStations])
+
+prove_correct spotSelectedLabel by
+  velvet_vcgen [spotSelectedLabel] with (expose_names; try finish)
+  all_goals (
+    have hs : a.size = 2 := by rw [ensures_1]; rfl
+    have h2 : 1 < a_3.size := by omega
+    have h := (ensures_2 1 h2 (by omega)).2.2.2.2
+    rw [if_pos h2, h, repeated_nat, ensures_1, ensures_1_2]
+    simp [Pure.textAt, Pure.textFrom, Pure.spotTexts, Pure.spotStations, Pure.labelCode, Pure.labelTone]
+    rfl)
+
+prove_correct spotPlainLabel by
+  velvet_vcgen [spotPlainLabel] with (expose_names; try finish)
+  all_goals (
+    have hs : a.size = 2 := by rw [ensures_1]; rfl
+    have h2 : 0 < a_3.size := by omega
+    have h := (ensures_2 0 h2 (by omega)).2.2.2.2
+    rw [if_pos h2, h, repeated_nat, ensures_1, ensures_1_2]
+    simp [Pure.textAt, Pure.textFrom, Pure.spotTexts, Pure.spotStations, Pure.labelCode, Pure.labelTone]
+    rfl)
+
+prove_correct spotRowCut by
+  velvet_vcgen [spotRowCut] with (expose_names; try finish)
+
+prove_correct spotHeight by
+  velvet_vcgen [spotHeight] with (expose_names; try finish)
+  all_goals (
+    rw [ensures_1_1] at *
+    first
+      | (simp [Pure.spotLayout])
+      | (have hh : (Pure.spotLayout).height = 3 := rfl
+         omega))
