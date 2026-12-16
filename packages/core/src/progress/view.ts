@@ -344,7 +344,7 @@ function selectedRow(groups: readonly ProgressGroup[], selected: string | undefi
 function selectedDecision(decisions: readonly Decision[] | undefined, selected: string | undefined, style: RenderStyle): ChecklistRow[] {
   if (decisions === undefined) return [];
   const rows = checklistRows({ groups: [], links: true, decisions }, style).filter(row => row.kind === "decision" && row.open?.key === selected);
-  return pointed(rows.map(row => ({ ...row, link: undefined })), selected, style);
+  return pointed(rows, selected, style);
 }
 
 /**
@@ -361,7 +361,7 @@ export function graphPanelRows(content: PanelContent, width: number, host: BoxHo
   const heading = `PDD Kit${content.heading === undefined ? "" : ` · ${content.heading}`}`;
   const inner = Math.max(1, width - 4);
   const topRows = checklistRows({ now: content.now, ...content.nowTone === undefined ? {} : { nowTone: content.nowTone }, next: content.next, groups: otherGroups, links: true }, style);
-  const top = [...plansRow(content, style), ...pointed(topRows.map(row => ({ ...row, link: undefined })), selected, style)];
+  const top = [...plansRow(content, style), ...pointed(topRows, selected, style)];
   const topLines = layoutRows(top, style, inner);
   const drawn = planGroups.length === 0 ? [] : drawnOrNothing(() => graphDrawings[drawing]({ groups: planGroups, ...selected === undefined ? {} : { selected } }, inner, style));
   if (drawn === undefined) return panelRows(content, width, host, selected, panelCues.graph, idleGraphCues);
@@ -498,7 +498,7 @@ export function progressPanel(cwd: string, given: ProgressPanelHost): ProgressPa
       }
       if (key === "next-plan") {
         const plans = content.plans ?? [];
-        if (plans.length < 2) return false;
+        if (plans.length < 2 || content.plan === undefined) return false;
         const at = plans.findIndex(plan => plan.slug === content.plan);
         chosenPlan = plans[(at + 1) % plans.length]!.slug;
         void load();

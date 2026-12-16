@@ -333,7 +333,7 @@ function moveItems(slug: string, entries: readonly HistoryEntry[], ms: number[],
     label: open ? older.length === 1 ? "fold the earlier move back" : `fold the ${older.length} earlier moves back` : `${older.length} earlier move${older.length === 1 ? "" : "s"} back`,
     ...entriesOf(older.map(k => entries[k]!), foldKey),
   }];
-  return [...fold, ...shown.map(k => ({ status: "done" as const, mark: "✓" as const, label: `back to the ${milestoneShortNames[ms[k]!]}`, jump: { from: index, to: ms[k]!, at: entries[k]!.at }, ...entriesOf([entries[k]!], `plan:${slug}:jump:${k}`) }))];
+  return [...fold, ...shown.map(k => ({ status: "done" as const, mark: "✓" as const, label: `back to the ${milestoneShortNames[ms[k]!]}`, jump: { from: index, to: ms[k]!, at: entries[k]!.at }, ...entriesOf([entries[k]!], `plan:${slug}:jump:${k}@${entries[k]!.at}`) }))];
 }
 
 /** The progress as stages: the backends' setup, then the focused plan's Plan, Prove and Ship, each with its steps. */
@@ -364,7 +364,8 @@ export function progressGroups(record: ProgressRecord, titles: BackendTitles = {
     const redone = redoneCount(ms, legal, index);
     const loop = loops[index];
     const runs = loop === undefined ? 0 : steps.filter(recorded => recorded.step === loop).length;
-    const taken = statuses[index] === "done" && loop !== undefined && runs > 1 ? lastTry(steps.map(recorded => recorded.step === loop), steps.map(recorded => recorded.try ?? 1)) : 0;
+    const last = statuses[index] === "done" && loop !== undefined ? lastTry(steps.map(recorded => recorded.step === loop), steps.map(recorded => recorded.try ?? 1)) : 0;
+    const taken = last > 1 || runs > 1 ? last : 0;
     const shown = item(statuses[index]!, milestone.label, {
       ...statuses[index] === "now" && counting !== undefined ? { tries: tries(plan, counting) } : taken > 0 ? { tries: `${taken} ${taken === 1 ? "try" : "tries"}` } : {},
       ...entriesOf(plan.history.filter(recorded => (milestone.steps as readonly string[]).includes(recorded.step)), `plan:${plan.slug}:${index}`),

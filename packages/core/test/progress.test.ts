@@ -525,6 +525,30 @@ test("the panel follows the record while open and closes on Esc, and only on Esc
   assert.equal(closed, true);
 });
 
+test("Tab moves to the next plan while a plan is shown, and leaves a quick check alone", native, async t => {
+  const root = await project(t);
+  const at = "2026-12-15T12:00:00.000Z";
+  const plans = [{ slug: "refunds", step: "plan.spec", tries: { review: 0, attack: 0 }, backends: [], history: [{ step: "plan.spec", at }] }, { slug: "payouts", step: "plan.intent", tries: { review: 0, attack: 0 }, backends: [], history: [{ step: "plan.intent", at }] }];
+  const write = (active: object, extra: object = {}) => writeFile(join(root, ".pdd-kit", "state", "progress.json"), JSON.stringify({ version: 1, setup: [], plans, active, ...extra }));
+  await mkdir(join(root, ".pdd-kit", "state"), { recursive: true });
+  await write({ kind: "plan", slug: "refunds" });
+  let wake: () => void = () => {};
+  const rendered = () => new Promise<void>(done => void (wake = done));
+  let next = rendered();
+  const panel = progressPanel(root, { ...plainHost, requestRender: () => wake(), close: () => {}, isClose: data => data === "\x1b" });
+  t.after(() => panel.dispose());
+  await next;
+  assert.match(panel.render(80)[0]!, /refunds/);
+  next = rendered();
+  assert.equal(panel.handleInput("\t"), true);
+  await next;
+  assert.match(panel.render(80)[0]!, /payouts/);
+  next = rendered();
+  await write({ kind: "quick" }, { quick: { step: "quick.checking", at, note: "first" } });
+  await next;
+  assert.equal(panel.handleInput("\t"), false);
+});
+
 test("the files' fingerprint follows their content: a touched file keeps it; an edit, a new file or a removed one changes it; .pdd-kit never does", native, async t => {
   const root = await project(t, true);
   execFileSync("git", ["-C", root, "add", "."]);

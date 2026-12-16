@@ -55,7 +55,7 @@ const steps = ["plan.intent", "plan.spec", ...Array.from({ length: 5 }, () => ["
 const many = { ...record("prove.attack", steps.map((step, k) => entry(step, `2026-12-15T12:${String(k).padStart(2, "0")}:00Z`, step === "plan.review" || step === "prove.attack" ? 1 : undefined))), plans: [] } as ProgressRecord;
 many.plans.push({ slug: "many", step: "prove.attack", tries: { review: 1, attack: 1 }, backends: [], history: steps.map((step, k) => entry(step, `2026-12-15T12:${String(k).padStart(2, "0")}:00Z`, step === "plan.review" || step === "prove.attack" ? 1 : undefined)) });
 many.active = { kind: "plan", slug: "many" };
-const selectedMany = "plan:many:jump:9";
+const selectedMany = "plan:many:jump:9@2026-12-15T12:09:00Z";
 
 // Two moves back out of security in the same minute, one to the contracts and one to the code and its proof.
 const sameMinuteSteps: [string, string][] = [
@@ -65,7 +65,7 @@ const sameMinuteSteps: [string, string][] = [
   ["prove.implement", "15:16:50"], ["prove.attack", "15:17:00"],
 ];
 const sameMinute = record("prove.attack", sameMinuteSteps.map(([step, time]) => entry(step, `2026-12-15T${time}Z`, step === "plan.review" || step === "prove.attack" ? 1 : undefined)));
-const selectedSameMinute = "plan:refunds:jump:15";
+const selectedSameMinute = "plan:refunds:jump:15@2026-12-15T15:16:50Z";
 
 // The same run stopped in security as blocked, and as failed.
 const stoppedAs = (outcome: "blocked" | "failed") => {
@@ -77,7 +77,7 @@ const groupsOf = (state: ProgressRecord) => progressGroups(state);
 const text = (rows: Span[][]) => rows.map(row => row.map(span => span.text).join(""));
 const draw = (state: ProgressRecord, selected: string, width: number, style: RenderStyle = {}) => flowRows({ groups: groupsOf(state), selected }, width, style);
 const selectedA = "plan:refunds:2";
-const selectedB = "plan:refunds:jump:17";
+const selectedB = progressGroups(stateB).flatMap(group => group.items).find(item => item.key?.startsWith("plan:refunds:jump:17@"))!.key!;
 const selectedBusy = "plan:refunds:fold:2";
 
 const expected: Record<string, string[]> = {

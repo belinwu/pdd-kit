@@ -432,3 +432,25 @@ test("a fold offers no chat, since Enter only opens it, and the graph names a se
   assert.match(listed[0]!, /chat/);
   for (const drawing of ["metro", "flow"] as const) assert.deepEqual(pointed(graphPanelRows(content, 100, plainHost, jump, drawing)), listed, drawing);
 });
+
+test("a move back's key names its entry, so a record that replaces that entry never hands its selection to another move", () => {
+  const history = (second: string) => [{ step: "plan.spec" as const, at }, { step: "plan.review" as const, at }, { step: "plan.spec" as const, at: second }];
+  const keyOf = (second: string) => progressGroups(planAt("refunds", "plan.spec", { history: history(second) })).flatMap(group => group.items).find(item => item.jump !== undefined)!.key!;
+  assert.notEqual(keyOf("2026-12-15T12:04:00.000Z"), keyOf("2026-12-15T12:06:00.000Z"));
+  assert.equal(keyOf("2026-12-15T12:04:00.000Z"), keyOf("2026-12-15T12:04:00.000Z"));
+});
+
+test("a finished loop recorded once at a later try shows that try", () => {
+  const finished = progressGroups(planAt("refunds", "plan.write", { history: [{ step: "plan.intent", at }, { step: "plan.spec", at }, { step: "plan.review", at, try: 4 }, { step: "plan.write", at }] })).flatMap(group => group.items).find(item => item.milestone === 2)!;
+  assert.equal(finished.tries, "4 tries");
+});
+
+test("the graph view names a linked answered question's chat, as the checklist does", () => {
+  const place = { marker: "pk00000002", at, sessions: [{ agent: "atomic" as const, session: "a1" }] };
+  const record = reviewing();
+  const content = { ...progressNowNext(record), groups: progressGroups(record), decisions: [{ title: "Mode", text: "fast", place }] };
+  const selected = "decision:0:Mode";
+  const named = (lines: string[]) => lines.filter(line => line.includes("▸")).map(line => line.replace(/[│]/g, "").trim().replace(/\s+/g, " "));
+  assert.match(named(panelRows(content, 100, plainHost, selected))[0]!, /chat/);
+  for (const drawing of ["metro", "flow"] as const) assert.deepEqual(named(graphPanelRows(content, 100, plainHost, selected, drawing)), named(panelRows(content, 100, plainHost, selected)), drawing);
+});
