@@ -53,4 +53,23 @@ A reviewer showed that the model let a load finish with the folded list after En
 - **Row count:** the plan said a list holds zero to eight rows. Two holds up to fifteen, and the plan now says so.
 - **Still unchecked:** the larger check, `stress/MaxReads3.cfg`, did not run this round. The model states no fairness, so no check shows that a load or a read eventually finishes.
 
-Round 7, the panel's fifth and last review round, is next.
+# Round 7 of review
+
+This was the panel's fifth and last allowed review round. Neither reviewer approved, and no round had both reviewers approve. The fixes below are tested and checked, but no reviewer has reviewed them.
+
+- **A replaced move back passed its selection on (first reviewer):** replacing a selected move from plan.review to plan.spec with one to plan.check at the same time reused its key. Inserting such a move before the original changed the original's count and also took its selection. A move back's key is now `jump:plan:<slug>:<milestone>:<from step>><to step>@<at>#<n>`, which names the recorded steps it went from and to.
+- **Enter mistook a move back for a fold (first reviewer):** the panel looked for `:fold:` anywhere in a key, so a record whose time held that text made a move back act as a fold. A fold's key is now `fold:plan:<slug>:<milestone>`, and the panel tells the two apart by the key's first word.
+- **An unlinked preview could show another row's chat (second reviewer):** a mutant that gave an unlinked preview the next job's ticket passed every check, so another row's read could mark it found. The spec now requires ticket 0 on an unlinked preview, and Escape clears the card to no chat and ticket 0. RejectWrongSteps rejects the wrong step, and the mutant now fails MCStatusPanel and MCStatusPanelFolds.
+- **A read could stop at its root step (second reviewer):** a mutant that ended every read at its root step passed MCStatusPanelFolds. Cache now requires a root step to move its job to the read. RejectWrongSteps rejects the wrong step, and the mutant now fails both configurations.
+- **Tab after the chosen plan left the record (second reviewer):** after Tab chose a plan that then left the record, the next Tab stayed on the plan shown. Tab now moves on from the plan shown when its last choice is gone. A test of the running panel checks it.
+- **Other keys in Kitty form (second reviewer):** Atomic and Pi now read j, k, p and q through their key matcher, and p is the panel key paste.
+
+What stays unchecked:
+
+- The larger check, `stress/MaxReads3.cfg`, did not finish in round 3 and has not run since.
+- Liveness: the model states no fairness, so no check shows that a load or a read eventually finishes.
+- Two folds are checked only in MCStatusPanelFolds, not together with the quick recordings or the linked move back.
+- Stale loads are modelled only for the lists with one fold.
+- A run of Tabs has no event in the model. It is a Trusted Computing Base entry that tests of the running panel check.
+
+Still open: an answered question without a link previews as "This step was recorded before pdd-kit kept links to the chat." It says step although the row is an answered question. The words come from `placeChat` in `chat-preview.ts`, which /pdd-status shares.
