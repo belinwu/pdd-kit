@@ -323,7 +323,7 @@ export interface GroupOptions { expanded?: ReadonlySet<string> }
  */
 function moveItems(slug: string, entries: readonly HistoryEntry[], ms: number[], legal: boolean[], index: number, expanded: ReadonlySet<string>): ProgressItem[] {
   if (!Number.isSafeInteger(index) || leftCount(ms, legal, index) === 0) return [];
-  const foldKey = `plan:${slug}:fold:${index}`;
+  const foldKey = `fold:plan:${slug}:${index}`;
   const open = expanded.has(foldKey);
   const start = foldStart(ms, legal, index);
   const moves = entries.flatMap((_, k) => Number.isSafeInteger(k) && isJump(ms, legal, k) && ms[k - 1] === index ? [k] : []);
@@ -334,8 +334,9 @@ function moveItems(slug: string, entries: readonly HistoryEntry[], ms: number[],
     label: open ? older.length === 1 ? "fold the earlier move back" : `fold the ${older.length} earlier moves back` : `${older.length} earlier move${older.length === 1 ? "" : "s"} back`,
     ...entriesOf(older.map(k => entries[k]!), foldKey),
   }];
-  const sameBefore = (k: number) => moves.filter(j => j < k && ms[j] === ms[k] && entries[j]!.at === entries[k]!.at).length;
-  const moveKey = (k: number) => `plan:${slug}:jump:${index}>${ms[k]}@${entries[k]!.at}#${sameBefore(k)}`;
+  const moveOf = (k: number) => `${entries[k - 1]!.step}>${entries[k]!.step}@${entries[k]!.at}`;
+  const sameBefore = (k: number) => moves.filter(j => j < k && moveOf(j) === moveOf(k)).length;
+  const moveKey = (k: number) => `jump:plan:${slug}:${index}:${moveOf(k)}#${sameBefore(k)}`;
   return [...fold, ...shown.map(k => ({ status: "done" as const, mark: "✓" as const, label: `back to the ${milestoneShortNames[ms[k]!]}`, jump: { from: index, to: ms[k]!, at: entries[k]!.at }, ...entriesOf([entries[k]!], moveKey(k)) }))];
 }
 

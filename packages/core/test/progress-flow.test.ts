@@ -79,7 +79,7 @@ const text = (rows: Span[][]) => rows.map(row => row.map(span => span.text).join
 const draw = (state: ProgressRecord, selected: string, width: number, style: RenderStyle = {}) => flowRows({ groups: groupsOf(state), selected }, width, style);
 const selectedA = "plan:refunds:2";
 const selectedB = jumpAt(stateB, stateB.plans[0]!.history[17]!.at);
-const selectedBusy = "plan:refunds:fold:2";
+const selectedBusy = "fold:plan:refunds:2";
 
 const expected: Record<string, string[]> = {
   A104: [

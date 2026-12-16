@@ -409,7 +409,7 @@ const movesFromFour = (() => {
 const reviewFixtures: [string, ProgressRecord, ReadonlySet<string> | undefined][] = [
   ["state A", stateA, undefined], ["state B", stateB, undefined], ["a fold", folding, undefined], ["many reviews", manyReviews, undefined],
   ["many reviews, the clock counting back", reviewRecord(["plan.intent", "plan.spec", ...Array.from({ length: 12 }, () => ["plan.review", "plan.spec"]).flat(), "plan.review"], true), undefined],
-  ["many reviews, the fold open", reviewRecord(["plan.intent", "plan.spec", ...Array.from({ length: 12 }, () => ["plan.review", "plan.spec"]).flat(), "plan.review"], true), new Set(["plan:refunds:fold:2"])],
+  ["many reviews, the fold open", reviewRecord(["plan.intent", "plan.spec", ...Array.from({ length: 12 }, () => ["plan.review", "plan.spec"]).flat(), "plan.review"], true), new Set(["fold:plan:refunds:2"])],
   ["a return from Ship", shipReturn, undefined], ["mixed moves", mixedMoves, undefined],
   ["moves back from four stations", movesFromFour, undefined],
   ["stopped", reviewRecord([...finished, "prove.repair", "prove.attack", "failed"]), undefined],

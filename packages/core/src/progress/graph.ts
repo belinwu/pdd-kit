@@ -43,7 +43,7 @@ const mermaidClass = (item: ProgressItem) => item.status === "to-do" ? "todo" : 
 export function mermaidGraph(record: ProgressRecord, titles: BackendTitles = {}): string | undefined {
   const plan = focusPlan(record);
   if (plan === undefined || record.active?.kind === "quick") return undefined;
-  const items = progressGroups(record, titles, { expanded: new Set(milestones.map((_, index) => `plan:${plan.slug}:fold:${index}`)) }).flatMap(group => group.items);
+  const items = progressGroups(record, titles, { expanded: new Set(milestones.map((_, index) => `fold:plan:${plan.slug}:${index}`)) }).flatMap(group => group.items);
   const stations = items.filter(item => item.milestone !== undefined);
   const decisions = new Set([2, 4, 6]);
   const node = (item: ProgressItem) => {

@@ -415,7 +415,7 @@ export function progressPanel(cwd: string, given: ProgressPanelHost): ProgressPa
     if (closed) return;
     content = { groups: shown?.groups ?? [], ...shown?.title === undefined ? {} : { heading: shown.title }, ...shown?.now === undefined ? {} : { now: shown.now }, ...shown?.nowTone === undefined ? {} : { nowTone: shown.nowTone }, ...shown?.next === undefined ? {} : { next: shown.next }, ...decisions.length === 0 ? {} : { decisions }, ...shown?.plans === undefined ? {} : { plans: shown.plans }, ...shown?.plan === undefined ? {} : { plan: shown.plan } };
     const keys = openables().map(entry => entry.key);
-    const isMove = (key: string) => key.includes(":jump:") || key.includes(":fold:");
+    const isMove = (key: string) => key.startsWith("jump:") || key.startsWith("fold:");
     if (selected === undefined || !keys.includes(selected)) selected = keys.findLast((key, index) => openables()[index]!.kind === "step" && !isMove(key)) ?? keys[0];
     host.requestRender();
   };
@@ -508,7 +508,7 @@ export function progressPanel(cwd: string, given: ProgressPanelHost): ProgressPa
       if (key === "open") {
         const target = openables().find(entry => entry.key === selected);
         if (target === undefined) return false;
-        if (target.kind === "step" && target.key.includes(":fold:")) {
+        if (target.kind === "step" && target.key.startsWith("fold:")) {
           if (expanded.has(target.key)) expanded.delete(target.key);
           else expanded.add(target.key);
           void load();

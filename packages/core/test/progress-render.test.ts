@@ -181,7 +181,7 @@ test("the graph names the selection wherever it is: setup and quick check rows k
 
 test("an open fold says how many earlier moves back it folds again, in the singular for one", () => {
   const history = (moves: number) => [{ step: "plan.spec" as const, at }, ...Array.from({ length: moves }, () => [{ step: "plan.review" as const, at }, { step: "plan.spec" as const, at }]).flat()];
-  const fold = (moves: number, open: boolean) => progressGroups(planAt("refunds", "plan.spec", { history: history(moves) }), {}, { expanded: new Set(open ? ["plan:refunds:fold:2"] : []) })
+  const fold = (moves: number, open: boolean) => progressGroups(planAt("refunds", "plan.spec", { history: history(moves) }), {}, { expanded: new Set(open ? ["fold:plan:refunds:2"] : []) })
     .flatMap(group => group.items).filter(item => item.folded !== undefined).map(item => item.label);
   assert.deepEqual(fold(4, false), ["1 earlier move back"]);
   assert.deepEqual(fold(4, true), ["fold the earlier move back"]);
@@ -506,4 +506,16 @@ test("both views keep a linked row's chat cue for a title in wide characters", (
     assert.match(lines.find(line => line.includes("▸"))!, /chat/);
     for (const line of lines) assert.ok(wide.measure(line) <= 80, line);
   }
+});
+
+test("a move back's key names its steps, so a different move at the same time never takes over its key, and no recorded time can make it a fold's", () => {
+  const same = "2026-12-15T12:04:00.000Z";
+  const keysOf = (history: ProgressRecord["plans"][number]["history"]) => progressGroups(planAt("refunds", "plan.write", { history })).flatMap(group => group.items).filter(item => item.jump !== undefined).map(item => item.key!);
+  const toSpec = [{ step: "plan.spec" as const, at }, { step: "plan.check" as const, at }, { step: "plan.review" as const, at }, { step: "plan.spec" as const, at: same }, { step: "plan.write" as const, at }];
+  const toCheck = [{ step: "plan.spec" as const, at }, { step: "plan.check" as const, at }, { step: "plan.review" as const, at }, { step: "plan.check" as const, at: same }, { step: "plan.write" as const, at }];
+  assert.notDeepEqual(keysOf(toSpec), keysOf(toCheck), "a replaced move at the same time gets another key");
+  const both = [{ step: "plan.spec" as const, at }, { step: "plan.check" as const, at }, { step: "plan.review" as const, at }, { step: "plan.check" as const, at: same }, { step: "plan.review" as const, at }, { step: "plan.spec" as const, at: same }, { step: "plan.write" as const, at }];
+  assert.ok(keysOf(both).includes(keysOf(toSpec)[0]!), "a different move added earlier at the same time leaves the original's key");
+  const forged = keysOf([{ step: "plan.spec" as const, at }, { step: "plan.review" as const, at }, { step: "plan.spec" as const, at: "older:fold:stamp" }, { step: "plan.write" as const, at }]);
+  assert.ok(forged.every(key => key.startsWith("jump:")), forged.join(" "));
 });

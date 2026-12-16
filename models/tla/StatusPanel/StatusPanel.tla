@@ -65,9 +65,9 @@ Expand(r, x, i) == IF i > Len(r) THEN <<>>                                 \* sy
 Rows(r, x) == Expand(r, x, 1)                                              \* src: const shown = await progressViewAt(at, undefined, {}, { ...chosenPlan === undefined ? {} : { plan: chosenPlan }, expanded }).catch(() => undefined);
 Linked == {"first", "second", "answer", "contracts", "jump5"}              \* synth: rows that carry a place
 Answers == {"answer", "answer2"}                                           \* synth: the answered questions, the second without a place
-Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5",             \* src: const isMove = (key: string) => key.includes(":jump:") || key.includes(":fold:");
-          "fold2", "back1", "back2", "back3", "back4", "back5"}            \* src: const isMove = (key: string) => key.includes(":jump:") || key.includes(":fold:");
-Folds == {"fold", "fold2"}                                                 \* src: if (target.kind === "step" && target.key.includes(":fold:")) {
+Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5",             \* src: const isMove = (key: string) => key.startsWith("jump:") || key.startsWith("fold:");
+          "fold2", "back1", "back2", "back3", "back4", "back5"}            \* src: const isMove = (key: string) => key.startsWith("jump:") || key.startsWith("fold:");
+Folds == {"fold", "fold2"}                                                 \* src: if (target.kind === "step" && target.key.startsWith("fold:")) {
 Lists == {Rows(r, x) : r \in Records, x \in SUBSET Folds}                 \* synth: every list a load can show
 Views == {"checklist", "graph"}                                            \* src: export type PanelView = "checklist" | "graph";
 Key(t) == IF t \in {"first", "second"} THEN "quick"                       \* src: const keys = openables().map(entry => entry.key);
@@ -132,7 +132,7 @@ Input(p, k) ==                                                             \* sr
       [] k = "g" -> IF p.target # "" THEN p                               \* src: return false;
                     ELSE [p EXCEPT !.view = IF @ = "checklist" THEN "graph" ELSE "checklist"]  \* src: view = view === "checklist" ? "graph" : "checklist";
       [] k = "enter" /\ p.target = "" /\ p.selected # "" ->               \* src: const target = openables().find(entry => entry.key === selected);
-             IF Target(p) \in Folds THEN Toggle(p)                          \* src: if (target.kind === "step" && target.key.includes(":fold:")) {
+             IF Target(p) \in Folds THEN Toggle(p)                          \* src: if (target.kind === "step" && target.key.startsWith("fold:")) {
              ELSE Show(p, Target(p))                                       \* src: void show(target);
       [] k = "p" /\ p.visible.card \in Linked ->                            \* src: if (data === "p" && host.putInPrompt !== undefined && open.preview.place !== undefined) {
              [p EXCEPT !.pasted = p.visible.card, !.closed = TRUE]         \* src: host.putInPrompt(chatLink(open.preview.place));
