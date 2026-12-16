@@ -1,5 +1,7 @@
 Status: draft
 
+Three review rounds are done for this unit. A fourth round is next.
+
 # Intent review
 
 Nobody has reviewed this plan's intent yet. The question "Does this plan match what you meant?" is still open, so the plan isn't ready to prove until someone answers it.
@@ -16,7 +18,7 @@ These calls were made while nobody could answer. Each one is an assumption you c
 
 # Review findings and fixes
 
-Two independent reviewers read the contract and tried to break it, twice. Each finding below is followed by its fix.
+Two independent reviewers read the contract and tried to break it, in three rounds. Each finding below is followed by its fix.
 
 ## First review
 
@@ -30,6 +32,8 @@ Two independent reviewers read the contract and tried to break it, twice. Each f
 - **The other reviewer's attack broke the tests, not the code.** Of 273 keys compared with main, only g and Tab changed. Deleting the g clause still passed every proof and all 16 Node tests.
 - **Fix:** the contract now writes Esc and Ctrl-C as the characters themselves, so it names only its key. The key tests moved to watch-rules.test.ts and hold through the imported contract. Deleting the g clause now fails three of their proofs. That check was run by hand and isn't a committed test.
 
-# Where the spec and the code differ
+## Third review
 
-The spec's paragraph under its seventh promise says the key tests run `watchAction`'s body, because the contract can't write Esc. That paragraph describes the code before the last fix. The tests now go through the contract.
+- **One reviewer approved, and its attack held.** It compared 65,802 inputs with the code before this feature, and only g and Tab changed. Deleting the g clause failed five proofs of the key tests.
+- **The other reviewer found that lone Esc could be dropped from the close clause.** The key tests' proofs and the Node tests still passed. Down, Enter, Page Up, Page Down, and `missingTerminal` with the input not a terminal, had no test either.
+- **Fix:** new tests `spotEsc`, with its refuted twin `refuteEsc`, `spotDown`, `spotEnter`, `spotPageUp`, `spotPageDown`, `spotPipedInput` and `spotNoTerminals`. Dropping lone Esc from the close clause now fails the proof of `spotEsc`. That check was run by hand and isn't a committed test.

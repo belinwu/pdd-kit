@@ -1,5 +1,7 @@
 Status: draft
 
+Three review rounds are done for this unit. A fourth round is next.
+
 # Intent review
 
 Nobody has reviewed this plan's intent yet. The question "Does this plan match what you meant?" is still open, so the plan isn't ready to prove until someone answers it.
@@ -22,15 +24,15 @@ These calls were made while nobody could answer. Each one is an assumption you c
 - **"Redone ×N" counts moves back into the milestone.** Moves back out of it don't count.
 - **Repairs count from the last entry in planning:** the "N repairs" note counts the `prove.repair` entries after the last entry on milestones 0 to 4, as the spec's data model says.
 - **A finished loop's tries come from its last recorded step:** "N tries" is the try of the loop's last step, so a round that started over counts its own tries, not its longest.
-- **A restarted loop that ends at try 1 shows "1 try":** render.ts shows the last try whenever the loop's step was recorded more than once. A loop recorded once shows no tries note. No test covers "1 try" yet.
+- **A restarted loop that ends at try 1 shows "1 try":** render.ts shows the last try whenever the loop's step was recorded more than once. A loop recorded once shows no tries note. A test in progress-render.test.ts covers all three cases.
 - **A history that skips the loop in a later round keeps the earlier round's tries.** The rule reads the last recorded step of the loop in the whole history.
 - **Three moves back show, and older ones fold:** a milestone shows its three most recent moves back. The older ones fold into one "+N earlier" row. The proven `foldStart` decides where the fold ends, and render.ts splits the moves around it.
-- **The recursive helpers stay exported but unused at run time:** `jumpsInto`, `jumpsOutOf`, `roundStart`, `repairsBetween` and `lastTryIn` say what the contracts mean. TypeScript refuses an unused local function, so they stay exported, with a comment that the code calls the loops instead. Each stops at `n <= 0`, so a negative count can't recurse forever. A direct caller with 25,000 or more entries can still run out of stack. This is a known limit.
+- **The recursive helpers stay exported but unused at run time:** `jumpsInto`, `jumpsOutOf`, `roundStart`, `repairsBetween` and `lastTryIn` say what the contracts mean. They stay exported, with a comment that the code calls the loops instead. The tsconfig setting `noUnusedLocals` refuses a function that only `//@` comments use. LemmaScript 0.6.19 has no proof-only functions: a contract may call only a `//@ pure` function, and a pure function can't loop. Each stops at `n <= 0`, so a negative count can't recurse forever. A direct caller with 25,000 or more entries can still run out of stack. This is a known limit.
 - **Checklist words join with commas:** extras follow the status words with commas, as the checklist already does: "done, redone ×2" and "now, try 1 of 10, 2 repairs". The spec's sketch used "·". A move-back row reads "↩ back to the contracts   14:02", in UTC hours and minutes, as chat previews show times.
 
 # Review findings and fixes
 
-Two independent reviewers read the contracts and tried to break them, twice. Each finding below is followed by its fix.
+Two independent reviewers read the contracts and tried to break them, in three rounds. Each finding below is followed by its fix.
 
 ## First review
 
@@ -50,6 +52,15 @@ Two independent reviewers read the contracts and tried to break them, twice. Eac
 - **A restart that ends at try 1 showed no tries.** render.ts showed tries only above 1. Fix: render.ts shows "1 try" whenever the loop's step was recorded more than once.
 - **The exported `roundStart` crashed on 25,000 entries.** Fix: none in the code. The helpers are documented as unused at run time, and the limit for a direct caller stays a known limit.
 - **An open fold of one move read "fold the 1 earlier moves back".** Fix: it now reads "fold the earlier move back", and a test checks both forms.
+
+## Third review
+
+- **`roundStart` had no contract of its own.** A changed body that returned 1 for an empty history, in place of 0, still passed. Fix: `roundStart` now promises that the round starts within the first `n` entries and the history, right after an entry in planning. Lean proves its two promises with `roundStart_le_size` and `roundStart_planning` in graph-rules.spec.lean. The changed body now fails its proof.
+- **`roundStart`'s tests can't go through an import.** The gate refuses to import a function with a `//@ type nat` line, so its contract pins the out-of-range answer by itself.
+- **The exported `roundStart` still crashes on 25,000 entries.** Fix: none in the code. Keeping the recursive helpers exported is an assumed decision, listed above, which you can override.
+- **The renderer held.** The restarted "1 try", the refused move and a clock that went back all showed as they should.
+- **The other reviewer approved, and its attack held.** Changing `< 5` to `< 6` in `roundStart` and `repairCount` passed the Node tests, but the trust gate refused it. Fix: the new test `spotCodeEntryIsNotPlanning` pins that an entry on writing the code and its proof isn't planning, so a repair before it still counts.
+- **The plan said no test covers "1 try" after a restart.** Fix: the plan now shows the renderer's test of the tries note as a scenario.
 
 # Promises left to the caller
 

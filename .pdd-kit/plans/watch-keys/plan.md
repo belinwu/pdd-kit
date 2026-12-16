@@ -15,7 +15,7 @@
 
 # Entrypoints
 
-## 1. `pdd-kit tool progress watch` → [`watchAction`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch-rules.ts#L7-L28)
+## 1. `pdd-kit tool progress watch` → [`watchAction`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch-rules.ts#L7-L28)
 
 - **Description:** Names the action that one complete key from the terminal asks for, and leaves every other key to the panel as text.
 
@@ -24,7 +24,7 @@
 <details>
 <summary>Formal spec</summary>
 
-[`watch-rules.ts:7-17`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch-rules.ts#L7-L17)
+[`watch-rules.ts:7-17`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch-rules.ts#L7-L17)
 
 ```typescript
 export function watchAction(key: string): WatchAction {
@@ -62,7 +62,7 @@ flowchart LR
 
 **Formal spec**
 
-[`watch-rules.ts:7-17`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch-rules.ts#L7-L17)
+[`watch-rules.ts:7-17`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch-rules.ts#L7-L17)
 
 ```typescript
 export function watchAction(key: string): WatchAction {
@@ -89,6 +89,58 @@ Scenario: the Up arrow moves up
   Given the key Esc [ A, the Up arrow
   When  watchAction reads it
   Then  it returns "up"
+```
+
+</details>
+
+<details>
+<summary>Scenario: the Down arrow moves down</summary>
+
+```gherkin
+@test @proved @spotDown
+Scenario: the Down arrow moves down
+  Given the key Esc [ B, the Down arrow
+  When  watchAction reads it
+  Then  it returns "down"
+```
+
+</details>
+
+<details>
+<summary>Scenario: Enter opens the selected row</summary>
+
+```gherkin
+@test @proved @spotEnter
+Scenario: Enter opens the selected row
+  Given the key Enter, a carriage return
+  When  watchAction reads it
+  Then  it returns "open"
+```
+
+</details>
+
+<details>
+<summary>Scenario: Page Up moves up a page</summary>
+
+```gherkin
+@test @proved @spotPageUp
+Scenario: Page Up moves up a page
+  Given the key Esc [ 5 ~, Page Up
+  When  watchAction reads it
+  Then  it returns "page-up"
+```
+
+</details>
+
+<details>
+<summary>Scenario: Page Down moves down a page</summary>
+
+```gherkin
+@test @proved @spotPageDown
+Scenario: Page Down moves down a page
+  Given the key Esc [ 6 ~, Page Down
+  When  watchAction reads it
+  Then  it returns "page-down"
 ```
 
 </details>
@@ -185,6 +237,19 @@ Scenario: q closes
 </details>
 
 <details>
+<summary>Scenario: Esc on its own closes</summary>
+
+```gherkin
+@test @proved @spotEsc
+Scenario: Esc on its own closes
+  Given the key Esc alone
+  When  watchAction reads it
+  Then  it returns "close"
+```
+
+</details>
+
+<details>
 <summary>Scenario: Ctrl-C interrupts</summary>
 
 ```gherkin
@@ -250,6 +315,19 @@ Scenario: Alt-q can't close
 </details>
 
 <details>
+<summary>Scenario: Esc on its own can't be text</summary>
+
+```gherkin
+@test @refuted @refuteEsc
+Scenario: Esc on its own can't be text
+  Given the key Esc alone
+  When  a test claims watchAction returns "other"
+  Then  LemmaScript refuses that claim
+```
+
+</details>
+
+<details>
 <summary>Scenario: Ctrl-C can't only close</summary>
 
 ```gherkin
@@ -264,7 +342,7 @@ Scenario: Ctrl-C can't only close
 
 </details>
 
-## 2. `pdd-kit tool progress watch` → [`missingTerminal`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch-rules.ts#L31-L39)
+## 2. `pdd-kit tool progress watch` → [`missingTerminal`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch-rules.ts#L31-L39)
 
 - **Description:** Names each stream that isn't a terminal when watch can't open, and returns an empty string when it can.
 
@@ -273,7 +351,7 @@ Scenario: Ctrl-C can't only close
 <details>
 <summary>Formal spec</summary>
 
-[`watch-rules.ts:31-36`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch-rules.ts#L31-L36)
+[`watch-rules.ts:31-36`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch-rules.ts#L31-L36)
 
 ```typescript
 export function missingTerminal(inputTTY: boolean, outputTTY: boolean): string {
@@ -304,7 +382,7 @@ flowchart LR
 
 **Formal spec**
 
-[`watch-rules.ts:31-36`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch-rules.ts#L31-L36)
+[`watch-rules.ts:31-36`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch-rules.ts#L31-L36)
 
 ```typescript
 export function missingTerminal(inputTTY: boolean, outputTTY: boolean): string {
@@ -344,6 +422,32 @@ Scenario: a pipe for the output refuses watch even when the keys come from a ter
 </details>
 
 <details>
+<summary>Scenario: keys from a pipe refuse watch even when the output is a terminal</summary>
+
+```gherkin
+@test @proved @spotPipedInput
+Scenario: keys from a pipe refuse watch even when the output is a terminal
+  Given the input is a pipe and the output is a terminal
+  When  missingTerminal checks them
+  Then  it returns "input isn't one"
+```
+
+</details>
+
+<details>
+<summary>Scenario: with neither side a terminal, watch names both</summary>
+
+```gherkin
+@test @proved @spotNoTerminals
+Scenario: with neither side a terminal, watch names both
+  Given the input and the output are pipes
+  When  missingTerminal checks them
+  Then  it returns "input and output aren't terminals"
+```
+
+</details>
+
+<details>
 <summary>Scenario: a pipe for the output can't let watch open</summary>
 
 ```gherkin
@@ -358,7 +462,7 @@ Scenario: a pipe for the output can't let watch open
 
 </details>
 
-## 3. `pdd-kit tool progress watch` → [`screenWindow`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch-rules.ts#L45-L62)
+## 3. `pdd-kit tool progress watch` → [`screenWindow`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch-rules.ts#L45-L62)
 
 - **Description:** Chooses the panel's lines that fit the terminal's rows and keeps the pointer's row in view.
 
@@ -367,7 +471,7 @@ Scenario: a pipe for the output can't let watch open
 <details>
 <summary>Formal spec</summary>
 
-[`watch-rules.ts:45-56`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch-rules.ts#L45-L56)
+[`watch-rules.ts:45-56`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch-rules.ts#L45-L56)
 
 ```typescript
 export function screenWindow(count: number, rows: number, at: number): ScreenWindow {
@@ -404,7 +508,7 @@ flowchart TD
 
 **Formal spec**
 
-[`watch-rules.ts:45-56`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch-rules.ts#L45-L56)
+[`watch-rules.ts:45-56`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch-rules.ts#L45-L56)
 
 ```typescript
 export function screenWindow(count: number, rows: number, at: number): ScreenWindow {
@@ -503,7 +607,7 @@ Scenario: the last pointer can't be hidden
 
 </details>
 
-## 4. `pdd-kit tool progress open` → [`currentSelection`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch-rules.ts#L65-L69)
+## 4. `pdd-kit tool progress open` → [`currentSelection`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch-rules.ts#L65-L69)
 
 - **Description:** Lets a picker open a numbered row only while the row still holds the target that the picker showed.
 
@@ -512,7 +616,7 @@ Scenario: the last pointer can't be hidden
 <details>
 <summary>Formal spec</summary>
 
-[`watch-rules.ts:65-67`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch-rules.ts#L65-L67)
+[`watch-rules.ts:65-67`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch-rules.ts#L65-L67)
 
 ```typescript
 export function currentSelection(hasExpected: boolean, expected: string, actual: string): boolean {
@@ -540,7 +644,7 @@ flowchart LR
 
 **Formal spec**
 
-[`watch-rules.ts:65-67`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch-rules.ts#L65-L67)
+[`watch-rules.ts:65-67`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch-rules.ts#L65-L67)
 
 ```typescript
 export function currentSelection(hasExpected: boolean, expected: string, actual: string): boolean {
@@ -723,18 +827,18 @@ _Avoid_: iff
 ## Trusted Computing Base
 
 **lsc-translation** *(assumed)*:
-LemmaScript's translator writes Lean that means what the TypeScript means, control characters in strings included. Nothing checks this translation. The Node tests run the same tests on the TypeScript. → [`watch-rules.ts:7-28`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch-rules.ts#L7-L28)
+LemmaScript's translator writes Lean that means what the TypeScript means, control characters in strings included. Nothing checks this translation. The Node tests run the same tests on the TypeScript. → [`watch-rules.ts:7-28`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch-rules.ts#L7-L28)
 
 **Numbers are whole numbers** *(assumed)*:
-The proofs read each `number` as a whole number of any size. `watchAction` does no arithmetic. `screenWindow` adds and subtracts line counts, which stay exact for any terminal's size. → [`watch-rules.ts:45-62`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch-rules.ts#L45-L62)
+The proofs read each `number` as a whole number of any size. `watchAction` does no arithmetic. `screenWindow` adds and subtracts line counts, which stay exact for any terminal's size. → [`watch-rules.ts:45-62`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch-rules.ts#L45-L62)
 
 **Plain data** *(assumed)*:
-The values the rules read from their callers are plain strings, booleans and numbers, and the JavaScript standard library is unchanged. The checker checks this only inside watch-rules.ts. → [`watch-rules.ts:7-28`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch-rules.ts#L7-L28)
+The values the rules read from their callers are plain strings, booleans and numbers, and the JavaScript standard library is unchanged. The checker checks this only inside watch-rules.ts. → [`watch-rules.ts:7-28`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch-rules.ts#L7-L28)
 
 **The callers in watch.ts** *(assumed)*:
-`splitKeys` cuts the terminal's input into whole keys. `panelKeyOf` hands every action but close, interrupt and other to the panel, and the panel switches view on switch-view and moves to the next plan on next-plan. Ctrl-C ends the watch, and close goes back or closes. `screenLines` finds the pointer's line and passes a whole number of rows to `screenWindow`. `watchRefusal` refuses watch with `missingTerminal`'s words. The tests in progress-watch.test.ts and the panel's own tests cover these calls. → [`watch.ts:142-149`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch.ts#L142-L149), [`watch.ts:166-170`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch.ts#L166-L170), [`watch.ts:59-65`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch.ts#L59-L65), [`watch.ts:248-252`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/watch.ts#L248-L252), [`view.ts:472-480`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/view.ts#L472-L480)
+`splitKeys` cuts the terminal's input into whole keys. `panelKeyOf` hands every action but close, interrupt and other to the panel, and the panel switches view on switch-view and moves to the next plan on next-plan. Ctrl-C ends the watch, and close goes back or closes. `screenLines` finds the pointer's line and passes a whole number of rows to `screenWindow`. `watchRefusal` refuses watch with `missingTerminal`'s words. The tests in progress-watch.test.ts and the panel's own tests cover these calls. → [`watch.ts:142-149`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch.ts#L142-L149), [`watch.ts:166-170`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch.ts#L166-L170), [`watch.ts:59-65`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch.ts#L59-L65), [`watch.ts:248-252`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/watch.ts#L248-L252), [`view.ts:481-489`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/view.ts#L481-L489)
 
 **The caller in progress-cli.ts** *(assumed)*:
-`open` passes whether the picker gave a target, that target, and the digest of the row's current target to `currentSelection`. It refuses the open when the result is false. → [`progress-cli.ts:383-386`](https://github.com/githubnext/pdd-kit/blob/d48147d4328f503badfd34c2a64ae0383674aba8/packages/core/src/progress/progress-cli.ts#L383-L386)
+`open` passes whether the picker gave a target, that target, and the digest of the row's current target to `currentSelection`. It refuses the open when the result is false. → [`progress-cli.ts:383-386`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/progress-cli.ts#L383-L386)
 
 </details>
