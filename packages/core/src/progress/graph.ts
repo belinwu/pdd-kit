@@ -1,4 +1,5 @@
 import type { Drawing } from "./graph-view.ts";
+import { fitColumns } from "./watch.ts";
 import { flowRows } from "./flow.ts";
 import { metroRows } from "./metro.ts";
 import { milestones } from "./progress-rules.ts";
@@ -25,7 +26,8 @@ export function progressGraph(record: ProgressRecord, titles: BackendTitles = {}
   const drawn = planGroups.length === 0 ? [] : (options.drawing === "flow" ? flowRows : metroRows)({ groups: planGroups }, width, style).map(row => paintSpans(row, style));
   const note = planGroups.length === 0 ? [] : layoutRows([{ kind: "note", left: [{ text: recordFootnote, tone: "muted" }] }], style, width);
   const topLines = layoutRows(top, style, width);
-  return [...topLines, ...topLines.length > 0 && drawn.length > 0 ? [""] : [], ...drawn, ...drawn.length > 0 ? [""] : [], ...note];
+  const lines = [...topLines, ...topLines.length > 0 && drawn.length > 0 ? [""] : [], ...drawn, ...drawn.length > 0 ? [""] : [], ...note];
+  return lines.map(line => fitColumns(line, width, style.ascii ? "." : "…"));
 }
 
 /** Text Mermaid shows as itself inside a quoted label: no quote, no line break, and no character that could close the node. */

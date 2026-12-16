@@ -3,11 +3,27 @@
 -/
 import LemmaScript
 
+inductive WatchAction where
+  | up : WatchAction
+  | down : WatchAction
+  | open : WatchAction
+  | «page-up» : WatchAction
+  | «page-down» : WatchAction
+  | «switch-view» : WatchAction
+  | «next-plan» : WatchAction
+  | close : WatchAction
+  | interrupt : WatchAction
+  | other : WatchAction
+deriving Repr, Inhabited, DecidableEq
+
 structure ScreenWindow where
   framed : Bool
   start : Int
   «end» : Int
 deriving Repr, Inhabited, DecidableEq
+
+opaque watchAction (key : String) : WatchAction
+@[grind] axiom watchAction_spec (key : String) : (watchAction key = WatchAction.up ↔ key = "[A" ∨ key = "OA") ∧ (watchAction key = WatchAction.down ↔ key = "[B" ∨ key = "OB") ∧ (watchAction key = WatchAction.open ↔ key = "" ∨ key = "\n" ∨ key = "OM") ∧ (watchAction key = WatchAction.«page-up» ↔ key = "[5~") ∧ (watchAction key = WatchAction.«page-down» ↔ key = "[6~") ∧ (watchAction key = WatchAction.«switch-view» ↔ key = "g") ∧ (watchAction key = WatchAction.«next-plan» ↔ key = "	") ∧ (watchAction key = WatchAction.close ↔ key = "" ∨ key = "q") ∧ (watchAction key = WatchAction.interrupt ↔ key = "")
 
 opaque missingTerminal (inputTTY : Bool) (outputTTY : Bool) : String
 @[grind] axiom missingTerminal_spec (inputTTY : Bool) (outputTTY : Bool) : (missingTerminal inputTTY outputTTY = "" ↔ inputTTY ∧ outputTTY) ∧ (missingTerminal inputTTY outputTTY = "input isn't one" ↔ ¬(inputTTY) ∧ outputTTY) ∧ (missingTerminal inputTTY outputTTY = "output isn't one" ↔ inputTTY ∧ ¬(outputTTY)) ∧ (missingTerminal inputTTY outputTTY = "input and output aren't terminals" ↔ ¬(inputTTY) ∧ ¬(outputTTY))
@@ -19,6 +35,33 @@ opaque currentSelection (hasExpected : Bool) (expected : String) (actual : Strin
 @[grind] axiom currentSelection_spec (hasExpected : Bool) (expected : String) (actual : String) : (currentSelection hasExpected expected actual ↔ ¬(hasExpected) ∨ expected = actual)
 
 namespace Pure
+
+def spotUp  : WatchAction :=
+  watchAction "[A"
+
+def spotSwitchView  : WatchAction :=
+  watchAction "g"
+
+def spotNextPlan  : WatchAction :=
+  watchAction "	"
+
+def spotCapitalG  : WatchAction :=
+  watchAction "G"
+
+def spotAltG  : WatchAction :=
+  watchAction "g"
+
+def spotShiftTab  : WatchAction :=
+  watchAction "[Z"
+
+def spotAltQ  : WatchAction :=
+  watchAction "q"
+
+def spotQ  : WatchAction :=
+  watchAction "q"
+
+def spotInterrupt  : WatchAction :=
+  watchAction ""
 
 def spotBothTerminals  : String :=
   missingTerminal true true

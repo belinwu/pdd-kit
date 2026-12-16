@@ -6,6 +6,51 @@ import «watch-rules.test.types»
 
 set_option velvet.semantics.termination "total"
 
+method spotUp  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.up : Prop)
+  do
+    return Pure.spotUp
+
+method spotSwitchView  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.«switch-view» : Prop)
+  do
+    return Pure.spotSwitchView
+
+method spotNextPlan  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.«next-plan» : Prop)
+  do
+    return Pure.spotNextPlan
+
+method spotCapitalG  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.other : Prop)
+  do
+    return Pure.spotCapitalG
+
+method spotAltG  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.other : Prop)
+  do
+    return Pure.spotAltG
+
+method spotShiftTab  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.other : Prop)
+  do
+    return Pure.spotShiftTab
+
+method spotAltQ  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.other : Prop)
+  do
+    return Pure.spotAltQ
+
+method spotQ  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.close : Prop)
+  do
+    return Pure.spotQ
+
+method spotInterrupt  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.interrupt : Prop)
+  do
+    return Pure.spotInterrupt
+
 method spotBothTerminals  returns (res : String)
   ensures ensures_1: (res = "" : Prop)
   do

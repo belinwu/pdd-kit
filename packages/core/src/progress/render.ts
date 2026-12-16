@@ -362,9 +362,10 @@ export function progressGroups(record: ProgressRecord, titles: BackendTitles = {
     if (milestone.stage !== stage) return [];
     const redone = redoneCount(ms, legal, index);
     const loop = loops[index];
-    const taken = statuses[index] === "done" && loop !== undefined ? lastTry(steps.map(recorded => recorded.step === loop), steps.map(recorded => recorded.try ?? 1)) : 0;
+    const runs = loop === undefined ? 0 : steps.filter(recorded => recorded.step === loop).length;
+    const taken = statuses[index] === "done" && loop !== undefined && runs > 1 ? lastTry(steps.map(recorded => recorded.step === loop), steps.map(recorded => recorded.try ?? 1)) : 0;
     const shown = item(statuses[index]!, milestone.label, {
-      ...statuses[index] === "now" && counting !== undefined ? { tries: tries(plan, counting) } : taken > 1 ? { tries: `${taken} tries` } : {},
+      ...statuses[index] === "now" && counting !== undefined ? { tries: tries(plan, counting) } : taken > 0 ? { tries: `${taken} ${taken === 1 ? "try" : "tries"}` } : {},
       ...entriesOf(plan.history.filter(recorded => (milestone.steps as readonly string[]).includes(recorded.step)), `plan:${plan.slug}:${index}`),
     });
     return [{ ...shown, milestone: index, ...redone > 0 ? { redone } : {}, ...index === 6 && repairs > 0 && statuses[index] !== "to-do" ? { repairs } : {} }, ...moveItems(plan.slug, steps, ms, legal, index, expanded)];

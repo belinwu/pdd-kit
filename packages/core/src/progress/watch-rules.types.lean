@@ -84,22 +84,4 @@ def screenWindow (count : Int) (rows : Int) («at» : Int) : ScreenWindow :=
 def currentSelection (hasExpected : Bool) (expected : String) (actual : String) : Bool :=
   ¬(hasExpected) ∨ expected = actual
 
-def spotAltQ  : WatchAction :=
-  watchAction "q"
-
-def spotSwitchView  : WatchAction :=
-  watchAction "g"
-
-def spotCapitalG  : WatchAction :=
-  watchAction "G"
-
-def spotShiftTab  : WatchAction :=
-  watchAction "[Z"
-
-def spotNextPlan  : WatchAction :=
-  watchAction "	"
-
-def spotInterrupt  : WatchAction :=
-  watchAction ""
-
 end Pure

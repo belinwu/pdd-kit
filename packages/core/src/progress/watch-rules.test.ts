@@ -1,45 +1,105 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { currentSelection, missingTerminal, screenWindow, spotAltQ, spotInterrupt, spotCapitalG, spotNextPlan, spotShiftTab, spotSwitchView, type WatchAction } from "./watch-rules.ts";
+import { currentSelection, missingTerminal, screenWindow, watchAction, type WatchAction } from "./watch-rules.ts";
 
+// The key spots call watchAction itself, so they hold only through its contract, which names nothing but its key.
+
+// pdd_spot: the Up arrow moves up.
+//@ ensures \result === "up"
+export function spotUp(): WatchAction {
+  return watchAction("\x1b[A");
+}
+test("spotUp", () => assert.equal(spotUp(), "up"));
+
+// pdd_spot: g switches between the checklist and the graph.
+//@ ensures \result === "switch-view"
+export function spotSwitchView(): WatchAction {
+  return watchAction("g");
+}
+test("spotSwitchView", () => assert.equal(spotSwitchView(), "switch-view"));
+
+// pdd_spot: Tab moves to the next plan.
+//@ ensures \result === "next-plan"
+export function spotNextPlan(): WatchAction {
+  return watchAction("\t");
+}
+test("spotNextPlan", () => assert.equal(spotNextPlan(), "next-plan"));
+
+// pdd_spot: a capital G is ordinary text, not the switch-view key.
+//@ ensures \result === "other"
+export function spotCapitalG(): WatchAction {
+  return watchAction("G");
+}
+test("spotCapitalG", () => assert.equal(spotCapitalG(), "other"));
+
+// pdd_spot: Alt-g is a single token, not the switch-view key.
+//@ ensures \result === "other"
+export function spotAltG(): WatchAction {
+  return watchAction("\x1bg");
+}
+test("spotAltG", () => assert.equal(spotAltG(), "other"));
+
+// pdd_spot: Shift-Tab is not the next-plan key.
+//@ ensures \result === "other"
+export function spotShiftTab(): WatchAction {
+  return watchAction("\x1b[Z");
+}
+test("spotShiftTab", () => assert.equal(spotShiftTab(), "other"));
+
+// pdd_spot: Alt-q is a single token, not a request to close.
+//@ ensures \result === "other"
+export function spotAltQ(): WatchAction {
+  return watchAction("\x1bq");
+}
 test("spotAltQ", () => assert.equal(spotAltQ(), "other"));
 
-// pdd_refute: alt_q_closes
-//@ skip
+// pdd_spot: q closes.
 //@ ensures \result === "close"
-export function refuteAltQ(): WatchAction {
-  return spotAltQ();
+export function spotQ(): WatchAction {
+  return watchAction("q");
 }
+test("spotQ", () => assert.equal(spotQ(), "close"));
 
+// pdd_spot: Ctrl-C interrupts rather than going back from a preview.
+//@ ensures \result === "interrupt"
+export function spotInterrupt(): WatchAction {
+  return watchAction("\x03");
+}
 test("spotInterrupt", () => assert.equal(spotInterrupt(), "interrupt"));
-
-test("spotSwitchView", () => assert.equal(spotSwitchView(), "switch-view"));
 
 // pdd_refute: capital_g_switches_view
 //@ skip
 //@ ensures \result === "switch-view"
 export function refuteCapitalG(): WatchAction {
-  return spotCapitalG();
+  return watchAction("G");
 }
 
-test("spotNextPlan", () => assert.equal(spotNextPlan(), "next-plan"));
-
-test("spotCapitalG", () => assert.equal(spotCapitalG(), "other"));
-
-test("spotShiftTab", () => assert.equal(spotShiftTab(), "other"));
+// pdd_refute: alt_g_switches_view
+//@ skip
+//@ ensures \result === "switch-view"
+export function refuteAltG(): WatchAction {
+  return watchAction("\x1bg");
+}
 
 // pdd_refute: shift_tab_moves_to_the_next_plan
 //@ skip
 //@ ensures \result === "next-plan"
 export function refuteShiftTab(): WatchAction {
-  return spotShiftTab();
+  return watchAction("\x1b[Z");
+}
+
+// pdd_refute: alt_q_closes
+//@ skip
+//@ ensures \result === "close"
+export function refuteAltQ(): WatchAction {
+  return watchAction("\x1bq");
 }
 
 // pdd_refute: ctrl_c_only_closes_the_preview
 //@ skip
 //@ ensures \result === "close"
 export function refuteInterrupt(): WatchAction {
-  return spotInterrupt();
+  return watchAction("\x03");
 }
 
 // pdd_spot: two terminals admit watch.

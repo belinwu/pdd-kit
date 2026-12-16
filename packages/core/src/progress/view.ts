@@ -349,7 +349,7 @@ export function graphPanelRows(content: PanelContent, width: number, host: BoxHo
   const bottom = [...selectedRow(planGroups, selected, style), ...selectedDecision(content.decisions, selected, style), ...planGroups.length === 0 ? [] : [{ kind: "gap" as const, left: [] }, { kind: "note" as const, left: [{ text: recordFootnote, tone: "muted" as const }] }]];
   const natural = Math.max(host.measure(heading) + 4, ...layoutRows(top.filter(row => row.kind !== "note"), plain).map(line => host.measure(line)), ...drawn.map(row => row.reduce((sum, span) => sum + host.measure(span.text), 0)));
   const room = Math.max(1, Math.min(natural, inner));
-  const lines = [...topLines, ...topLines.length > 0 && drawnLines.length > 0 ? [""] : [], ...drawnLines, ...drawnLines.length > 0 ? [""] : [], ...layoutRows(bottom, style, room)];
+  const lines = [...topLines, ...topLines.length > 0 && drawnLines.length > 0 ? [""] : [], ...drawnLines, ...drawnLines.length > 0 ? [""] : [], ...layoutRows(bottom, style, room)].map(line => host.measure(line) > inner ? host.fit(line, inner) : line);
   const cues = panelCues.graph.map(cue => host.ascii ? cue.replace("↑↓", "Up/Down") : cue);
   return boxed(host.ascii ? heading.replaceAll("·", "-") : heading, lines, cues, width, room, host);
 }
