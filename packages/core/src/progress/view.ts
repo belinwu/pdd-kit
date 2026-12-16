@@ -292,16 +292,19 @@ function pointed(rows: readonly ChecklistRow[], selected: string | undefined, st
  * recorded, and each answered question, ends with a word that says whether it links to the chat; `selected` names the
  * one the pointer is on. It ends, as the printed checklist does, by saying the record is what pdd-kit noted on this machine.
  */
-export function panelRows(content: PanelContent, width: number, host: BoxHost, selected?: string, listCues: readonly string[] = panelCues.list): string[] {
+export function panelRows(content: PanelContent, width: number, host: BoxHost, selected?: string, listCues: readonly string[] = panelCues.list, idleCues: readonly string[] = [panelCloseCue]): string[] {
   const style = styleOf(host);
   const rows = [...plansRow(content, style), ...pointed(panelChecklist(content, style), selected, style)];
   const heading = `PDD Kit${content.heading === undefined ? "" : ` · ${content.heading}`}`;
   const opens = rows.some(row => row.open !== undefined);
-  const cues = opens ? listCues : [panelCloseCue];
+  const cues = opens ? listCues : idleCues;
   const natural = Math.max(...layoutRows(rows.filter(row => row.kind !== "note"), style).map(line => host.measure(line)));
   const inner = Math.max(1, Math.min(Math.max(natural, host.measure(heading) + 4) + 2, width - 2));
   return boxed(host.ascii ? heading.replaceAll("·", "-") : heading, layoutRows(rows, style, Math.max(1, inner - 2)), cues.map(cue => host.ascii ? cue.replace("↑↓", "Up/Down") : cue), width, natural, host);
 }
+
+/** The graph view's cues when it has nothing to choose: it still names the view `g` goes back to. */
+const idleGraphCues = panelCues.graph.filter(cue => cue !== "↑↓ choose" && cue !== "Enter open");
 
 /** The drawing each candidate's name stands for. */
 export const graphDrawings: Readonly<Record<Drawing, GraphRows>> = { metro: metroRows, flow: flowRows };
@@ -314,7 +317,7 @@ function plansRow(content: PanelContent, style: RenderStyle): ChecklistRow[] {
 
 /** The selected item, named as the checklist names it, after the checklist's pointer: `▸ ● Reviewers agree with the contracts   now, try 2 of 5`. */
 function selectedRow(groups: readonly ProgressGroup[], selected: string | undefined, style: RenderStyle): ChecklistRow[] {
-  const item = groups.flatMap(group => group.items).find(entry => entry.key === selected);
+  const item = selected === undefined ? undefined : groups.flatMap(group => group.items).find(entry => entry.key === selected);
   if (item === undefined) return [];
   const rows = checklistRows({ groups: [{ label: "", status: item.status, mark: item.mark, items: [item] }] }, style).filter(row => row.kind === "step");
   return pointed(rows.map(row => ({ ...row, open: { kind: "step", key: item.key!, label: item.label, entries: item.entries ?? [] } })), selected, style).map(row => ({ ...row, left: row.left.map((span, index) => index === 0 ? span : span.text === "    " ? { text: "" } : span) }));
@@ -333,7 +336,7 @@ function selectedDecision(decisions: readonly Decision[] | undefined, selected: 
  * setup or quick check row keeps the checklist's pointer at the top instead, and a selected answered question is named below.
  */
 export function graphPanelRows(content: PanelContent, width: number, host: BoxHost, selected: string | undefined, drawing: Drawing): string[] {
-  if (content.groups.length === 0) return panelRows(content, width, host, selected, panelCues.graph);
+  if (content.groups.length === 0) return panelRows(content, width, host, selected, panelCues.graph, idleGraphCues);
   const style = styleOf(host);
   const plain = { ...style, paint: undefined } satisfies RenderStyle;
   const planGroups = content.groups.filter(group => group.label === "Plan" || group.label === "Prove" || group.label === "Ship");
@@ -350,7 +353,8 @@ export function graphPanelRows(content: PanelContent, width: number, host: BoxHo
   const natural = Math.max(host.measure(heading) + 4, ...layoutRows(top.filter(row => row.kind !== "note"), plain).map(line => host.measure(line)), ...drawn.map(row => row.reduce((sum, span) => sum + host.measure(span.text), 0)));
   const room = Math.max(1, Math.min(natural, inner));
   const lines = [...topLines, ...topLines.length > 0 && drawnLines.length > 0 ? [""] : [], ...drawnLines, ...drawnLines.length > 0 ? [""] : [], ...layoutRows(bottom, style, room)].map(line => host.measure(line) > inner ? host.fit(line, inner) : line);
-  const cues = panelCues.graph.map(cue => host.ascii ? cue.replace("↑↓", "Up/Down") : cue);
+  const opens = content.groups.some(group => group.items.some(item => item.key !== undefined)) || (content.decisions ?? []).length > 0;
+  const cues = (opens ? panelCues.graph : idleGraphCues).map(cue => host.ascii ? cue.replace("↑↓", "Up/Down") : cue);
   return boxed(host.ascii ? heading.replaceAll("·", "-") : heading, lines, cues, width, room, host);
 }
 

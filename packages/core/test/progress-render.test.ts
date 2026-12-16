@@ -377,3 +377,17 @@ test("a finished loop shows its last round's tries, even one after a restart, an
   const once = finished([step("plan.intent"), step("plan.spec"), step("plan.review", { try: 1 }), step("plan.write")]);
   assert.equal(once.tries, undefined);
 });
+
+test("a plan with no recorded steps has nothing to choose in the graph view, so it names no selection and no keys for one", () => {
+  const record: ProgressRecord = { ...emptyRecord(), plans: [{ slug: "refunds", tries: { review: 0, attack: 0 }, backends: [], history: [] }], active: { kind: "plan", slug: "refunds" } };
+  const content = { ...progressNowNext(record), groups: progressGroups(record) };
+  for (const drawing of ["metro", "flow"] as const) {
+    const lines = graphPanelRows(content, 70, plainHost, undefined, drawing);
+    assert.equal(lines.filter(line => line.includes("▸")).length, 0, drawing);
+    assert.match(lines.at(-1)!, /g checklist · Esc close/);
+    assert.doesNotMatch(lines.at(-1)!, /choose|Enter open/);
+  }
+  const empty = graphPanelRows({ groups: [] }, 70, plainHost, undefined, "metro");
+  assert.ok(empty.some(line => line.includes("No verification in progress")));
+  assert.match(empty.at(-1)!, /g checklist · Esc close/);
+});
