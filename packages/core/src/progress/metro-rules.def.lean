@@ -7,13 +7,14 @@ import «metro-rules.spec»
 set_option velvet.semantics.termination "total"
 
 method perRowChoice (j : Nat) returns (res : Int)
-  ensures ensures_1: (res = Pure.perRowChoice j : Prop)
+  ensures ensures_1: (res = (if j = 0 then 8 else if j = 1 then 6 else if j = 2 then 5 else if j = 3 then 4 else if j = 4 then 3 else if j = 5 then 2 else if j = 6 then 1 else 0) : Prop)
   do
     return Pure.perRowChoice j
 
 method stationsPerRow (fits : Array Bool) returns (res : Int)
-  ensures ensures_1: (∀ i : Nat, i < fits.size → Pure.perRowChoice i > res → ¬(fits[i]!) : Prop)
-  ensures ensures_2: (res = 1 ∨ (∃ i : Nat, i < fits.size ∧ fits[i]! ∧ Pure.perRowChoice i = res) : Prop)
+  ensures ensures_1: (res ≥ 1 : Prop)
+  ensures ensures_2: (∀ i : Nat, i < fits.size → Pure.perRowChoice i > res → ¬(fits[i]!) : Prop)
+  ensures ensures_3: (res = 1 ∨ (∃ i : Nat, i < fits.size ∧ fits[i]! ∧ Pure.perRowChoice i = res) : Prop)
   do
     let mut chosen : Int := 1
     let mut found : Bool := false
@@ -21,12 +22,14 @@ method stationsPerRow (fits : Array Bool) returns (res : Int)
     let mut j : Nat := 0
     while j < fits.size
       invariant invariant_1: (j ≤ fits.size : Prop)
-      invariant invariant_2: (¬(found) → chosen = 1 ∧ (∀ i : Nat, i < j → ¬(fits[i]!)) : Prop)
-      invariant invariant_3: (found → «at» < j ∧ fits[«at»]! ∧ Pure.perRowChoice «at» = chosen ∧ (∀ i : Nat, i < «at» → ¬(fits[i]!)) : Prop)
+      invariant invariant_2: (¬(found) → chosen = 1 ∧ (∀ i : Nat, i < j → Pure.perRowChoice i > 0 → ¬(fits[i]!)) : Prop)
+      invariant invariant_3: (found → «at» < j ∧ fits[«at»]! ∧ Pure.perRowChoice «at» = chosen ∧ chosen ≥ 1 ∧ (∀ i : Nat, i < «at» → Pure.perRowChoice i > 0 → ¬(fits[i]!)) : Prop)
       decreasing fits.size - j
     do
-      if !(found) && fits[j]! then
-        chosen ← perRowChoice j
+      let _t0 ← perRowChoice j
+      let choice := _t0
+      if !(found) && choice > 0 && fits[j]! then
+        chosen := choice
         «at» := j
         found := true
       j := j + 1
@@ -144,54 +147,66 @@ method spotEightFit  returns (res : Int)
   ensures ensures_1: (res = 8 : Prop)
   do
     let mut fits : Array Bool := #[true]
-    let _t0 ← stationsPerRow fits
-    return _t0
+    let _t1 ← stationsPerRow fits
+    return _t1
 
 method spotSevenSkipped  returns (res : Int)
   ensures ensures_1: (res = 6 : Prop)
   do
     let mut fits : Array Bool := #[false, true]
-    let _t1 ← stationsPerRow fits
-    return _t1
+    let _t2 ← stationsPerRow fits
+    return _t2
 
 method spotFourFit  returns (res : Int)
   ensures ensures_1: (res = 4 : Prop)
   do
     let mut fits : Array Bool := #[false, false, false, true]
-    let _t2 ← stationsPerRow fits
-    return _t2
+    let _t3 ← stationsPerRow fits
+    return _t3
 
 method spotFiveFit  returns (res : Int)
   ensures ensures_1: (res = 5 : Prop)
   do
     let mut fits : Array Bool := #[false, false, true]
-    let _t3 ← stationsPerRow fits
-    return _t3
+    let _t4 ← stationsPerRow fits
+    return _t4
 
 method spotThreeFit  returns (res : Int)
   ensures ensures_1: (res = 3 : Prop)
   do
     let mut fits : Array Bool := #[false, false, false, false, true]
-    let _t4 ← stationsPerRow fits
-    return _t4
+    let _t5 ← stationsPerRow fits
+    return _t5
 
 method spotTwoFit  returns (res : Int)
   ensures ensures_1: (res = 2 : Prop)
   do
     let mut fits : Array Bool := #[false, false, false, false, false, true]
-    let _t5 ← stationsPerRow fits
-    return _t5
+    let _t6 ← stationsPerRow fits
+    return _t6
 
 method spotOneFits  returns (res : Int)
   ensures ensures_1: (res = 1 : Prop)
   do
     let mut fits : Array Bool := #[false, false, false, false, false, false, true]
-    let _t6 ← stationsPerRow fits
-    return _t6
+    let _t7 ← stationsPerRow fits
+    return _t7
+
+method spotFlagPastTheTable  returns (res : Int)
+  ensures ensures_1: (res = 1 : Prop)
+  do
+    let mut fits : Array Bool := #[false, false, false, false, false, false, false, true]
+    let _t8 ← stationsPerRow fits
+    return _t8
+
+method spotPastTheTable  returns (res : Int)
+  ensures ensures_1: (res = 0 : Prop)
+  do
+    return Pure.spotPastTheTable
 
 method spotNothingFits  returns (res : Int)
   ensures ensures_1: (res = 1 : Prop)
   do
     let mut fits : Array Bool := #[false, false, false, false, false, false, false]
-    let _t7 ← stationsPerRow fits
-    return _t7
+    let _t9 ← stationsPerRow fits
+    return _t9

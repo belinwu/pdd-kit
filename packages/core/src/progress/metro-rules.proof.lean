@@ -6,14 +6,17 @@ set_option velvet.semantics.termination "total"
 open MetroRules
 
 prove_correct perRowChoice by
-  velvet_vcgen [perRowChoice] with finish
+  velvet_vcgen [perRowChoice] with (expose_names; try finish)
+  all_goals simp_all [perRowChoice_eq]
 
 prove_correct stationsPerRow by
   velvet_vcgen [stationsPerRow] with (expose_names; try finish)
   all_goals first
     | exact chosen_most fits chosen found «at» j h_done_with invariant_2 invariant_3
     | exact chosen_fits fits chosen found «at» j invariant_1 invariant_2 invariant_3
-    | exact chosen_first fits found j a chosen if_cond invariant_2 ensures_1
+    | exact chosen_least chosen found _ _ invariant_2 (fun h => ⟨(invariant_3 h).1, (invariant_3 h).2.2.2.1⟩)
+    | exact chosen_first fits found j a chosen ensures_1 if_cond invariant_2
+    | exact chosen_skip fits found j a chosen ensures_1 if_cond invariant_2
 
 prove_correct rowLength by
   velvet_vcgen [rowLength] with (expose_names; try finish)
@@ -75,14 +78,22 @@ prove_correct shownWidth by
   velvet_vcgen [shownWidth] with (expose_names; try finish)
   all_goals (unfold Pure.shownWidth; split_ifs <;> omega)
 
+prove_correct sharedEnd by
+  velvet_vcgen [sharedEnd] with (expose_names; try finish)
+  all_goals (unfold Pure.sharedEnd; split_ifs <;> omega)
+
+prove_correct clearOfLeg by
+  velvet_vcgen [clearOfLeg] with (expose_names; try finish)
+  all_goals (unfold Pure.clearOfLeg; split_ifs <;> simp_all)
+
 prove_correct spotEightFit by
   velvet_vcgen [spotEightFit] with (expose_names; try finish)
   all_goals first
     | decide
     | (
-       have ht := ensures_1 0 (by decide)
+       have ht := ensures_2 0 (by decide)
        simp [Pure.perRowChoice] at ht
-       rcases ensures_2 with h | ⟨i, hi, hf, hc⟩
+       rcases ensures_3 with h | ⟨i, hi, hf, hc⟩
        · omega
        · have : i = 0 := by simp at hi; omega
          rcases this with rfl <;> simp [Pure.perRowChoice] at hf hc ⊢ <;> omega)
@@ -92,9 +103,9 @@ prove_correct spotSevenSkipped by
   all_goals first
     | decide
     | (
-       have ht := ensures_1 1 (by decide)
+       have ht := ensures_2 1 (by decide)
        simp [Pure.perRowChoice] at ht
-       rcases ensures_2 with h | ⟨i, hi, hf, hc⟩
+       rcases ensures_3 with h | ⟨i, hi, hf, hc⟩
        · omega
        · have : i = 0 ∨ i = 1 := by simp at hi; omega
          rcases this with rfl | rfl <;> simp [Pure.perRowChoice] at hf hc ⊢ <;> omega)
@@ -104,9 +115,9 @@ prove_correct spotFiveFit by
   all_goals first
     | decide
     | (
-       have ht := ensures_1 2 (by decide)
+       have ht := ensures_2 2 (by decide)
        simp [Pure.perRowChoice] at ht
-       rcases ensures_2 with h | ⟨i, hi, hf, hc⟩
+       rcases ensures_3 with h | ⟨i, hi, hf, hc⟩
        · omega
        · have : i = 0 ∨ i = 1 ∨ i = 2 := by simp at hi; omega
          rcases this with rfl | rfl | rfl <;> simp [Pure.perRowChoice] at hf hc ⊢ <;> omega)
@@ -116,9 +127,9 @@ prove_correct spotFourFit by
   all_goals first
     | decide
     | (
-       have ht := ensures_1 3 (by decide)
+       have ht := ensures_2 3 (by decide)
        simp [Pure.perRowChoice] at ht
-       rcases ensures_2 with h | ⟨i, hi, hf, hc⟩
+       rcases ensures_3 with h | ⟨i, hi, hf, hc⟩
        · omega
        · have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 := by simp at hi; omega
          rcases this with rfl | rfl | rfl | rfl <;> simp [Pure.perRowChoice] at hf hc ⊢ <;> omega)
@@ -128,9 +139,9 @@ prove_correct spotThreeFit by
   all_goals first
     | decide
     | (
-       have ht := ensures_1 4 (by decide)
+       have ht := ensures_2 4 (by decide)
        simp [Pure.perRowChoice] at ht
-       rcases ensures_2 with h | ⟨i, hi, hf, hc⟩
+       rcases ensures_3 with h | ⟨i, hi, hf, hc⟩
        · omega
        · have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by simp at hi; omega
          rcases this with rfl | rfl | rfl | rfl | rfl <;> simp [Pure.perRowChoice] at hf hc ⊢ <;> omega)
@@ -140,9 +151,9 @@ prove_correct spotTwoFit by
   all_goals first
     | decide
     | (
-       have ht := ensures_1 5 (by decide)
+       have ht := ensures_2 5 (by decide)
        simp [Pure.perRowChoice] at ht
-       rcases ensures_2 with h | ⟨i, hi, hf, hc⟩
+       rcases ensures_3 with h | ⟨i, hi, hf, hc⟩
        · omega
        · have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by simp at hi; omega
          rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [Pure.perRowChoice] at hf hc ⊢ <;> omega)
@@ -152,9 +163,9 @@ prove_correct spotOneFits by
   all_goals first
     | decide
     | (
-       have ht := ensures_1 6 (by decide)
+       have ht := ensures_2 6 (by decide)
        simp [Pure.perRowChoice] at ht
-       rcases ensures_2 with h | ⟨i, hi, hf, hc⟩
+       rcases ensures_3 with h | ⟨i, hi, hf, hc⟩
        · omega
        · have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 := by simp at hi; omega
          rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [Pure.perRowChoice] at hf hc ⊢ <;> omega)
@@ -164,15 +175,21 @@ prove_correct spotNothingFits by
   all_goals first
     | decide
     | (
-       rcases ensures_2 with h | ⟨i, hi, hf, hc⟩
+       rcases ensures_3 with h | ⟨i, hi, hf, hc⟩
        · omega
        · have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 := by simp at hi; omega
          rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [Pure.perRowChoice] at hf hc ⊢ <;> omega)
 
-prove_correct sharedEnd by
-  velvet_vcgen [sharedEnd] with (expose_names; try finish)
-  all_goals (unfold Pure.sharedEnd; split_ifs <;> omega)
+prove_correct spotFlagPastTheTable by
+  velvet_vcgen [spotFlagPastTheTable] with (expose_names; try finish)
+  all_goals first
+    | decide
+    | (
+       rcases ensures_3 with h | ⟨i, hi, hf, hc⟩
+       · omega
+       · have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 := by simp at hi; omega
+         rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [Pure.perRowChoice] at hf hc ⊢ <;> omega)
 
-prove_correct clearOfLeg by
-  velvet_vcgen [clearOfLeg] with (expose_names; try finish)
-  all_goals (unfold Pure.clearOfLeg; split_ifs <;> simp_all)
+prove_correct spotPastTheTable by
+  velvet_vcgen [spotPastTheTable] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotPastTheTable, Pure.perRowChoice]; decide)

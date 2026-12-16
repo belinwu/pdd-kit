@@ -125,4 +125,7 @@ def shownWidth (natural : Int) (width : Int) : Int :=
     else
       0
 
+def spotPastTheTable  : Int :=
+  perRowChoice 7
+
 end Pure

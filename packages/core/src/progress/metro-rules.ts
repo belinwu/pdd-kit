@@ -20,7 +20,8 @@ export const margin = 2;
 //@ pure
 export function perRowChoice(j: number): number {
   //@ type j nat
-  //@ ensures \result === perRowChoice(j)
+  // Note: the choices are 8, 6, 5, 4, 3, 2 and 1, and every index past them is 0, which no row holds.
+  //@ ensures \result === (j === 0 ? 8 : (j === 1 ? 6 : (j === 2 ? 5 : (j === 3 ? 4 : (j === 4 ? 3 : (j === 5 ? 2 : (j === 6 ? 1 : 0)))))))
   if (j === 0) return 8;
   if (j === 1) return 6;
   if (j === 2) return 5;
@@ -33,12 +34,14 @@ export function perRowChoice(j: number): number {
 
 /**
  * How many stations each row holds: the first choice, most first, whose rows fit the width. `fits[j]` says whether
- * the map fits with choice `j`. When none fits, each row holds one station.
+ * the map fits with choice `j`. When none fits, each row holds one station. A flag past the last choice is no choice,
+ * so it never makes a row hold no station.
  */
 export function stationsPerRow(fits: boolean[]): number {
   //@ type j nat
   //@ type at nat
   // The map puts as many stations on a row as fit
+  //@ ensures \result >= 1
   //@ ensures forall(i: nat, i < fits.length && perRowChoice(i) > \result ==> !fits[i])
   //@ ensures \result === 1 || exists(i: nat, i < fits.length && fits[i] && perRowChoice(i) === \result)
   let chosen = 1;
@@ -47,11 +50,12 @@ export function stationsPerRow(fits: boolean[]): number {
   let j = 0;
   while (j < fits.length) {
     //@ invariant j <= fits.length
-    //@ invariant !found ==> (chosen === 1 && forall(i: nat, i < j ==> !fits[i]))
-    //@ invariant found ==> (at < j && fits[at] && perRowChoice(at) === chosen && forall(i: nat, i < at ==> !fits[i]))
+    //@ invariant !found ==> (chosen === 1 && forall(i: nat, i < j && perRowChoice(i) > 0 ==> !fits[i]))
+    //@ invariant found ==> (at < j && fits[at] && perRowChoice(at) === chosen && chosen >= 1 && forall(i: nat, i < at && perRowChoice(i) > 0 ==> !fits[i]))
     //@ decreases fits.length - j
-    if (!found && fits[j]!) {
-      chosen = perRowChoice(j);
+    const choice = perRowChoice(j);
+    if (!found && choice > 0 && fits[j]!) {
+      chosen = choice;
       //@ ghost at = j
       found = true;
     }
@@ -297,6 +301,19 @@ export function spotTwoFit(): number {
 export function spotOneFits(): number {
   const fits = [false, false, false, false, false, false, true];
   return stationsPerRow(fits);
+}
+
+// pdd_spot: A flag past the last choice is no choice: with it alone set, each row holds one station.
+//@ ensures \result === 1
+export function spotFlagPastTheTable(): number {
+  const fits = [false, false, false, false, false, false, false, true];
+  return stationsPerRow(fits);
+}
+
+// pdd_spot: Past the last choice the table holds 0, which no row holds.
+//@ ensures \result === 0
+export function spotPastTheTable(): number {
+  return perRowChoice(7);
 }
 
 // pdd_spot: When nothing fits, each row holds one station.

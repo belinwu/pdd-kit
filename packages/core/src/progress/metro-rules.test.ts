@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clearOfLeg, column, cutKeep, fitsWidth, labelRoom, narrowMap, rowLength, runsLeft, sharedEnd, shownWidth, spotEightFit, spotFiveFit, spotFourFit, spotNothingFits, spotOneFits, spotSevenSkipped, spotThreeFit, spotTwoFit, stubRoom, tagShowsCount, trackLabelGap, trackLabelStart, trackLabelWidth, turnAt, turnColumn } from "./metro-rules.ts";
+import { clearOfLeg, column, cutKeep, fitsWidth, labelRoom, narrowMap, rowLength, runsLeft, sharedEnd, shownWidth, spotEightFit, spotFiveFit, spotFlagPastTheTable, spotFourFit, spotNothingFits, spotOneFits, spotPastTheTable, spotSevenSkipped, spotThreeFit, spotTwoFit, stubRoom, tagShowsCount, trackLabelGap, trackLabelStart, trackLabelWidth, turnAt, turnColumn } from "./metro-rules.ts";
 
 // These rules' contracts name only their parameters, so these spots hold through the contracts alone.
 
@@ -220,6 +220,8 @@ test("spotEightFit", () => assert.equal(spotEightFit(), 8));
 test("spotSevenSkipped", () => assert.equal(spotSevenSkipped(), 6));
 test("spotFourFit", () => assert.equal(spotFourFit(), 4));
 test("spotNothingFits", () => assert.equal(spotNothingFits(), 1));
+test("spotFlagPastTheTable", () => assert.equal(spotFlagPastTheTable(), 1));
+test("spotPastTheTable", () => assert.equal(spotPastTheTable(), 0));
 test("spotFiveFit", () => assert.equal(spotFiveFit(), 5));
 test("spotThreeFit", () => assert.equal(spotThreeFit(), 3));
 test("spotTwoFit", () => assert.equal(spotTwoFit(), 2));
@@ -391,4 +393,18 @@ export function refuteNarrowMapStubRoom(): number {
 //@ ensures \result === false
 export function refuteTagShowsCount(): boolean {
   return tagShowsCount(26, 7, 13, 99, 47);
+}
+
+// pdd_refute: a_flag_past_the_table_picks_no_station
+//@ skip
+//@ ensures \result === 0
+export function refuteFlagPastTheTable(): number {
+  return spotFlagPastTheTable();
+}
+
+// pdd_refute: past_the_table_is_one_station
+//@ skip
+//@ ensures \result === 1
+export function refutePastTheTable(): number {
+  return spotPastTheTable();
 }
