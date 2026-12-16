@@ -33,7 +33,7 @@ const link = (agent, row) => `[chat, 12 Dec 09:00 UTC](pdd-chat:${markers[row]}?
 const entry = row => ({ type: "message", message: { role: "toolResult", toolCallId: "r", toolName: "bash", content: [{ type: "text", text: `Chat mark: ${markers[row]}` }] } });
 const bytes = { up: "\x1b[A", down: "\x1b[B", enter: "\r", esc: "\x1b", p: "p", j: "j", k: "k", q: "q", g: "g" };
 const names = { j: "down", k: "up", q: "esc" };
-const labels = { old: "What it should do, and how to check it", plan: "Contracts written and checked", review: "Reviewers agree with the contracts", write: "Plan written for you to read", ready: "You approve the plan", answer: "Mode", first: "first", second: "second" };
+const labels = { old: "What it should do, and how to check it", plan: "Contracts written and checked", review: "Reviewers agree with the contracts", write: "Plan written for you to read", ready: "You approve the plan", answer: "Mode", answer2: "Size", first: "first", second: "second" };
 // Move back k goes from the reviewers to the contracts 2k minutes after 09:00. Its row says "back to the contracts" and that time.
 const moves = n => Array.from({ length: n }, (_, k) => `jump${k + 1}`);
 const clock = jump => `09:${String(2 * Number(jump.slice(4))).padStart(2, "0")}`;
@@ -65,9 +65,10 @@ async function record(cwd, agent, rows) {
     data.quick = { step: "quick.checking", at, note: row, chat: { at, marker: markers[row], sessions: [{ agent, session: "synthetic" }] } };
   } else if (rows.length) {
     data.active = { kind: "plan", slug: "demo" };
-    const history = rows.filter(t => t !== "answer").map(t => ({ step: t === "old" ? "plan.intent" : "plan.spec", at }));
+    const history = rows.filter(t => !t.startsWith("answer")).map(t => ({ step: t === "old" ? "plan.intent" : "plan.spec", at }));
     data.plans.push({ slug: "demo", step: "plan.spec", tries: { review: 0, attack: 0 }, backends: [], history });
-    await writeFile(join(plans, "decisions.md"), rows.includes("answer") ? `- **Mode.** **Answer:** fast. ${link(agent, "answer")}\n` : "");
+    // answer2 is a second answered question, without a link to the chat.
+    await writeFile(join(plans, "decisions.md"), `${rows.includes("answer") ? `- **Mode.** **Answer:** fast. ${link(agent, "answer")}\n` : ""}${rows.includes("answer2") ? "- **Size.** **Answer:** small.\n" : ""}`);
   }
   await writeFile(join(folder, "next"), JSON.stringify(data));
   await rename(join(folder, "next"), join(folder, "progress.json"));
@@ -227,6 +228,8 @@ const edges = [
   ["pi", ["answer"], ["enter", "pi-result", "p"]],
   ["pi", both, ["up", "enter", "p", "down", "esc", "q"]],
   ["pi", [], ["enter", "j", "p", "esc"]],
+  ["atomic", ["plan"], [["answer", "answer2"], "down", "up", "g", "down", "q"]],
+  ["pi", ["answer", "answer2"], ["down", "enter", "p", "esc", "q"], "graph"],
   ["atomic", four, ["down", "enter", "down", "enter", "esc", "up", "enter", "g", "esc"]],
   ["pi", four, ["j", "j", five, "g", "enter", "g", "esc", "g", "q"]],
   ["pi", ["plan", "answer"], ["down", "g", "enter", "pi-result", "esc", "g", "q"], "graph"],

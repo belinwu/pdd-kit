@@ -32,7 +32,9 @@
  Each string names a whole serialized Openable. first and second are two
  recordings of quick, with different notes and places. old and plan are
  steps without a place. answer is a linked decision. Each list has unique
- row keys. Requests are numbered by creation order. A ticket represents the
+ row keys. answer2 is a second answered question, without a place. A load
+ that was in flight can finish after disposal. Requests are numbered by
+ creation order. A ticket represents the
  identity of a fresh loading Preview. At most MaxReads cache misses with a
  place. Hits and unlinked opens have no such bound. A reader returns found,
  unreachable, or rejects. Imports and host callbacks succeed without
@@ -51,7 +53,8 @@ Open5 == <<"contracts", "review", "fold", "jump1", "jump2", "jump3", "jump4", "j
 Two == <<"plan", "review", "fold", "jump2", "jump3", "jump4",              \* synth: two milestones with folded moves back
          "write", "ready", "fold2", "back3", "back4", "back5">>            \* synth: the second folds back1 and back2
 Small == {<<>>, <<"first">>, <<"second">>, <<"answer">>, <<"plan">>,       \* synth: records with no move back, including empty and decision-only
-          <<"old", "plan">>, <<"plan", "answer">>, <<"old", "plan", "answer">>}  \* synth: a step can be added before an existing selection
+          <<"old", "plan">>, <<"plan", "answer">>, <<"old", "plan", "answer">>,  \* synth: a step can be added before an existing selection
+          <<"answer", "answer2">>}                                         \* synth: two answers and no step
 OneFold == {Folded4, Folded5}                                              \* synth: four and five moves back
 AllRecords == Small \cup OneFold \cup {Two}                                \* synth: every record the stories and the replay read
 Hidden(r, f) == IF f = "fold2" THEN <<"back1", "back2">>                   \* synth: the moves back each fold of a record folds
@@ -61,6 +64,7 @@ Expand(r, x, i) == IF i > Len(r) THEN <<>>                                 \* sy
                    ELSE <<r[i]>> \o (IF r[i] \in x THEN Hidden(r, r[i]) ELSE <<>>) \o Expand(r, x, i + 1)  \* synth: each open fold followed by the moves it folds
 Rows(r, x) == Expand(r, x, 1)                                              \* src: const shown = await progressViewAt(at, undefined, {}, { ...chosenPlan === undefined ? {} : { plan: chosenPlan }, expanded }).catch(() => undefined);
 Linked == {"first", "second", "answer", "contracts", "jump5"}              \* synth: rows that carry a place
+Answers == {"answer", "answer2"}                                           \* synth: the answered questions, the second without a place
 Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5",             \* src: const isMove = (key: string) => key.includes(":jump:") || key.includes(":fold:");
           "fold2", "back1", "back2", "back3", "back4", "back5"}            \* src: const isMove = (key: string) => key.includes(":jump:") || key.includes(":fold:");
 Folds == {"fold", "fold2"}                                                 \* src: if (target.kind === "step" && target.key.includes(":fold:")) {
@@ -81,7 +85,7 @@ Initial == [rows |-> <<>>, selected |-> "", closed |-> FALSE,              \* sr
 Init == s \in {[Initial EXCEPT !.view = v] : v \in Views}                  \* src: let view: PanelView = host.view ?? "checklist";
 
 Load(p, ls) ==                                                             \* src: const load = async () => {
-    LET steps == SelectSeq(ls, LAMBDA t : t # "answer" /\ t \notin Moves)  \* synth: answer is a decision, and moves back are not steps
+    LET steps == SelectSeq(ls, LAMBDA t : t \notin Answers \cup Moves)      \* synth: answers are decisions, and moves back are not steps
         pick == IF p.selected \in Keys(ls) THEN p.selected                 \* src: if (selected === undefined || !keys.includes(selected)) selected = keys.findLast((key, index) => openables()[index]!.kind === "step" && !isMove(key)) ?? keys[0];
                 ELSE IF steps # <<>> THEN Key(steps[Len(steps)])           \* synth: the last step
                 ELSE IF ls = <<>> THEN "" ELSE Key(ls[1])                  \* synth: otherwise the first row, or undefined
@@ -140,16 +144,16 @@ Outcomes(j) == CASE j.stage = "read" -> {"found", "unreachable", "error"}  \* sy
                  [] j.stage = "done" -> {}                                \* synth: each promise settles at most once
                  [] OTHER -> {j.stage}                                    \* synth: import and root each have one continuation
 Events(p) ==                                                               \* synth: each event has a kind and argument
-    (IF p.closed THEN {<<"idle", 0>>}                                     \* synth: the panel can remain disposed
-     ELSE {<<"load", r>> : r \in Records}                                 \* src: if (!closed) unwatch = watchProgress(at, () => void load());
-        \cup {<<"stale", r, x>> : r \in Records \cap OneFold, x \in SUBSET p.opened \ {p.expanded \cap {"fold"}}}  \* src: const decisions = shown?.plan === undefined ? [] : await planDecisions(at, shown.plan).catch(() => []);
-        \cup {<<k, 0>> : k \in {"up", "down", "esc", "p", "g", "dispose"}}  \* synth: host keys and external disposal
-        \cup (IF CanEnter(p) THEN {<<"enter", 0>>} ELSE {}))               \* synth: input within the read bound
+    {<<"load", r>> : r \in Records}                                       \* src: if (!closed) unwatch = watchProgress(at, () => void load());
+    \cup {<<"stale", r, x>> : r \in Records \cap OneFold, x \in SUBSET p.opened \ {p.expanded \cap {"fold"}}}  \* src: const decisions = shown?.plan === undefined ? [] : await planDecisions(at, shown.plan).catch(() => []);
+    \cup (IF p.closed THEN {}                                             \* synth: a load in flight can finish after disposal, and no key arrives
+          ELSE {<<k, 0>> : k \in {"up", "down", "esc", "p", "g", "dispose"}}  \* synth: host keys and external disposal
+               \cup (IF CanEnter(p) THEN {<<"enter", 0>>} ELSE {}))        \* synth: input within the read bound
     \cup UNION {{<<a, i>> : a \in Outcomes(p.jobs[i])} : i \in DOMAIN p.jobs}  \* synth: callbacks may finish after disposal
 Step(p, e) == CASE e[1] = "load" -> Load(p, Rows(e[2], p.expanded))      \* synth: a load that read after the latest Enter on a fold
                 [] e[1] = "stale" -> Load(p, Rows(e[2], e[3]))            \* synth: a load that read earlier
                 [] e[1] \in {"root", "import", "found", "unreachable", "error"} -> Resume(p, e[2], e[1])  \* synth: asynchronous show continuation
-                [] OTHER -> Input(p, e[1])                                \* synth: key, dispose or idle
+                [] OTHER -> Input(p, e[1])                                \* synth: key or dispose
 Next == \E e \in Events(s) : s' = Step(s, e)                              \* synth: no fairness or ordering assumption between requests
 Spec == Init /\ [][Next]_s                                                 \* synth: allow stuttering
 =============================================================================
