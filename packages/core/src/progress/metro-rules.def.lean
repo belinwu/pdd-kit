@@ -130,16 +130,13 @@ method trackLabelWidth (a : Int) (b : Int) (label : Int) returns (res : Int)
   do
     return Pure.trackLabelWidth a b label
 
-method trackLabelStart (a : Int) (b : Int) (shown : Int) returns (res : Int)
-  requires require_1: (a < b : Prop)
-  requires require_2: (shown ≥ 0 : Prop)
-  requires require_3: (shown ≤ b - a - 1 : Prop)
+method trackLabelStart (a : Int) (spare : Nat) returns (res : Int)
   ensures ensures_1: (res > a : Prop)
-  ensures ensures_2: (res + shown < b + 1 : Prop)
-  ensures ensures_3: (res - a - 1 ≤ b - res - shown : Prop)
-  ensures ensures_4: (b - res - shown ≤ res - a - 1 + 1 : Prop)
+  ensures ensures_2: (res - a - 1 ≤ spare : Prop)
+  ensures ensures_3: (res - a - 1 ≤ spare - (res - a - 1) : Prop)
+  ensures ensures_4: (spare - (res - a - 1) ≤ res - a - 1 + 1 : Prop)
   do
-    return Pure.trackLabelStart a b shown
+    return Pure.trackLabelStart a spare
 
 method cutKeep (length : Int) (room : Int) returns (res : Int)
   requires require_1: (length ≥ 0 : Prop)

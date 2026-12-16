@@ -29,25 +29,25 @@ def milestoneStatus (index : Int) («at» : Int) (finished : Bool) (stopped : Bo
         else
           MilestoneStatus.now
 
-def isJump (ms : Array Int) (k : Nat) : Bool :=
-  k ≥ 1 ∧ k < ms.size ∧ ms[k]! < ms[k - 1]!
+def isJump (ms : Array Int) (legal : Array Bool) (k : Nat) : Bool :=
+  k ≥ 1 ∧ k < ms.size ∧ k < legal.size ∧ legal[k]! ∧ ms[k]! < ms[k - 1]!
 
-def jumpsInto (ms : Array Int) (m : Int) (n : Nat) : Int :=
-  if n = 0 ∨ n > ms.size then
+def jumpsInto (ms : Array Int) (legal : Array Bool) (m : Int) (n : Nat) : Int :=
+  if n ≤ 0 ∨ n > ms.size then
     0
   else
-    jumpsInto ms m (n - 1) + (if isJump ms (n - 1) ∧ ms[n - 1]! = m then 1 else 0)
+    jumpsInto ms legal m (n - 1) + (if isJump ms legal (n - 1) ∧ ms[n - 1]! = m then 1 else 0)
 termination_by n
 
-def jumpsOutOf (ms : Array Int) (m : Int) (n : Nat) : Int :=
-  if n = 0 ∨ n > ms.size then
+def jumpsOutOf (ms : Array Int) (legal : Array Bool) (m : Int) (n : Nat) : Int :=
+  if n ≤ 0 ∨ n > ms.size then
     0
   else
-    jumpsOutOf ms m (n - 1) + (if isJump ms (n - 1) ∧ ms[n - 2]! = m then 1 else 0)
+    jumpsOutOf ms legal m (n - 1) + (if n ≥ 2 ∧ isJump ms legal (n - 1) ∧ ms[n - 2]! = m then 1 else 0)
 termination_by n
 
 def roundStart (ms : Array Int) (n : Nat) : Nat :=
-  if n = 0 ∨ n > ms.size then
+  if n ≤ 0 ∨ n > ms.size then
     0
   else
     if ms[n - 1]! < 5 then
@@ -57,22 +57,20 @@ def roundStart (ms : Array Int) (n : Nat) : Nat :=
 termination_by n
 
 def repairsBetween (repairs : Array Bool) («from» : Nat) (n : Nat) : Int :=
-  if n = 0 ∨ n > repairs.size ∨ n ≤ «from» then
+  if n ≤ 0 ∨ n > repairs.size ∨ n ≤ «from» then
     0
   else
     repairsBetween repairs «from» (n - 1) + (if repairs[n - 1]! then 1 else 0)
 termination_by n
 
-def spotUnstartedMilestone  : MilestoneStatus :=
-  milestoneStatus 0 (-1) false false
-
-def spotFinishedBeatsStopped  : MilestoneStatus :=
-  milestoneStatus 5 5 true true
-
-def spotStoppedMilestone  : MilestoneStatus :=
-  milestoneStatus 6 6 false true
-
-def spotCurrentMilestone  : MilestoneStatus :=
-  milestoneStatus 3 3 false false
+def lastTryIn (flags : Array Bool) (tries : Array Int) (n : Nat) : Int :=
+  if n ≤ 0 ∨ n > flags.size ∨ n > tries.size then
+    0
+  else
+    if flags[n - 1]! then
+      tries[n - 1]!
+    else
+      lastTryIn flags tries (n - 1)
+termination_by n
 
 end Pure

@@ -1,6 +1,7 @@
 import { printedText } from "../workflows/lib/printed-path.ts";
 import { finishesMilestone, milestoneOf, milestones, stages, tryCaps, waitingOn, type PlanStep, type WaitingOn } from "./progress-rules.ts";
-import { foldStart, isJump, leftCount, milestoneStatus, redoneCount, repairCount } from "./graph-rules.ts";
+import { foldStart, isJump, lastTry, leftCount, milestoneStatus, redoneCount, repairCount } from "./graph-rules.ts";
+import { isPlanStep, transitionRefusal } from "./step-rules.ts";
 import { reviewMessage } from "./review-message.ts";
 import { placeTime } from "./chat-place.ts";
 import type { ChatPlace } from "./chat-place.ts";
@@ -314,37 +315,24 @@ const group = (label: string, items: ProgressItem[], counted: boolean): Progress
 /** How the checklist and the graph show a plan's moves back: `expanded` names the fold items opened to show every move. */
 export interface GroupOptions { expanded?: ReadonlySet<string> }
 
-/** The items a milestone's moves back add after it: the "+N earlier" fold, when it has more than three, then each move shown. */
-function moveItems(plan: PlanProgress, ms: number[], index: number, expanded: ReadonlySet<string>): ProgressItem[] {
-  const total = leftCount(ms, index);
-  if (total === 0) return [];
-  const foldKey = `plan:${plan.slug}:fold:${index}`;
+/**
+ * The items a milestone's moves back add after it: the "+N earlier" fold of every move before foldStart, when there is
+ * one, then each move shown. An open fold shows every move.
+ */
+function moveItems(slug: string, entries: readonly HistoryEntry[], ms: number[], legal: boolean[], index: number, expanded: ReadonlySet<string>): ProgressItem[] {
+  if (leftCount(ms, legal, index) === 0) return [];
+  const foldKey = `plan:${slug}:fold:${index}`;
   const open = expanded.has(foldKey);
-  const start = open ? 0 : foldStart(ms, index);
-  const moves: ProgressItem[] = [];
-  let folded = 0;
-  for (let k = 1; k < ms.length; k++) {
-    if (!isJump(ms, k) || ms[k - 1] !== index) continue;
-    if (k < start) { folded++; continue; }
-    const recorded = plan.history[k]!;
-    moves.push({ status: "done", mark: "✓", label: `back to the ${milestoneShortNames[ms[k]!]}`, jump: { from: index, to: ms[k]!, at: recorded.at }, ...entriesOf([recorded], `plan:${plan.slug}:jump:${k}`) });
-  }
-  const hidden = open ? total - (total < 3 ? total : 3) : folded;
-  const foldEntries = plan.history.filter((_, k) => k >= 1 && isJump(ms, k) && ms[k - 1] === index).slice(0, hidden);
-  const fold: ProgressItem[] = hidden === 0 ? [] : [{ status: "done", mark: "✓", label: open ? `fold the ${hidden} earlier moves back` : `${hidden} earlier move${hidden === 1 ? "" : "s"} back`, folded: hidden, ...entriesOf(foldEntries, foldKey) }];
-  return [...fold, ...moves];
-}
-
-/** How many tries a finished loop took, when it took more than one: the reviewers' rounds or the security tests. */
-function triesTaken(plan: PlanProgress, step: string): number {
-  let most = 0;
-  let round = 0;
-  for (const recorded of plan.history) {
-    if (recorded.step === step) round = Math.max(round, recorded.try ?? 1);
-    else if (milestoneOf(recorded.step as PlanStep) < milestoneOf(step as PlanStep)) round = 0;
-    most = round;
-  }
-  return most;
+  const start = foldStart(ms, legal, index);
+  const moves = entries.flatMap((_, k) => isJump(ms, legal, k) && ms[k - 1] === index ? [k] : []);
+  const older = moves.filter(k => k < start);
+  const shown = open ? moves : moves.filter(k => k >= start);
+  const fold: ProgressItem[] = older.length === 0 ? [] : [{
+    status: "done", mark: "✓", folded: older.length,
+    label: open ? `fold the ${older.length} earlier moves back` : `${older.length} earlier move${older.length === 1 ? "" : "s"} back`,
+    ...entriesOf(older.map(k => entries[k]!), foldKey),
+  }];
+  return [...fold, ...shown.map(k => ({ status: "done" as const, mark: "✓" as const, label: `back to the ${milestoneShortNames[ms[k]!]}`, jump: { from: index, to: ms[k]!, at: entries[k]!.at }, ...entriesOf([entries[k]!], `plan:${slug}:jump:${k}`) }))];
 }
 
 /** The progress as stages: the backends' setup, then the focused plan's Plan, Prove and Ship, each with its steps. */
@@ -364,19 +352,22 @@ export function progressGroups(record: ProgressRecord, titles: BackendTitles = {
   if (plan === undefined) return setup;
   const statuses = milestoneStatuses(plan.step);
   const counting = plan.step === "plan.review" ? "review" : plan.step === "prove.attack" ? "attack" : undefined;
-  const ms = plan.history.map(recorded => milestoneOf(recorded.step as PlanStep));
-  const repairs = repairCount(ms, plan.history.map(recorded => recorded.step === "prove.repair"));
+  const steps = plan.history.filter(recorded => isPlanStep(recorded.step));
+  const ms = steps.map(recorded => milestoneOf(recorded.step as PlanStep));
+  const legal = steps.map((recorded, k) => k === 0 || transitionRefusal(steps[k - 1]!.step, recorded.step) === "");
+  const repairs = repairCount(ms, steps.map(recorded => recorded.step === "prove.repair"));
   const expanded = options.expanded ?? new Set<string>();
   const loops: Readonly<Record<number, string>> = { 2: "plan.review", 6: "prove.attack" };
   return [...setup, ...stages.map(stage => group(stage, milestones.flatMap((milestone, index) => {
     if (milestone.stage !== stage) return [];
-    const redone = redoneCount(ms, index);
-    const taken = statuses[index] === "done" && loops[index] !== undefined ? triesTaken(plan, loops[index]!) : 0;
+    const redone = redoneCount(ms, legal, index);
+    const loop = loops[index];
+    const taken = statuses[index] === "done" && loop !== undefined ? lastTry(steps.map(recorded => recorded.step === loop), steps.map(recorded => recorded.try ?? 1)) : 0;
     const shown = item(statuses[index]!, milestone.label, {
       ...statuses[index] === "now" && counting !== undefined ? { tries: tries(plan, counting) } : taken > 1 ? { tries: `${taken} tries` } : {},
       ...entriesOf(plan.history.filter(recorded => (milestone.steps as readonly string[]).includes(recorded.step)), `plan:${plan.slug}:${index}`),
     });
-    return [{ ...shown, milestone: index, ...redone > 0 ? { redone } : {}, ...index === 6 && repairs > 0 && statuses[index] !== "to-do" ? { repairs } : {} }, ...moveItems(plan, ms, index, expanded)];
+    return [{ ...shown, milestone: index, ...redone > 0 ? { redone } : {}, ...index === 6 && repairs > 0 && statuses[index] !== "to-do" ? { repairs } : {} }, ...moveItems(plan.slug, steps, ms, legal, index, expanded)];
   }), true))];
 }
 

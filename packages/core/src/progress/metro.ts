@@ -243,7 +243,7 @@ export const metroRows: GraphRows = (content: GraphContent, width: number, style
       const b = Math.max(at(move.from), at(move.to!));
       const label = style.ascii ? ` <-${move.clock} ` : ` ${glyphs.jump}${move.clock} `;
       const shown = trackLabelWidth(a, b, columns(label));
-      const start = trackLabelStart(a, b, shown);
+      const start = trackLabelStart(a, b - a - 1 - shown);
       canvas.put(a, y, `${glyphs.trackLeft}${glyphs.solid.repeat(start - a - 1)}`, "done");
       canvas.put(start, y, cut(label, shown, glyphs), selected(move.item) ? "selected" : "done");
       canvas.put(start + shown, y, `${glyphs.solid.repeat(b - start - shown)}${glyphs.trackRight}`, "done");

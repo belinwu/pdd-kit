@@ -82,8 +82,8 @@ def trackLabelWidth (a : Int) (b : Int) (label : Int) : Int :=
   else
     b - a - 1
 
-def trackLabelStart (a : Int) (b : Int) (shown : Int) : Int :=
-  a + 1 + (b - a - 1 - shown) / 2
+def trackLabelStart (a : Int) (spare : Nat) : Int :=
+  a + 1 + spare / 2
 
 def cutKeep (length : Int) (room : Int) : Int :=
   if length ≤ room then
@@ -113,7 +113,7 @@ def spotTurnAtRight  : Int :=
   turnAt 2 47 + turnAt 3 47
 
 def spotTrackLabelCentred  : Int :=
-  trackLabelStart 14 26 9
+  trackLabelStart 14 2
 
 def spotNarrowLabelRoom  : Int :=
   labelRoom 10

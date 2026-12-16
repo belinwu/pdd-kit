@@ -188,12 +188,16 @@ export function trackLabelWidth(a: number, b: number, label: number): number {
   return label < b - a - 1 ? label : b - a - 1;
 }
 
-/** The column where a side track's label starts, `shown` columns wide, centred between its corners at `a` and `b`. */
-export function trackLabelStart(a: number, b: number, shown: number): number {
-  //@ requires a < b && shown >= 0 && shown <= b - a - 1
-  //@ ensures \result > a && \result + shown < b + 1
-  //@ ensures (\result - a - 1) <= (b - \result - shown) && (b - \result - shown) <= (\result - a - 1) + 1
-  return a + 1 + Math.floor((b - a - 1 - shown) / 2);
+/**
+ * The column where a side track's label starts, centred between its corners: `a` is the left corner's column and
+ * `spare` the columns between the corners that the label leaves empty.
+ */
+export function trackLabelStart(a: number, spare: number): number {
+  //@ type spare nat
+  // A side track's label stays between its corners, centred, with at most one column more on its right than on its left
+  //@ ensures \result > a && \result - a - 1 <= spare
+  //@ ensures (\result - a - 1) <= spare - (\result - a - 1) && spare - (\result - a - 1) <= (\result - a - 1) + 1
+  return a + 1 + Math.floor(spare / 2);
 }
 
 /**
@@ -279,7 +283,7 @@ export function spotTurnPastWidest(): number {
 // pdd_spot: A side track's label between columns 14 and 26 starts at column 16.
 //@ ensures \result === 16
 export function spotTrackLabelCentred(): number {
-  return trackLabelStart(14, 26, 9);
+  return trackLabelStart(14, 2);
 }
 
 // pdd_spot: A label at 10 columns of width has 6 columns of room.

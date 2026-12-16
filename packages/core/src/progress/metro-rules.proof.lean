@@ -66,7 +66,7 @@ prove_correct trackLabelWidth by
 
 prove_correct trackLabelStart by
   velvet_vcgen [trackLabelStart] with (expose_names; try finish)
-  all_goals (unfold Pure.trackLabelStart; omega)
+  all_goals (have h := trackLabelStart_facts a spare; first | exact h.1 | exact h.2.1 | exact h.2.2.1 | exact h.2.2.2 | omega)
 
 prove_correct cutKeep by
   velvet_vcgen [cutKeep] with (expose_names; try finish)

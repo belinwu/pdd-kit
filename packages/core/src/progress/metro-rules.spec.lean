@@ -58,4 +58,11 @@ theorem chosen_first (fits : Array Bool) (found : Bool) (j : Nat) (a : Int) (cho
     simp at if_cond
     exact ⟨by omega, if_cond, ha.symm, (h5 (by simp)).2⟩
 
+theorem trackLabelStart_facts (a : Int) (spare : Nat) :
+    Pure.trackLabelStart a spare > a ∧ Pure.trackLabelStart a spare - a - 1 ≤ spare ∧
+    Pure.trackLabelStart a spare - a - 1 ≤ spare - (Pure.trackLabelStart a spare - a - 1) ∧
+    spare - (Pure.trackLabelStart a spare - a - 1) ≤ Pure.trackLabelStart a spare - a - 1 + 1 := by
+  unfold Pure.trackLabelStart; omega
+
 end MetroRules
+

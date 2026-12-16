@@ -14,55 +14,59 @@ method milestoneStatus (index : Int) («at» : Int) (finished : Bool) (stopped :
   do
     return Pure.milestoneStatus index «at» finished stopped
 
-method isJump (ms : Array Int) (k : Nat) returns (res : Bool)
+method isJump (ms : Array Int) (legal : Array Bool) (k : Nat) returns (res : Bool)
+  ensures ensures_1: (res ↔ k ≥ 1 ∧ k < ms.size ∧ k < legal.size ∧ legal[k]! = true ∧ ms[k]! < ms[k - 1]! : Prop)
   do
-    return Pure.isJump ms k
+    return Pure.isJump ms legal k
 
-method jumpsInto (ms : Array Int) (m : Int) (n : Nat) returns (res : Int)
+method jumpsInto (ms : Array Int) (legal : Array Bool) (m : Int) (n : Nat) returns (res : Int)
   do
-    return Pure.jumpsInto ms m n
+    return Pure.jumpsInto ms legal m n
 
-method jumpsOutOf (ms : Array Int) (m : Int) (n : Nat) returns (res : Int)
+method jumpsOutOf (ms : Array Int) (legal : Array Bool) (m : Int) (n : Nat) returns (res : Int)
   do
-    return Pure.jumpsOutOf ms m n
+    return Pure.jumpsOutOf ms legal m n
 
-method redoneCount (ms : Array Int) (m : Int) returns (res : Int)
-  ensures ensures_1: (res = Pure.jumpsInto ms m ms.size : Prop)
-  do
-    let mut count : Int := 0
-    let mut k : Nat := 0
-    while k < ms.size
-      invariant invariant_1: (k ≤ ms.size : Prop)
-      invariant invariant_2: (count = Pure.jumpsInto ms m k : Prop)
-      decreasing ms.size - k
-    do
-      if k ≥ 1 && ms[k]! < ms[k - 1]! && ms[k]! = m then
-        count := count + 1
-      k := k + 1
-    return count
-
-method leftCount (ms : Array Int) (m : Int) returns (res : Int)
-  ensures ensures_1: (res = Pure.jumpsOutOf ms m ms.size : Prop)
+method redoneCount (ms : Array Int) (legal : Array Bool) (m : Int) returns (res : Int)
+  requires require_1: (legal.size = ms.size : Prop)
+  ensures ensures_1: (res = Pure.jumpsInto ms legal m ms.size : Prop)
   do
     let mut count : Int := 0
     let mut k : Nat := 0
     while k < ms.size
       invariant invariant_1: (k ≤ ms.size : Prop)
-      invariant invariant_2: (count = Pure.jumpsOutOf ms m k : Prop)
+      invariant invariant_2: (count = Pure.jumpsInto ms legal m k : Prop)
       decreasing ms.size - k
     do
-      if k ≥ 1 && ms[k]! < ms[k - 1]! && ms[k - 1]! = m then
+      if k ≥ 1 && legal[k]! && ms[k]! < ms[k - 1]! && ms[k]! = m then
         count := count + 1
       k := k + 1
     return count
 
-method foldStart (ms : Array Int) (m : Int) returns (res : Nat)
+method leftCount (ms : Array Int) (legal : Array Bool) (m : Int) returns (res : Int)
+  requires require_1: (legal.size = ms.size : Prop)
+  ensures ensures_1: (res = Pure.jumpsOutOf ms legal m ms.size : Prop)
+  do
+    let mut count : Int := 0
+    let mut k : Nat := 0
+    while k < ms.size
+      invariant invariant_1: (k ≤ ms.size : Prop)
+      invariant invariant_2: (count = Pure.jumpsOutOf ms legal m k : Prop)
+      decreasing ms.size - k
+    do
+      if k ≥ 1 && legal[k]! && ms[k]! < ms[k - 1]! && ms[k - 1]! = m then
+        count := count + 1
+      k := k + 1
+    return count
+
+method foldStart (ms : Array Int) (legal : Array Bool) (m : Int) returns (res : Nat)
+  requires require_1: (legal.size = ms.size : Prop)
   ensures ensures_1: (res ≤ ms.size : Prop)
-  ensures ensures_2: (Pure.jumpsOutOf ms m ms.size - Pure.jumpsOutOf ms m res = (if Pure.jumpsOutOf ms m ms.size < shownJumps then Pure.jumpsOutOf ms m ms.size else shownJumps) : Prop)
-  ensures ensures_3: (Pure.jumpsOutOf ms m ms.size ≤ shownJumps → res = 0 : Prop)
-  ensures ensures_4: (Pure.jumpsOutOf ms m ms.size > shownJumps → Pure.isJump ms res ∧ ms[res - 1]! = m : Prop)
+  ensures ensures_2: (Pure.jumpsOutOf ms legal m ms.size - Pure.jumpsOutOf ms legal m res = (if Pure.jumpsOutOf ms legal m ms.size < shownJumps then Pure.jumpsOutOf ms legal m ms.size else shownJumps) : Prop)
+  ensures ensures_3: (Pure.jumpsOutOf ms legal m ms.size ≤ shownJumps → res = 0 : Prop)
+  ensures ensures_4: (Pure.jumpsOutOf ms legal m ms.size > shownJumps → res ≥ 1 ∧ res < ms.size ∧ Pure.isJump ms legal res ∧ ms[res - 1]! = m : Prop)
   do
-    let _t0 ← leftCount ms m
+    let _t0 ← leftCount ms legal m
     let total := _t0
     if total ≤ shownJumps then
       return 0
@@ -73,15 +77,15 @@ method foldStart (ms : Array Int) (m : Int) returns (res : Nat)
     let mut k : Nat := 0
     while k < ms.size
       invariant invariant_1: (k ≤ ms.size : Prop)
-      invariant invariant_2: (total = Pure.jumpsOutOf ms m ms.size : Prop)
+      invariant invariant_2: (total = Pure.jumpsOutOf ms legal m ms.size : Prop)
       invariant invariant_3: (total > shownJumps : Prop)
       invariant invariant_4: (folded = total - shownJumps : Prop)
-      invariant invariant_5: (seen = Pure.jumpsOutOf ms m k : Prop)
+      invariant invariant_5: (seen = Pure.jumpsOutOf ms legal m k : Prop)
       invariant invariant_6: (found ↔ seen > folded : Prop)
-      invariant invariant_7: (found → start < k ∧ Pure.isJump ms start ∧ ms[start - 1]! = m ∧ Pure.jumpsOutOf ms m start = folded : Prop)
+      invariant invariant_7: (found → start ≥ 1 ∧ start < k ∧ Pure.isJump ms legal start ∧ ms[start - 1]! = m ∧ Pure.jumpsOutOf ms legal m start = folded : Prop)
       decreasing ms.size - k
     do
-      if k ≥ 1 && ms[k]! < ms[k - 1]! && ms[k - 1]! = m then
+      if k ≥ 1 && legal[k]! && ms[k]! < ms[k - 1]! && ms[k - 1]! = m then
         if !(found) && seen = folded then
           start := k
           found := true
@@ -124,80 +128,88 @@ method repairCount (ms : Array Int) (repairs : Array Bool) returns (res : Int)
       k := k + 1
     return count
 
-method spotUnstartedMilestone  returns (res : MilestoneStatus)
-  ensures ensures_1: (res = MilestoneStatus.«to-do» : Prop)
+method lastTryIn (flags : Array Bool) (tries : Array Int) (n : Nat) returns (res : Int)
   do
-    return Pure.spotUnstartedMilestone
+    return Pure.lastTryIn flags tries n
 
-method spotFinishedBeatsStopped  returns (res : MilestoneStatus)
-  ensures ensures_1: (res = MilestoneStatus.done : Prop)
+method lastTry (flags : Array Bool) (tries : Array Int) returns (res : Int)
+  requires require_1: (tries.size = flags.size : Prop)
+  ensures ensures_1: (res = Pure.lastTryIn flags tries flags.size : Prop)
   do
-    return Pure.spotFinishedBeatsStopped
-
-method spotStoppedMilestone  returns (res : MilestoneStatus)
-  ensures ensures_1: (res = MilestoneStatus.stopped : Prop)
-  do
-    return Pure.spotStoppedMilestone
-
-method spotCurrentMilestone  returns (res : MilestoneStatus)
-  ensures ensures_1: (res = MilestoneStatus.now : Prop)
-  do
-    return Pure.spotCurrentMilestone
+    let mut last : Int := 0
+    let mut k : Nat := 0
+    while k < flags.size
+      invariant invariant_1: (k ≤ flags.size : Prop)
+      invariant invariant_2: (last = Pure.lastTryIn flags tries k : Prop)
+      decreasing flags.size - k
+    do
+      if flags[k]! then
+        last := tries[k]!
+      k := k + 1
+    return last
 
 method spotFirstEntryNotRedone  returns (res : Int)
   ensures ensures_1: (res = 0 : Prop)
   do
     let mut ms : Array Int := #[2]
-    let _t1 ← redoneCount ms 2
+    let mut legal : Array Bool := #[true]
+    let _t1 ← redoneCount ms legal 2
     return _t1
 
 method spotEqualMilestonesNotRedone  returns (res : Int)
   ensures ensures_1: (res = 0 : Prop)
   do
     let mut ms : Array Int := #[0, 1, 1]
-    let _t2 ← redoneCount ms 1
+    let mut legal : Array Bool := #[true, true, true]
+    let _t2 ← redoneCount ms legal 1
     return _t2
 
 method spotJumpsLandingOnMilestone  returns (res : Int)
   ensures ensures_1: (res = 2 : Prop)
   do
     let mut ms : Array Int := #[0, 1, 2, 1, 2, 1, 0]
-    let _t3 ← redoneCount ms 1
+    let mut legal : Array Bool := #[true, true, true, true, true, true, true]
+    let _t3 ← redoneCount ms legal 1
     return _t3
 
 method spotSingleEntryNotLeft  returns (res : Int)
   ensures ensures_1: (res = 0 : Prop)
   do
     let mut ms : Array Int := #[2]
-    let _t4 ← leftCount ms 2
+    let mut legal : Array Bool := #[true]
+    let _t4 ← leftCount ms legal 2
     return _t4
 
 method spotEqualMilestonesNotLeft  returns (res : Int)
   ensures ensures_1: (res = 0 : Prop)
   do
     let mut ms : Array Int := #[0, 1, 1]
-    let _t5 ← leftCount ms 1
+    let mut legal : Array Bool := #[true, true, true]
+    let _t5 ← leftCount ms legal 1
     return _t5
 
 method spotJumpsLeavingMilestone  returns (res : Int)
   ensures ensures_1: (res = 1 : Prop)
   do
     let mut ms : Array Int := #[0, 1, 2, 1, 2, 1, 0]
-    let _t6 ← leftCount ms 1
+    let mut legal : Array Bool := #[true, true, true, true, true, true, true]
+    let _t6 ← leftCount ms legal 1
     return _t6
 
 method spotThreeJumpsDoNotFold  returns (res : Int)
   ensures ensures_1: (res = 0 : Prop)
   do
     let mut ms : Array Int := #[0, 1, 2, 1, 2, 1, 2, 1]
-    let _t7 ← foldStart ms 2
+    let mut legal : Array Bool := #[true, true, true, true, true, true, true, true]
+    let _t7 ← foldStart ms legal 2
     return _t7
 
 method spotFourJumpsFoldToThirdMostRecent  returns (res : Int)
   ensures ensures_1: (res = 4 : Prop)
   do
     let mut ms : Array Int := #[0, 2, 1, 2, 1, 2, 1, 0, 2, 1]
-    let _t8 ← foldStart ms 2
+    let mut legal : Array Bool := #[true, true, true, true, true, true, true, true, true, true]
+    let _t8 ← foldStart ms legal 2
     return _t8
 
 method spotRepairsAfterLastPlanningEntry  returns (res : Int)
@@ -215,3 +227,35 @@ method spotRepairsWithoutPlanning  returns (res : Int)
     let mut repairs : Array Bool := #[true, false, true, false]
     let _t10 ← repairCount ms repairs
     return _t10
+
+method spotRefusedMoveNotRedone  returns (res : Int)
+  ensures ensures_1: (res = 0 : Prop)
+  do
+    let mut ms : Array Int := #[0, 1, 2, 3, 4, 5, 6, 5]
+    let mut legal : Array Bool := #[true, true, true, true, true, true, true, false]
+    let _t11 ← redoneCount ms legal 5
+    return _t11
+
+method spotAllowedMoveRedone  returns (res : Int)
+  ensures ensures_1: (res = 1 : Prop)
+  do
+    let mut ms : Array Int := #[0, 1, 2, 3, 4, 5, 6, 5]
+    let mut legal : Array Bool := #[true, true, true, true, true, true, true, true]
+    let _t12 ← redoneCount ms legal 5
+    return _t12
+
+method spotTriesAfterRestart  returns (res : Int)
+  ensures ensures_1: (res = 2 : Prop)
+  do
+    let mut flags : Array Bool := #[false, true, true, true, false, true, true]
+    let mut tries : Array Int := #[1, 1, 2, 3, 1, 1, 2]
+    let _t13 ← lastTry flags tries
+    return _t13
+
+method spotNoTries  returns (res : Int)
+  ensures ensures_1: (res = 0 : Prop)
+  do
+    let mut flags : Array Bool := #[false, false]
+    let mut tries : Array Int := #[1, 1]
+    let _t14 ← lastTry flags tries
+    return _t14
