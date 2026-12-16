@@ -393,11 +393,25 @@ const reviewRecord = (names: readonly (string | { step: string; minute: number; 
 };
 const shipReturn = reviewRecord([...finished, "prove.repair", "prove.attack", "proved", "ship.build", "ship.done", "plan.spec", "plan.review", "plan.intent"]);
 const mixedMoves = reviewRecord([...finished, "plan.intent", ...finished.slice(1), "plan.spec", ...finished.slice(2), "prove.implement", "prove.attack", "blocked", "plan.spec", "plan.review", "plan.spec"]);
+/** The third round of review's record: moves back from approval, code+proof, security and Ship, each a minute apart from 00:10. */
+const movesFromFour = (() => {
+  const names = ["plan.intent", "plan.spec", "plan.review", "plan.write", "plan.ready", "plan.spec", "plan.review", "plan.write", "plan.ready", "approved", "prove.implement", "plan.spec", "plan.review", "plan.write", "plan.ready", "approved", "prove.implement", "prove.attack", "plan.intent", "plan.spec", "plan.review", "plan.write", "plan.ready", "approved", "prove.implement", "prove.attack", "proved", "ship.build", "plan.write", "plan.ready", "approved", "prove.implement", "prove.attack", "prove.repair", "prove.attack", "prove.repair", "prove.attack", "proved", "ship.build", "ship.ci"];
+  let attack = 0;
+  const history = names.map((step, k) => {
+    if (step === "plan.write" || step === "plan.intent") attack = 0;
+    const tries = step === "plan.review" ? { try: 1 } : step === "prove.attack" ? { try: ++attack } : {};
+    return entry(step, `2026-12-12T00:${String(10 + k).padStart(2, "0")}:00Z`, tries);
+  });
+  const progress = { ...record("prove.attack", history, { review: 2, attack: 3 }), setup: [] };
+  progress.plans[0]!.step = "ship.ci";
+  return progress;
+})();
 const reviewFixtures: [string, ProgressRecord, ReadonlySet<string> | undefined][] = [
   ["state A", stateA, undefined], ["state B", stateB, undefined], ["a fold", folding, undefined], ["many reviews", manyReviews, undefined],
   ["many reviews, the clock counting back", reviewRecord(["plan.intent", "plan.spec", ...Array.from({ length: 12 }, () => ["plan.review", "plan.spec"]).flat(), "plan.review"], true), undefined],
   ["many reviews, the fold open", reviewRecord(["plan.intent", "plan.spec", ...Array.from({ length: 12 }, () => ["plan.review", "plan.spec"]).flat(), "plan.review"], true), new Set(["plan:refunds:fold:2"])],
   ["a return from Ship", shipReturn, undefined], ["mixed moves", mixedMoves, undefined],
+  ["moves back from four stations", movesFromFour, undefined],
   ["stopped", reviewRecord([...finished, "prove.repair", "prove.attack", "failed"]), undefined],
   ["a restarted loop", reviewRecord(["plan.intent", "plan.spec", { step: "plan.review", minute: 2, try: 1 }, { step: "plan.review", minute: 3, try: 2 }, "plan.spec", { step: "plan.review", minute: 5, try: 1 }, "plan.write"]), undefined],
 ];
@@ -456,3 +470,35 @@ test("no label, note, tag, stub or line is drawn over another, and no line runs 
     }
   }
 });
+
+test("on a right-to-left row, a station's stub starts past the lines down from the stations before it", () => {
+  assert.deepEqual(text(metroRows({ groups: planGroups(movesFromFour) }, 63, { ascii: true })), [
+    "  [x] Plan  5 of 5 done",
+    "  x===========x===========x==============+",
+    "  intent      contracts   reviewers      |",
+    "  redone x1   redone x2   1 try          |",
+    "                                         |",
+    "  [x] Prove  2 of 2 done                 |",
+    "              <- to contracts - 00:15    |",
+    "              |                          |",
+    "  +===========+= <- to contracts - 00:21 |",
+    "  |           |                          |",
+    "+=x<==========x<==========x<=============+",
+    "| code+proof  approval    plan",
+    "|                         redone x1",
+    "|",
+    "|             [>] Ship  0 of 1 done",
+    "| <- to intent - 00:28",
+    "| |",
+    "| |           <- to plan - 00:38",
+    "| |           |",
+    "+>x===========*",
+    "  security    ship",
+    "  3 tries",
+    "  2 repairs",
+  ]);
+  for (const [progress, width] of [[stateA, 37], [movesFromFour, 62], [movesFromFour, 38]] as const) {
+    assert.equal(metroRows({ groups: planGroups(progress) }, width, { ascii: true }).length, metroRows({ groups: planGroups(progress) }, width, {}).length);
+  }
+});
+

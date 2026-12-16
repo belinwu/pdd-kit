@@ -70,10 +70,39 @@ prove_correct spotSecondRowRunsLeft by
 
 prove_correct spotTurnAtRight by
   velvet_vcgen [spotTurnAtRight] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotTurnAtRight]
-             have h0 := (turnAt_spec 0 47).1 (by decide)
-             have h1 := (turnAt_spec 1 47).2 (by decide)
-             omega)
+  all_goals (simp only [Pure.spotTurnAtRight]; have h := (turnAt_spec 0 47).1 (by decide); omega)
+
+prove_correct spotTurnAtLeft by
+  velvet_vcgen [spotTurnAtLeft] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotTurnAtLeft]; have h := (turnAt_spec 1 47).2 (by decide); omega)
+
+prove_correct spotNarrowMap by
+  velvet_vcgen [spotNarrowMap] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotNarrowMap]; have h := narrowMap_spec 4; simp at h; simpa using h)
+
+prove_correct spotWideEnoughMap by
+  velvet_vcgen [spotWideEnoughMap] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotWideEnoughMap]; have h := narrowMap_spec 5; simp at h; simpa using h)
+
+prove_correct spotTurnFits by
+  velvet_vcgen [spotTurnFits] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotTurnFits]; have h := fitsWidth_spec 47 48; simp at h; simpa using h)
+
+prove_correct spotTurnTooWide by
+  velvet_vcgen [spotTurnTooWide] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotTurnTooWide]; have h := fitsWidth_spec 47 47; simp at h; simpa using h)
+
+prove_correct spotWideLabelRoom by
+  velvet_vcgen [spotWideLabelRoom] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotWideLabelRoom]; have h := labelRoom_spec 15; simp at h; omega)
+
+prove_correct spotNarrowMapStubRoom by
+  velvet_vcgen [spotNarrowMapStubRoom] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotNarrowMapStubRoom]; have h := stubRoom_spec 4; simp at h; omega)
+
+prove_correct spotTagShowsCount by
+  velvet_vcgen [spotTagShowsCount] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotTagShowsCount]; have h := tagShowsCount_spec 26 7 13 99 47; simp at h; simpa using h)
 
 prove_correct spotTrackLabelCentred by
   velvet_vcgen [spotTrackLabelCentred] with (expose_names; try finish)

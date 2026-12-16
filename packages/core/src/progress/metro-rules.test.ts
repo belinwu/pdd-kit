@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clearOfLeg, column, cutKeep, labelRoom, rowLength, runsLeft, sharedEnd, shownWidth, spotEightFit, spotFiveFit, spotFourFit, spotNothingFits, spotOneFits, spotSevenSkipped, spotThreeFit, spotTwoFit, stubRoom, tagShowsCount, trackLabelGap, trackLabelStart, trackLabelWidth, turnAt, turnColumn } from "./metro-rules.ts";
+import { clearOfLeg, column, cutKeep, fitsWidth, labelRoom, narrowMap, rowLength, runsLeft, sharedEnd, shownWidth, spotEightFit, spotFiveFit, spotFourFit, spotNothingFits, spotOneFits, spotSevenSkipped, spotThreeFit, spotTwoFit, stubRoom, tagShowsCount, trackLabelGap, trackLabelStart, trackLabelWidth, turnAt, turnColumn } from "./metro-rules.ts";
 
 // These rules' contracts name only their parameters, so these spots hold through the contracts alone.
 
@@ -78,10 +78,40 @@ export function spotSecondRowRunsLeft(): boolean {
   return !runsLeft(0) && runsLeft(1);
 }
 
-// pdd_spot: A row that runs left to right turns at the right edge, and the next turns at the left edge.
+// pdd_spot: The first row runs left to right, so the line turns at the right edge after it.
 //@ ensures \result === 47
 export function spotTurnAtRight(): number {
-  return turnAt(0, 47) + turnAt(1, 47);
+  return turnAt(0, 47);
+}
+
+// pdd_spot: The second row runs right to left, so the line turns at the left edge after it.
+//@ ensures \result === 0
+export function spotTurnAtLeft(): number {
+  return turnAt(1, 47);
+}
+
+// pdd_spot: A map 4 columns wide is narrow.
+//@ ensures \result === true
+export function spotNarrowMap(): boolean {
+  return narrowMap(4);
+}
+
+// pdd_spot: A map 5 columns wide fits one station a row with its margin and turns.
+//@ ensures \result === false
+export function spotWideEnoughMap(): boolean {
+  return narrowMap(5);
+}
+
+// pdd_spot: A line that turns at column 47 fits 48 columns.
+//@ ensures \result === true
+export function spotTurnFits(): boolean {
+  return fitsWidth(47, 48);
+}
+
+// pdd_spot: A line that turns at column 47 doesn't fit 47 columns.
+//@ ensures \result === false
+export function spotTurnTooWide(): boolean {
+  return fitsWidth(47, 47);
 }
 
 // pdd_spot: A side track's label between columns 14 and 26, leaving 2 columns empty, starts at column 16.
@@ -126,6 +156,12 @@ export function spotTrackLabelMiddleGap(): number {
   return trackLabelGap(5);
 }
 
+// pdd_spot: From 15 columns of width a label has the whole gap but one column, 11.
+//@ ensures \result === 11
+export function spotWideLabelRoom(): number {
+  return labelRoom(15);
+}
+
 // pdd_spot: A label at 10 columns of width has 6 columns of room.
 //@ ensures \result === 6
 export function spotNarrowLabelRoom(): number {
@@ -144,6 +180,12 @@ export function spotStubRoom(): number {
   return stubRoom(60);
 }
 
+// pdd_spot: On a map 4 columns wide, a stub keeps all 4 columns.
+//@ ensures \result === 4
+export function spotNarrowMapStubRoom(): number {
+  return stubRoom(4);
+}
+
 // pdd_spot: A text 20 characters long, cut to 10 columns, keeps 9 characters and its ellipsis.
 //@ ensures \result === 9
 export function spotCutKeepsAllButOne(): number {
@@ -160,6 +202,12 @@ export function spotCutKeepsWhole(): number {
 //@ ensures \result === 12
 export function spotRowCut(): number {
   return shownWidth(30, 12);
+}
+
+// pdd_spot: A stage tag shows its count when the whole tag ends a column before the turn.
+//@ ensures \result === true
+export function spotTagShowsCount(): boolean {
+  return tagShowsCount(26, 7, 13, 99, 47);
 }
 
 // pdd_spot: A stage tag drops its count when the count would reach the turn.
@@ -194,6 +242,14 @@ test("spotLeftwardColumn", () => assert.equal(spotLeftwardColumn(), 26));
 test("spotRightwardColumn", () => assert.equal(spotRightwardColumn(), 14));
 test("spotShortLastRow", () => assert.equal(spotShortLastRow(), 2));
 test("spotTurnAtRight", () => assert.equal(spotTurnAtRight(), 47));
+test("spotTurnAtLeft", () => assert.equal(spotTurnAtLeft(), 0));
+test("spotNarrowMap", () => assert.equal(spotNarrowMap(), true));
+test("spotWideEnoughMap", () => assert.equal(spotWideEnoughMap(), false));
+test("spotTurnFits", () => assert.equal(spotTurnFits(), true));
+test("spotTurnTooWide", () => assert.equal(spotTurnTooWide(), false));
+test("spotWideLabelRoom", () => assert.equal(spotWideLabelRoom(), 11));
+test("spotNarrowMapStubRoom", () => assert.equal(spotNarrowMapStubRoom(), 4));
+test("spotTagShowsCount", () => assert.equal(spotTagShowsCount(), true));
 test("spotTrackLabelCentred", () => assert.equal(spotTrackLabelCentred(), 16));
 test("spotTrackLabelMiddleGap", () => assert.equal(spotTrackLabelMiddleGap(), 2));
 test("spotNarrowLabelRoom", () => assert.equal(spotNarrowLabelRoom(), 6));
@@ -286,4 +342,53 @@ export function refuteSharedEndAscii(): number {
 //@ ensures \result === 14
 export function refuteStubClearsLeg(): number {
   return clearOfLeg(14, 22, 26);
+}
+
+// pdd_refute: first_row_turns_at_the_left
+//@ skip
+//@ ensures \result === 0
+export function refuteTurnAtRight(): number {
+  return turnAt(0, 47);
+}
+
+// pdd_refute: second_row_turns_at_the_right
+//@ skip
+//@ ensures \result === 47
+export function refuteTurnAtLeft(): number {
+  return turnAt(1, 47);
+}
+
+// pdd_refute: four_columns_are_not_narrow
+//@ skip
+//@ ensures \result === false
+export function refuteNarrowMap(): boolean {
+  return narrowMap(4);
+}
+
+// pdd_refute: turn_on_the_last_column_does_not_fit
+//@ skip
+//@ ensures \result === false
+export function refuteTurnFits(): boolean {
+  return fitsWidth(47, 48);
+}
+
+// pdd_refute: wide_label_room_is_ten
+//@ skip
+//@ ensures \result === 10
+export function refuteWideLabelRoom(): number {
+  return labelRoom(15);
+}
+
+// pdd_refute: narrow_map_stub_has_no_room
+//@ skip
+//@ ensures \result === 0
+export function refuteNarrowMapStubRoom(): number {
+  return stubRoom(4);
+}
+
+// pdd_refute: tag_count_never_shows
+//@ skip
+//@ ensures \result === false
+export function refuteTagShowsCount(): boolean {
+  return tagShowsCount(26, 7, 13, 99, 47);
 }

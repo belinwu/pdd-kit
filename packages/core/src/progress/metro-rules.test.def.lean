@@ -71,6 +71,31 @@ method spotTurnAtRight  returns (res : Int)
   do
     return Pure.spotTurnAtRight
 
+method spotTurnAtLeft  returns (res : Int)
+  ensures ensures_1: (res = 0 : Prop)
+  do
+    return Pure.spotTurnAtLeft
+
+method spotNarrowMap  returns (res : Bool)
+  ensures ensures_1: (res = true : Prop)
+  do
+    return Pure.spotNarrowMap
+
+method spotWideEnoughMap  returns (res : Bool)
+  ensures ensures_1: (res = false : Prop)
+  do
+    return Pure.spotWideEnoughMap
+
+method spotTurnFits  returns (res : Bool)
+  ensures ensures_1: (res = true : Prop)
+  do
+    return Pure.spotTurnFits
+
+method spotTurnTooWide  returns (res : Bool)
+  ensures ensures_1: (res = false : Prop)
+  do
+    return Pure.spotTurnTooWide
+
 method spotTrackLabelCentred  returns (res : Int)
   ensures ensures_1: (res = 16 : Prop)
   do
@@ -106,6 +131,11 @@ method spotTrackLabelMiddleGap  returns (res : Int)
   do
     return Pure.spotTrackLabelMiddleGap
 
+method spotWideLabelRoom  returns (res : Int)
+  ensures ensures_1: (res = 11 : Prop)
+  do
+    return Pure.spotWideLabelRoom
+
 method spotNarrowLabelRoom  returns (res : Int)
   ensures ensures_1: (res = 6 : Prop)
   do
@@ -121,6 +151,11 @@ method spotStubRoom  returns (res : Int)
   do
     return Pure.spotStubRoom
 
+method spotNarrowMapStubRoom  returns (res : Int)
+  ensures ensures_1: (res = 4 : Prop)
+  do
+    return Pure.spotNarrowMapStubRoom
+
 method spotCutKeepsAllButOne  returns (res : Int)
   ensures ensures_1: (res = 9 : Prop)
   do
@@ -135,6 +170,11 @@ method spotRowCut  returns (res : Int)
   ensures ensures_1: (res = 12 : Prop)
   do
     return Pure.spotRowCut
+
+method spotTagShowsCount  returns (res : Bool)
+  ensures ensures_1: (res = true : Prop)
+  do
+    return Pure.spotTagShowsCount
 
 method spotTagDropsCount  returns (res : Bool)
   ensures ensures_1: (res = false : Prop)
