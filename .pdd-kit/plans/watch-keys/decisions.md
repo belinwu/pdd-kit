@@ -1,6 +1,6 @@
 Status: draft
 
-Three review rounds are done for this unit. A fourth round is next.
+Round 5, the last allowed review round for this unit, is under way. The round-4 fixes are proven, and the trust gate passed with the test file. Round 5 is reviewing them. No round so far had both reviewers approve the plan.
 
 # Intent review
 
@@ -18,7 +18,7 @@ These calls were made while nobody could answer. Each one is an assumption you c
 
 # Review findings and fixes
 
-Two independent reviewers read the contract and tried to break it, in three rounds. Each finding below is followed by its fix.
+Two independent reviewers read the contract and tried to break it, in four rounds. Each finding below is followed by its fix.
 
 ## First review
 
@@ -37,3 +37,10 @@ Two independent reviewers read the contract and tried to break it, in three roun
 - **One reviewer approved, and its attack held.** It compared 65,802 inputs with the code before this feature, and only g and Tab changed. Deleting the g clause failed five proofs of the key tests.
 - **The other reviewer found that lone Esc could be dropped from the close clause.** The key tests' proofs and the Node tests still passed. Down, Enter, Page Up, Page Down, and `missingTerminal` with the input not a terminal, had no test either.
 - **Fix:** new tests `spotEsc`, with its refuted twin `refuteEsc`, `spotDown`, `spotEnter`, `spotPageUp`, `spotPageDown`, `spotPipedInput` and `spotNoTerminals`. Dropping lone Esc from the close clause now fails the proof of `spotEsc`. That check was run by hand and isn't a committed test.
+
+## Fourth review
+
+- **Both reviewers found that the newline and keypad Enter weren't pinned.** Dropping the newline and keypad Enter from the open clause, or making keypad Enter other in the body and the contract, still passed every proof and Node test. The application-mode arrows, Esc O A and Esc O B, had no proof test either.
+- **The code itself held.** One reviewer compared 65,803 inputs with the code before this feature, and only g and Tab changed.
+- **Fix:** new tests `spotUpApplication`, `spotDownApplication`, `spotNewline`, `spotKeypadEnter` and the refuted `refuteKeypadEnter`.
+- **Round 5 is reviewing this fix.** The trust gate passed on watch-rules.ts with its test file.

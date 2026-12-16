@@ -18,7 +18,7 @@
 
 # Entrypoints
 
-## 1. [`milestoneStatus`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L20-L30)
+## 1. [`milestoneStatus`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L20-L30)
 
 - **Description:** Gives the status that the checklist and the graph show for one milestone of a plan.
 
@@ -27,7 +27,7 @@
 <details>
 <summary>Formal spec</summary>
 
-[`graph-rules.ts:20-25`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L20-L25)
+[`graph-rules.ts:20-25`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L20-L25)
 
 ```typescript
 export function milestoneStatus(index: number, at: number, finished: boolean, stopped: boolean): MilestoneStatus {
@@ -62,7 +62,7 @@ flowchart LR
 
 **Formal spec**
 
-[`graph-rules.ts:20-25`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L20-L25)
+[`graph-rules.ts:20-25`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L20-L25)
 
 ```typescript
 export function milestoneStatus(index: number, at: number, finished: boolean, stopped: boolean): MilestoneStatus {
@@ -142,7 +142,7 @@ Scenario: a finished milestone can't show as stopped
 
 </details>
 
-## 2. [`isJump`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L36-L42)
+## 2. [`isJump`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L36-L42)
 
 - **Description:** Says whether one entry of a plan's history moved the plan back to an earlier milestone.
 
@@ -151,7 +151,7 @@ Scenario: a finished milestone can't show as stopped
 <details>
 <summary>Formal spec</summary>
 
-[`graph-rules.ts:36-40`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L36-L40)
+[`graph-rules.ts:36-40`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L36-L40)
 
 ```typescript
 //@ pure
@@ -163,7 +163,7 @@ export function isJump(ms: number[], legal: boolean[], k: number): boolean {
 
 </details>
 
-## 3. [`redoneCount`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L63-L78)
+## 3. [`redoneCount`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L63-L78)
 
 - **Description:** Counts how many times a milestone was redone, for its "redone ×N" note.
 
@@ -172,7 +172,7 @@ export function isJump(ms: number[], legal: boolean[], k: number): boolean {
 <details>
 <summary>Formal spec</summary>
 
-[`graph-rules.ts:63-67`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L63-L67)
+[`graph-rules.ts:63-67`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L63-L67)
 
 ```typescript
 export function redoneCount(ms: number[], legal: boolean[], m: number): number {
@@ -202,7 +202,7 @@ flowchart LR
 
 **Formal spec**
 
-[`graph-rules.ts:63-67`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L63-L67)
+[`graph-rules.ts:63-67`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L63-L67)
 
 ```typescript
 export function redoneCount(ms: number[], legal: boolean[], m: number): number {
@@ -212,7 +212,7 @@ export function redoneCount(ms: number[], legal: boolean[], m: number): number {
   //@ ensures \result === jumpsInto(ms, legal, m, ms.length)
 ```
 
-[`graph-rules.ts:36-40`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L36-L40)
+[`graph-rules.ts:36-40`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L36-L40)
 
 ```typescript
 //@ pure
@@ -222,7 +222,7 @@ export function isJump(ms: number[], legal: boolean[], k: number): boolean {
   //@ ensures \result <==> (k >= 1 && k < ms.length && k < legal.length && legal[k] === true && ms[k] < ms[k - 1])
 ```
 
-[`graph-rules.ts:45-51`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L45-L51)
+[`graph-rules.ts:45-51`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L45-L51)
 
 ```typescript
 //@ pure
@@ -331,7 +331,7 @@ Scenario: a refused move back can't count as a redo
 
 </details>
 
-## 4. [`leftCount`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L81-L96)
+## 4. [`leftCount`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L81-L96)
 
 - **Description:** Counts the moves back out of a milestone, which decides whether the milestone shows any move-back rows.
 
@@ -340,7 +340,7 @@ Scenario: a refused move back can't count as a redo
 <details>
 <summary>Formal spec</summary>
 
-[`graph-rules.ts:81-85`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L81-L85)
+[`graph-rules.ts:81-85`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L81-L85)
 
 ```typescript
 export function leftCount(ms: number[], legal: boolean[], m: number): number {
@@ -352,7 +352,7 @@ export function leftCount(ms: number[], legal: boolean[], m: number): number {
 
 </details>
 
-## 5. [`foldStart`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L102-L136)
+## 5. [`foldStart`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L102-L136)
 
 - **Description:** Gives the first entry whose move back out of a milestone is shown, so that older moves fold into one "+N earlier" row.
 
@@ -361,7 +361,7 @@ export function leftCount(ms: number[], legal: boolean[], m: number): number {
 <details>
 <summary>Formal spec</summary>
 
-[`graph-rules.ts:102-111`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L102-L111)
+[`graph-rules.ts:102-111`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L102-L111)
 
 ```typescript
 export function foldStart(ms: number[], legal: boolean[], m: number): number {
@@ -400,7 +400,7 @@ flowchart LR
 
 **Formal spec**
 
-[`graph-rules.ts:102-111`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L102-L111)
+[`graph-rules.ts:102-111`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L102-L111)
 
 ```typescript
 export function foldStart(ms: number[], legal: boolean[], m: number): number {
@@ -415,7 +415,7 @@ export function foldStart(ms: number[], legal: boolean[], m: number): number {
   //@ ensures jumpsOutOf(ms, legal, m, ms.length) > shownJumps ==> (\result >= 1 && \result < ms.length && isJump(ms, legal, \result) && ms[\result - 1] === m)
 ```
 
-[`graph-rules.ts:81-85`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L81-L85)
+[`graph-rules.ts:81-85`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L81-L85)
 
 ```typescript
 export function leftCount(ms: number[], legal: boolean[], m: number): number {
@@ -425,7 +425,7 @@ export function leftCount(ms: number[], legal: boolean[], m: number): number {
   //@ ensures \result === jumpsOutOf(ms, legal, m, ms.length)
 ```
 
-[`graph-rules.ts:36-40`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L36-L40)
+[`graph-rules.ts:36-40`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L36-L40)
 
 ```typescript
 //@ pure
@@ -435,7 +435,7 @@ export function isJump(ms: number[], legal: boolean[], k: number): boolean {
   //@ ensures \result <==> (k >= 1 && k < ms.length && k < legal.length && legal[k] === true && ms[k] < ms[k - 1])
 ```
 
-[`graph-rules.ts:54-60`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L54-L60)
+[`graph-rules.ts:54-60`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L54-L60)
 
 ```typescript
 //@ pure
@@ -447,7 +447,7 @@ export function jumpsOutOf(ms: number[], legal: boolean[], m: number, n: number)
 }
 ```
 
-[`graph-rules.ts:14`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L14)
+[`graph-rules.ts:14`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L14)
 
 ```typescript
 export const shownJumps = 3;
@@ -548,7 +548,7 @@ Scenario: the shown moves can't start at the entry before the move back
 
 </details>
 
-## 6. [`repairCount`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L169-L195)
+## 6. [`repairCount`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L171-L197)
 
 - **Description:** Counts the repairs that the current round of proving made, for the "N repairs" note.
 
@@ -557,7 +557,7 @@ Scenario: the shown moves can't start at the entry before the move back
 <details>
 <summary>Formal spec</summary>
 
-[`graph-rules.ts:169-175`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L169-L175)
+[`graph-rules.ts:171-177`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L171-L177)
 
 ```typescript
 export function repairCount(ms: number[], repairs: boolean[]): number {
@@ -594,7 +594,7 @@ flowchart LR
 
 **Formal spec**
 
-[`graph-rules.ts:169-175`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L169-L175)
+[`graph-rules.ts:171-177`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L171-L177)
 
 ```typescript
 export function repairCount(ms: number[], repairs: boolean[]): number {
@@ -606,7 +606,7 @@ export function repairCount(ms: number[], repairs: boolean[]): number {
   //@ ensures \result === repairsBetween(repairs, roundStart(ms, ms.length), ms.length)
 ```
 
-[`graph-rules.ts:142-153`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L142-L153)
+[`graph-rules.ts:142-155`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L142-L155)
 
 ```typescript
 //@ pure
@@ -614,16 +614,18 @@ export function roundStart(ms: number[], n: number): number {
   //@ type n nat
   //@ type \result nat
   //@ decreases n
-  // Note: the round starts within the first n entries, and right after an entry in planning.
+  // Note: the round starts right after the last entry in planning among the first n entries, or at 0 when none is.
   //@ ensures \result <= n && \result <= ms.length
   //@ ensures \result >= 1 ==> ms[\result - 1] < 5
+  //@ ensures forall(k: nat, (n <= ms.length && \result <= k && k < n && k < ms.length) ==> ms[k] >= 5)
+  //@ ensures (n <= 0 || n > ms.length) ==> \result === 0
   if (n <= 0 || n > ms.length) return 0;
   if (ms[n - 1]! < 5) return n;
   return roundStart(ms, n - 1);
 }
 ```
 
-[`graph-rules.ts:156-163`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L156-L163)
+[`graph-rules.ts:158-165`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L158-L165)
 
 ```typescript
 //@ pure
@@ -695,7 +697,7 @@ Scenario: the count can't start after the first entry in planning
 
 </details>
 
-## 7. [`lastTry`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L211-L226)
+## 7. [`lastTry`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L213-L228)
 
 - **Description:** Gives how many tries a finished review or security loop took, for its "N tries" note.
 
@@ -704,7 +706,7 @@ Scenario: the count can't start after the first entry in planning
 <details>
 <summary>Formal spec</summary>
 
-[`graph-rules.ts:211-215`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L211-L215)
+[`graph-rules.ts:213-217`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L213-L217)
 
 ```typescript
 export function lastTry(flags: boolean[], tries: number[]): number {
@@ -736,7 +738,7 @@ flowchart LR
 
 **Formal spec**
 
-[`graph-rules.ts:211-215`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L211-L215)
+[`graph-rules.ts:213-217`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L213-L217)
 
 ```typescript
 export function lastTry(flags: boolean[], tries: number[]): number {
@@ -746,7 +748,7 @@ export function lastTry(flags: boolean[], tries: number[]): number {
   //@ ensures \result === lastTryIn(flags, tries, flags.length)
 ```
 
-[`graph-rules.ts:198-205`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L198-L205)
+[`graph-rules.ts:200-207`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L200-L207)
 
 ```typescript
 //@ pure
@@ -888,7 +890,7 @@ The **entries** after the last entry in **planning**. A changed contract sends t
 _Avoid_: cycle, iteration
 
 **roundStart**:
-Where the current **round** starts among the first `n` **entries**: the entry after the last one in **planning**, or 0 when none is. For 5, 6, 1, 5, 6, it is 3. Its own contract promises a start of at most `n` and the history's length, right after an entry in planning.
+Where the current **round** starts among the first `n` **entries**: the entry after the last one in **planning**, or 0 when none is. For 5, 6, 1, 5, 6, it is 3. Its own contract fixes that one answer. The start comes right after an entry in planning, and no entry from the start up to `n` is in planning. When `n` is outside 1 to the history's length, the start is 0.
 _Avoid_: round index
 
 **repairsBetween**:
@@ -975,6 +977,10 @@ _Avoid_: unsigned
 "exactly when": `a <==> b` holds when both are true or both are false.
 _Avoid_: iff
 
+**forall**:
+A condition for every value: `forall(k: nat, … ==> ms[k] >= 5)` says that every entry `k` the condition picks is outside **planning**.
+_Avoid_: for each
+
 **==>**:
 "if": `a ==> b` means that when `a` holds, `b` holds too.
 _Avoid_: implies arrow
@@ -998,21 +1004,21 @@ _Avoid_: implies arrow
 ## Trusted Computing Base
 
 **lsc-translation** *(assumed)*:
-LemmaScript's translator writes Lean that means what the TypeScript means. Nothing checks this translation. The Node tests run the same tests on the TypeScript. → [`graph-rules.ts:20-226`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L20-L226)
+LemmaScript's translator writes Lean that means what the TypeScript means. Nothing checks this translation. The Node tests run the same tests on the TypeScript. → [`graph-rules.ts:20-228`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L20-L228)
 
 **Numbers are whole numbers** *(assumed)*:
-The proofs read each `number` as a whole number of any size. The code adds 1 to counts and subtracts from positions, and these stay exact while an array is shorter than 2^53 entries. → [`graph-rules.ts:63-136`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L63-L136)
+The proofs read each `number` as a whole number of any size. The code adds 1 to counts and subtracts from positions, and these stay exact while an array is shorter than 2^53 entries. → [`graph-rules.ts:63-136`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L63-L136)
 
 **Plain data** *(assumed)*:
-The arrays the rules read from their callers are plain data of their declared types, with no getters, setters or proxies. The JavaScript standard library is unchanged. The checker checks this only inside graph-rules.ts. → [`graph-rules.ts:20-226`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L20-L226)
+The arrays the rules read from their callers are plain data of their declared types, with no getters, setters or proxies. The JavaScript standard library is unchanged. The checker checks this only inside graph-rules.ts. → [`graph-rules.ts:20-228`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L20-L228)
 
 **The caller in render.ts** *(assumed)*:
-`progressGroups` keeps only plan steps (`isPlanStep`) and builds **ms**, **legal**, **repairs**, **flags** and **tries** from them, one value per entry. `milestoneStatuses` passes each milestone's index with **at**, **finished** and **stopped**. `moveItems` shows the moves back from `foldStart` on and folds the older ones. A finished loop shows "N tries" from `lastTry` only when its step was recorded more than once, and "1 try" after a restart that ends at try 1. Tests cover the folds, the items both views draw and the tries note. → [`render.ts:208-213`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/render.ts#L208-L213), [`render.ts:322-336`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/render.ts#L322-L336), [`render.ts:339-373`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/render.ts#L339-L373), [`progress-render.test.ts:181-189`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/test/progress-render.test.ts#L181-L189), [`progress-render.test.ts:370-379`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/test/progress-render.test.ts#L370-L379), [`progress-flow.test.ts:583`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/test/progress-flow.test.ts#L583), [`progress-metro.test.ts:232`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/test/progress-metro.test.ts#L232)
+`progressGroups` keeps only plan steps (`isPlanStep`) and builds **ms**, **legal**, **repairs**, **flags** and **tries** from them, one value per entry. `milestoneStatuses` passes each milestone's index with **at**, **finished** and **stopped**. `moveItems` shows the moves back from `foldStart` on and folds the older ones. A finished loop shows "N tries" from `lastTry` only when its step was recorded more than once, and "1 try" after a restart that ends at try 1. Tests cover the folds, the items both views draw and the tries note. → [`render.ts:208-213`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/render.ts#L208-L213), [`render.ts:322-336`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/render.ts#L322-L336), [`render.ts:339-373`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/render.ts#L339-L373), [`progress-render.test.ts:181-189`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/test/progress-render.test.ts#L181-L189), [`progress-render.test.ts:370-379`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/test/progress-render.test.ts#L370-L379), [`progress-flow.test.ts:599`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/test/progress-flow.test.ts#L599), [`progress-metro.test.ts:232`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/test/progress-metro.test.ts#L232)
 
 **The record's rules in step-rules.ts** *(assumed)*:
-`milestoneOf` gives each plan step its milestone from 0 to 7, `transitionRefusal` returns "" for an allowed move, and `isPlanStep` names the plan's steps. Their own LemmaScript unit proves them. → [`step-rules.ts:77-79`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/step-rules.ts#L77-L79), [`step-rules.ts:147-150`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/step-rules.ts#L147-L150)
+`milestoneOf` gives each plan step its milestone from 0 to 7, `transitionRefusal` returns "" for an allowed move, and `isPlanStep` names the plan's steps. Their own LemmaScript unit proves them. → [`step-rules.ts:77-79`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/step-rules.ts#L77-L79), [`step-rules.ts:147-150`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/step-rules.ts#L147-L150)
 
 **The recursive helpers** *(assumed)*:
-`jumpsInto`, `jumpsOutOf`, `roundStart`, `repairsBetween` and `lastTryIn` say what the contracts mean, and the code never calls them at run time. They recurse once per entry, so a direct caller with 25,000 or more entries can run out of stack. They stay exported because tsconfig's `noUnusedLocals` refuses a function that only `//@` comments use, and LemmaScript 0.6.19 has no proof-only functions. → [`graph-rules.ts:228-229`](https://github.com/githubnext/pdd-kit/blob/5da694692f37ef946c84e43bd38b6d78fc2623e5/packages/core/src/progress/graph-rules.ts#L228-L229)
+`jumpsInto`, `jumpsOutOf`, `roundStart`, `repairsBetween` and `lastTryIn` say what the contracts mean, and the code never calls them at run time. They recurse once per entry, so a direct caller with 25,000 or more entries can run out of stack. They stay exported because tsconfig's `noUnusedLocals` refuses a function that only `//@` comments use, and LemmaScript 0.6.19 has no proof-only functions. → [`graph-rules.ts:230-231`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/graph-rules.ts#L230-L231)
 
 </details>

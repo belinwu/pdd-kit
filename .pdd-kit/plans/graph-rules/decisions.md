@@ -1,6 +1,6 @@
 Status: draft
 
-Three review rounds are done for this unit. A fourth round is next.
+Round 5, the last allowed review round for this unit, is under way. The round-4 fixes are proven, and the trust gate passed with the test file. Round 5 is reviewing them. No round so far had both reviewers approve the plan.
 
 # Intent review
 
@@ -32,7 +32,7 @@ These calls were made while nobody could answer. Each one is an assumption you c
 
 # Review findings and fixes
 
-Two independent reviewers read the contracts and tried to break them, in three rounds. Each finding below is followed by its fix.
+Two independent reviewers read the contracts and tried to break them, in four rounds. Each finding below is followed by its fix.
 
 ## First review
 
@@ -61,6 +61,12 @@ Two independent reviewers read the contracts and tried to break them, in three r
 - **The renderer held.** The restarted "1 try", the refused move and a clock that went back all showed as they should.
 - **The other reviewer approved, and its attack held.** Changing `< 5` to `< 6` in `roundStart` and `repairCount` passed the Node tests, but the trust gate refused it. Fix: the new test `spotCodeEntryIsNotPlanning` pins that an entry on writing the code and its proof isn't planning, so a repair before it still counts.
 - **The plan said no test covers "1 try" after a restart.** Fix: the plan now shows the renderer's test of the tries note as a scenario.
+
+## Fourth review
+
+- **One reviewer approved, and its attack held.** Its reference matched every one of 400 status inputs and 2,000 random histories.
+- **The other reviewer found that an always-zero `roundStart` met its contract.** The real `roundStart([4], 1)` returns 1, so the contract allowed a wrong answer. Fix: the contract now fixes the one answer. No entry from the start up to `n` is in planning, and `n` outside 1 to the history's length gives 0. Lean proves the two new promises with `roundStart_after` and `roundStart_outside` in graph-rules.spec.lean.
+- **Round 5 is reviewing this fix.** The trust gate passed on graph-rules.ts with its test file.
 
 # Promises left to the caller
 
