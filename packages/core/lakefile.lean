@@ -252,6 +252,11 @@ lean_lib Mermaid where
   srcDir := "src/progress"
   roots := #[`«mermaid.types», `«mermaid.def», `«mermaid.spec», `«mermaid.proof», `«mermaid.test.def»]
 
+-- src/progress/metro-map.ts and its tests
+lean_lib MetroMap where
+  srcDir := "src/progress"
+  roots := #[`«metro-map.types», `«metro-map.def», `«metro-map.spec», `«metro-map.proof»]
+
 -- src/progress/metro-rules.ts and its tests
 lean_lib MetroRules where
   srcDir := "src/progress"
