@@ -432,15 +432,16 @@ function checklistRowsUnnumbered(content: ChecklistContent, style: RenderStyle):
     rows.push({ kind: "stage", left: [{ text: statusMark(stage.status, style), tone: stage.status }, { text: " " }, { text: stage.label, tone: "strong" }], right: [{ text: count, tone: stage.status === "to-do" ? "muted" : stage.total === undefined ? stage.status : undefined }] });
     for (const step of stage.items) {
       const label: Tone | undefined = step.status === "now" ? "strong" : step.status === "to-do" ? "muted" : undefined;
-      const opens = content.links && step.entries !== undefined && step.key !== undefined
-        ? { open: { kind: "step", key: step.key, label: step.label, entries: step.entries } satisfies Openable, ...linked(linkSpan(stepPlace(step.entries), content.numbered === true)) }
+      const open = content.links && step.entries !== undefined && step.key !== undefined
+        ? { open: { kind: "step", key: step.key, label: step.label, entries: step.entries } satisfies Openable }
         : {};
+      const opens = "open" in open ? { ...open, ...linked(linkSpan(stepPlace(step.entries ?? []), content.numbered === true)) } : {};
       if (step.jump !== undefined) {
         rows.push({ kind: "step", left: [{ text: "    " }, { text: style.ascii ? "<-" : "↩", tone: "done" }, { text: " " }, { text: step.label }], right: [{ text: clockOf(step.jump.at), tone: "muted" }], ...opens });
         continue;
       }
       if (step.folded !== undefined) {
-        rows.push({ kind: "step", left: [{ text: "    " }, { text: "+", tone: "muted" }, { text: " " }, { text: step.label, tone: "muted" }], ...opens });
+        rows.push({ kind: "step", left: [{ text: "    " }, { text: "+", tone: "muted" }, { text: " " }, { text: step.label, tone: "muted" }], ...open });
         continue;
       }
       const facts = [step.tries, step.redone === undefined ? undefined : `redone ${style.ascii ? "x" : "×"}${step.redone}`, step.repairs === undefined ? undefined : `${step.repairs} repair${step.repairs === 1 ? "" : "s"}`].filter(fact => fact !== undefined);

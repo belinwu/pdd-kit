@@ -333,7 +333,7 @@ function plansRow(content: PanelContent, style: RenderStyle): ChecklistRow[] {
 function selectedRow(groups: readonly ProgressGroup[], selected: string | undefined, style: RenderStyle): ChecklistRow[] {
   const item = selected === undefined ? undefined : groups.flatMap(group => group.items).find(entry => entry.key === selected);
   if (item === undefined) return [];
-  const rows = checklistRows({ groups: [{ label: "", status: item.status, mark: item.mark, items: [item] }] }, style).filter(row => row.kind === "step");
+  const rows = checklistRows({ groups: [{ label: "", status: item.status, mark: item.mark, items: [item] }], links: true }, style).filter(row => row.kind === "step");
   return pointed(rows.map(row => ({ ...row, open: { kind: "step", key: item.key!, label: item.label, entries: item.entries ?? [] } })), selected, style).map(row => ({ ...row, left: row.left.map((span, index) => index === 0 ? span : span.text === "    " ? { text: "" } : span) }));
 }
 

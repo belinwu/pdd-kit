@@ -418,3 +418,17 @@ test("a drawing whose layout faults leaves the graph view showing the checklist,
     }
   }
 });
+
+test("a fold offers no chat, since Enter only opens it, and the graph names a selected move back's chat as the checklist does", () => {
+  const pointed = (lines: string[]) => lines.filter(line => line.includes("▸")).map(line => line.replace(/[│]/g, "").trim().replace(/\s+/g, " "));
+  const place = { marker: "pk00000001", at, sessions: [{ agent: "atomic" as const, session: "a1" }] };
+  const history = [{ step: "plan.spec" as const, at }, ...Array.from({ length: 4 }, () => [{ step: "plan.review" as const, at, chat: place }, { step: "plan.spec" as const, at, chat: place }]).flat()];
+  const record = planAt("refunds", "plan.spec", { history });
+  const content = { ...progressNowNext(record), groups: progressGroups(record) };
+  const fold = panelRows(content, 100, plainHost).find(line => line.includes("earlier move back"))!;
+  assert.doesNotMatch(fold, /chat/);
+  const jump = content.groups.flatMap(group => group.items).find(item => item.jump !== undefined)!.key!;
+  const listed = pointed(panelRows(content, 100, plainHost, jump));
+  assert.match(listed[0]!, /chat/);
+  for (const drawing of ["metro", "flow"] as const) assert.deepEqual(pointed(graphPanelRows(content, 100, plainHost, jump, drawing)), listed, drawing);
+});
