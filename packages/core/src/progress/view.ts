@@ -367,7 +367,8 @@ export function graphPanelRows(content: PanelContent, width: number, host: BoxHo
   if (drawn === undefined) return panelRows(content, width, host, selected, panelCues.graph, idleGraphCues);
   const paintSpan = (span: Span) => span.tone === undefined || host.paint === undefined ? span.text : host.paint(span.tone, span.text);
   const drawnLines = drawn.map(row => row.map(paintSpan).join(""));
-  const bottom = [...selectedRow(planGroups, selected, style), ...selectedDecision(content.decisions, selected, style), { kind: "gap" as const, left: [] }, { kind: "note" as const, left: [{ text: recordFootnote, tone: "muted" as const }] }];
+  const named = [...selectedRow(planGroups, selected, style), ...selectedDecision(content.decisions, selected, style)];
+  const bottom = [...named, ...named.length > 0 || drawn.length === 0 ? [{ kind: "gap" as const, left: [] }] : [], { kind: "note" as const, left: [{ text: recordFootnote, tone: "muted" as const }] }];
   const natural = Math.max(host.measure(heading) + 4, ...layoutRows(top.filter(row => row.kind !== "note"), plain).map(line => host.measure(line)), ...drawn.map(row => row.reduce((sum, span) => sum + host.measure(span.text), 0)), ...layoutRows(bottom.filter(row => row.kind !== "note"), plain).map(line => host.measure(line)));
   const room = Math.max(1, Math.min(natural, inner));
   const lines = [...topLines, ...topLines.length > 0 && drawnLines.length > 0 ? [""] : [], ...drawnLines, ...drawnLines.length > 0 ? [""] : [], ...layoutRows(bottom, style, room)].map(line => host.measure(line) > inner ? host.fit(line, inner) : line);
@@ -499,7 +500,7 @@ export function progressPanel(cwd: string, given: ProgressPanelHost): ProgressPa
       if (key === "next-plan") {
         const plans = content.plans ?? [];
         if (plans.length < 2 || content.plan === undefined) return false;
-        const at = plans.findIndex(plan => plan.slug === content.plan);
+        const at = plans.findIndex(plan => plan.slug === (chosenPlan ?? content.plan));
         chosenPlan = plans[(at + 1) % plans.length]!.slug;
         void load();
         return true;

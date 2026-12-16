@@ -1,5 +1,5 @@
 import type { Drawing } from "./graph-view.ts";
-import { fitColumns } from "./watch.ts";
+import { fitColumns } from "./columns.ts";
 import { flowRows } from "./flow.ts";
 import { metroRows } from "./metro.ts";
 import { milestones } from "./progress-rules.ts";

@@ -439,6 +439,12 @@ test("a move back's key names its entry, so a record that replaces that entry ne
   const keyOf = (second: string) => progressGroups(planAt("refunds", "plan.spec", { history: history(second) })).flatMap(group => group.items).find(item => item.jump !== undefined)!.key!;
   assert.notEqual(keyOf("2026-12-15T12:04:00.000Z"), keyOf("2026-12-15T12:06:00.000Z"));
   assert.equal(keyOf("2026-12-15T12:04:00.000Z"), keyOf("2026-12-15T12:04:00.000Z"));
+  const second = "2026-12-15T12:04:00.000Z";
+  const keysOf = (history: ProgressRecord["plans"][number]["history"]) => progressGroups(planAt("refunds", "plan.write", { history })).flatMap(group => group.items).filter(item => item.jump !== undefined).map(item => `${item.label} ${item.key}`);
+  const toContracts = [{ step: "plan.spec" as const, at }, { step: "plan.review" as const, at }, { step: "plan.spec" as const, at: second }, { step: "plan.review" as const, at: second }, { step: "plan.write" as const, at: second }];
+  const toPlan = [{ step: "plan.spec" as const, at }, { step: "plan.review" as const, at }, { step: "plan.write" as const, at }, { step: "plan.ready" as const, at }, { step: "plan.write" as const, at: second }];
+  assert.notDeepEqual(keysOf(toContracts).map(line => line.split(" ").at(-1)), keysOf(toPlan).map(line => line.split(" ").at(-1)), "a move replaced by another at the same place and time gets another key");
+  assert.deepEqual(keysOf([{ step: "plan.intent" as const, at }, ...toContracts]), keysOf(toContracts), "an entry added earlier leaves a move's key as it was");
 });
 
 test("a finished loop recorded once at a later try shows that try", () => {
@@ -475,5 +481,29 @@ test("the graph box is wide enough for its selected row, as the checklist's is",
   for (const drawing of ["metro", "flow"] as const) {
     assert.ok(graphPanelRows(content, 120, plainHost, "decision:0:" + title, drawing).some(line => line.includes(`▸ ${title}`)), drawing);
     assert.ok(graphPanelRows(content, 120, plainHost, "plan:refunds:2", drawing).some(line => /▸ ● Reviewers agree with the contracts +now, try 2 of 5/.test(line)), drawing);
+  }
+});
+
+test("the graph view never leaves two blank lines in a row", () => {
+  const setup = applyClaim(planAt("refunds", "plan.review", { history: [{ step: "plan.intent", at }, { step: "plan.spec", at }, { step: "plan.review", at, try: 1 }] }), { target: { kind: "setup", backend: "verus" }, step: "setup.ready" }, at);
+  const content = { ...progressNowNext(setup), groups: progressGroups(setup) };
+  for (const drawing of ["metro", "flow"] as const) {
+    for (const selected of [undefined, "setup:verus", "plan:refunds:2"]) {
+      const inner = graphPanelRows(content, 100, plainHost, selected, drawing).map(line => line.replace(/[│ ]/g, ""));
+      assert.ok(!inner.some((line, k) => line === "" && inner[k + 1] === ""), `${drawing} ${selected}: ${inner.join("|")}`);
+    }
+  }
+});
+
+test("both views keep a linked row's chat cue for a title in wide characters", () => {
+  const place = { marker: "pk00000003", at, sessions: [{ agent: "atomic" as const, session: "a1" }] };
+  const title = "設計".repeat(16);
+  const record = reviewing();
+  const content = { ...progressNowNext(record), groups: progressGroups(record), decisions: [{ title, text: "both", place }] };
+  const wide = { measure: (text: string) => [...text].reduce((sum, char) => sum + (char.codePointAt(0)! >= 0x2e80 ? 2 : 1), 0), fit: (text: string, width: number) => { let out = ""; let used = 0; for (const char of text) { const w = char.codePointAt(0)! >= 0x2e80 ? 2 : 1; if (used + w > width) break; out += char; used += w; } return out; } };
+  const selected = `decision:0:${title}`;
+  for (const lines of [panelRows(content, 80, wide, selected), graphPanelRows(content, 80, wide, selected, "metro"), graphPanelRows(content, 80, wide, selected, "flow")]) {
+    assert.match(lines.find(line => line.includes("▸"))!, /chat/);
+    for (const line of lines) assert.ok(wide.measure(line) <= 80, line);
   }
 });

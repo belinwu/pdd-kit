@@ -1,3 +1,4 @@
+import { columnsOf, fitColumns } from "./columns.ts";
 import { printedText } from "../workflows/lib/printed-path.ts";
 import { finishesMilestone, milestoneOf, milestones, stages, tryCaps, waitingOn, type PlanStep, type WaitingOn } from "./progress-rules.ts";
 import { foldStart, isJump, lastTry, leftCount, milestoneStatus, redoneCount, repairCount } from "./graph-rules.ts";
@@ -120,8 +121,8 @@ const ofPlans = (record: ProgressRecord, plan: PlanProgress) =>
 /** `text` cut to `width` characters, ending in an ellipsis when cut: three dots in ASCII. */
 function fitText(text: string, width: number | undefined, style: RenderStyle = {}): string {
   const ellipsis = style.ascii ? "..." : "…";
-  if (width === undefined || width <= ellipsis.length || [...text].length <= width) return text;
-  return `${[...text].slice(0, width - ellipsis.length).join("")}${ellipsis}`;
+  if (width === undefined || width <= columnsOf(ellipsis) || columnsOf(text) <= width) return text;
+  return fitColumns(text, width, ellipsis);
 }
 
 /** `text` with its separating middle dots as hyphens for an ASCII terminal, and as it is otherwise. */
@@ -170,7 +171,7 @@ export function progressLine(record: ProgressRecord, titles: BackendTitles = {},
     [`${full} · `, ""],
     [`${subject}${stopped} ${progressPercent(plan.step)}% · `, ""],
   ];
-  const shape = shapes.find(([before, after]) => width === undefined || [...`${before}${words.now}${after}`].length <= width);
+  const shape = shapes.find(([before, after]) => width === undefined || columnsOf(`${before}${words.now}${after}`) <= width);
   if (shape === undefined) return fit(`${shapes.at(-1)![0]}${words.now}`, width);
   // A line that fits whole paints what needs the person, and only that, so the eye finds it in the footer; a line cut
   // to fit stays plain, so no colour ends inside a cut word.
@@ -333,7 +334,9 @@ function moveItems(slug: string, entries: readonly HistoryEntry[], ms: number[],
     label: open ? older.length === 1 ? "fold the earlier move back" : `fold the ${older.length} earlier moves back` : `${older.length} earlier move${older.length === 1 ? "" : "s"} back`,
     ...entriesOf(older.map(k => entries[k]!), foldKey),
   }];
-  return [...fold, ...shown.map(k => ({ status: "done" as const, mark: "✓" as const, label: `back to the ${milestoneShortNames[ms[k]!]}`, jump: { from: index, to: ms[k]!, at: entries[k]!.at }, ...entriesOf([entries[k]!], `plan:${slug}:jump:${k}@${entries[k]!.at}`) }))];
+  const sameBefore = (k: number) => moves.filter(j => j < k && ms[j] === ms[k] && entries[j]!.at === entries[k]!.at).length;
+  const moveKey = (k: number) => `plan:${slug}:jump:${index}>${ms[k]}@${entries[k]!.at}#${sameBefore(k)}`;
+  return [...fold, ...shown.map(k => ({ status: "done" as const, mark: "✓" as const, label: `back to the ${milestoneShortNames[ms[k]!]}`, jump: { from: index, to: ms[k]!, at: entries[k]!.at }, ...entriesOf([entries[k]!], moveKey(k)) }))];
 }
 
 /** The progress as stages: the backends' setup, then the focused plan's Plan, Prove and Ship, each with its steps. */
@@ -470,7 +473,7 @@ function checklistRowsUnnumbered(content: ChecklistContent, style: RenderStyle):
 }
 
 const spanText = (spans: readonly Span[] = []) => spans.map(span => span.text).join("");
-const width = (text: string) => [...text].length;
+const width = columnsOf;
 
 /** Spans painted, the last cut to fit `room` characters with an ellipsis. */
 function paintSpans(spans: readonly Span[], style: RenderStyle, room = Number.POSITIVE_INFINITY): string {

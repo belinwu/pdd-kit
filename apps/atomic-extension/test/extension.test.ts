@@ -193,6 +193,8 @@ describe("PDD Kit for Atomic", () => {
     const checklist: string[] = panel.render(100);
     assert.match(checklist.at(-1)!, /^╰─ ↑↓ choose · Enter open · g graph · Esc close ─+╯$/);
     assert.deepEqual(chosen(checklist), ["▸ ● Contracts written and checked now"]);
+    assert.equal(panel.handleInput("\x1b[103u"), true, "g in the Kitty keyboard protocol's form switches the view too");
+    assert.match(panel.render(100).at(-1)!, /g checklist/);
     assert.equal(panel.handleInput("\x1b"), true);
     await opened;
     await result;

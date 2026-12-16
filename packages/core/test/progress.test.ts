@@ -550,6 +550,25 @@ test("Tab moves to the next plan while a plan is shown, and leaves a quick check
   assert.ok(panel.render(80).every(line => !/plans +●/.test(line)), panel.render(80).join("\n"));
 });
 
+test("each Tab moves one plan on, even when the panel hasn't yet shown the plan the last one chose", native, async t => {
+  const root = await project(t);
+  const at = "2026-12-15T12:00:00.000Z";
+  const plan = (slug: string) => ({ slug, step: "plan.spec", tries: { review: 0, attack: 0 }, backends: [], history: [{ step: "plan.spec", at }] });
+  await mkdir(join(root, ".pdd-kit", "state"), { recursive: true });
+  await writeFile(join(root, ".pdd-kit", "state", "progress.json"), JSON.stringify({ version: 1, setup: [], plans: [plan("alpha"), plan("beta"), plan("gamma")], active: { kind: "plan", slug: "alpha" } }));
+  let wake: () => void = () => {};
+  const shownAs = (slug: string) => new Promise<void>(done => void (wake = () => { if (panel.render(80)[0]!.includes(slug)) done(); }));
+  let next = shownAs("alpha");
+  const panel = progressPanel(root, { ...plainHost, requestRender: () => wake(), close: () => {}, isClose: data => data === "\x1b" });
+  t.after(() => panel.dispose());
+  await next;
+  next = shownAs("gamma");
+  assert.equal(panel.handleInput("\t"), true);
+  assert.equal(panel.handleInput("\t"), true);
+  await next;
+  assert.match(panel.render(80)[0]!, /gamma/);
+});
+
 test("the files' fingerprint follows their content: a touched file keeps it; an edit, a new file or a removed one changes it; .pdd-kit never does", native, async t => {
   const root = await project(t, true);
   execFileSync("git", ["-C", root, "add", "."]);
