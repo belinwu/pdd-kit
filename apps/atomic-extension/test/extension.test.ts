@@ -195,6 +195,8 @@ describe("PDD Kit for Atomic", () => {
     assert.deepEqual(chosen(checklist), ["▸ ● Contracts written and checked now"]);
     assert.equal(panel.handleInput("\x1b[103u"), true, "g in the Kitty keyboard protocol's form switches the view too");
     assert.match(panel.render(100).at(-1)!, /g checklist/);
+    assert.equal(panel.handleInput("\x1b[107u"), true, "k in the Kitty protocol's form moves up");
+    assert.equal(panel.handleInput("\x1b[106u"), true, "j in the Kitty protocol's form moves down");
     assert.equal(panel.handleInput("\x1b"), true);
     await opened;
     await result;
@@ -221,7 +223,7 @@ describe("PDD Kit for Atomic", () => {
     await ready;
     assert.ok(panel.render(80).some((line: string) => line.includes("<b><warning>Clarifying your intent</warning></b>")));
     assert.equal(panel.handleInput("x"), false, "only Esc and q close it");
-    assert.equal(panel.handleInput("q"), true);
+    assert.equal(panel.handleInput("\x1b[113u"), true, "q in the Kitty protocol's form closes it too");
     await opened;
     await result;
   });

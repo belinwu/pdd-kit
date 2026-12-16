@@ -1,6 +1,6 @@
 ----------------------------- MODULE StatusPanel -----------------------------
 (***************************************************************************
- progressPanel in packages/core/src/progress/view.ts:397-524. One mounted
+ progressPanel in packages/core/src/progress/view.ts:397-525. One mounted
  Atomic or Pi overlay, opened by /pdd-status on the checklist or by
  /pdd-graph on the graph. Inputs are decoded keys, completed loads and async
  continuations. A load reads the record and the open folds before its last
@@ -134,7 +134,7 @@ Input(p, k) ==                                                             \* sr
       [] k = "enter" /\ p.target = "" /\ p.selected # "" ->               \* src: const target = openables().find(entry => entry.key === selected);
              IF Target(p) \in Folds THEN Toggle(p)                          \* src: if (target.kind === "step" && target.key.startsWith("fold:")) {
              ELSE Show(p, Target(p))                                       \* src: void show(target);
-      [] k = "p" /\ p.visible.card \in Linked ->                            \* src: if (data === "p" && host.putInPrompt !== undefined && open.preview.place !== undefined) {
+      [] k = "p" /\ p.visible.card \in Linked ->                            \* src: if (key === "paste" && host.putInPrompt !== undefined && open.preview.place !== undefined) {
              [p EXCEPT !.pasted = p.visible.card, !.closed = TRUE]         \* src: host.putInPrompt(chatLink(open.preview.place));
       [] OTHER -> p                                                       \* src: return false;
 

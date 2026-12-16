@@ -193,7 +193,7 @@ export function progressDisplay(terminal?: ProgressTerminal): ProgressDisplay {
 }
 
 /** A key the panel acts on, as the agent's terminal reads it. */
-export type PanelKey = "up" | "down" | "open" | "page-up" | "page-down" | "switch-view" | "next-plan";
+export type PanelKey = "up" | "down" | "open" | "page-up" | "page-down" | "switch-view" | "next-plan" | "paste";
 
 /** What a progress panel needs from the agent's terminal: how to redraw, close, read a key, and measure and style text. */
 export interface ProgressPanelHost {
@@ -461,7 +461,7 @@ export function progressPanel(cwd: string, given: ProgressPanelHost): ProgressPa
       : panelRows(content, width, host, selected, panelCues.checklist, idleChecklistCues),
     invalidate() {},
     handleInput(data) {
-      const key = host.keyOf?.(data) ?? (data === "j" ? "down" : data === "k" ? "up" : data === "g" ? "switch-view" : data === "\t" ? "next-plan" : undefined);
+      const key = host.keyOf?.(data) ?? (data === "j" ? "down" : data === "k" ? "up" : data === "g" ? "switch-view" : data === "\t" ? "next-plan" : data === "p" ? "paste" : undefined);
       if (open !== undefined) {
         if (host.isClose(data)) {
           open = undefined;
@@ -475,7 +475,7 @@ export function progressPanel(cwd: string, given: ProgressPanelHost): ProgressPa
           host.requestRender();
           return true;
         }
-        if (data === "p" && host.putInPrompt !== undefined && open.preview.place !== undefined) {
+        if (key === "paste" && host.putInPrompt !== undefined && open.preview.place !== undefined) {
           host.putInPrompt(chatLink(open.preview.place));
           dispose();
           host.close();
@@ -500,7 +500,8 @@ export function progressPanel(cwd: string, given: ProgressPanelHost): ProgressPa
       if (key === "next-plan") {
         const plans = content.plans ?? [];
         if (plans.length < 2 || content.plan === undefined) return false;
-        const at = plans.findIndex(plan => plan.slug === (chosenPlan ?? content.plan));
+        const from = chosenPlan !== undefined && plans.some(plan => plan.slug === chosenPlan) ? chosenPlan : content.plan;
+        const at = plans.findIndex(plan => plan.slug === from);
         chosenPlan = plans[(at + 1) % plans.length]!.slug;
         void load();
         return true;

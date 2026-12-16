@@ -16,9 +16,9 @@ const toneColours = { done: "success", now: "warning", "to-do": "muted", stopped
 const themePaint = (theme: { fg(color: (typeof toneColours)[keyof typeof toneColours], text: string): string; bold(text: string): string }) =>
   (tone: keyof typeof toneColours | "strong" | "selected", text: string) => tone === "selected" ? `\x1b[7m${theme.bold(text)}\x1b[27m` : tone === "strong" ? theme.bold(text) : tone === "attention" ? theme.bold(theme.fg("warning", text)) : theme.fg(toneColours[tone], text);
 
-/** Which of the /pdd-status panel's keys `data` is: the arrows, Enter, Page Up and Page Down, g and Tab, in any form the terminal sends. */
+/** Which of the /pdd-status panel's keys `data` is: the arrows, Enter, Page Up and Page Down, g, Tab, j, k and p, in any form the terminal sends. */
 const panelKeyOf = (data: string): PanelKey | undefined =>
-  matchesKey(data, Key.up) ? "up" : matchesKey(data, Key.down) ? "down" : matchesKey(data, Key.enter) ? "open" : matchesKey(data, Key.pageUp) ? "page-up" : matchesKey(data, Key.pageDown) ? "page-down" : matchesKey(data, "g") ? "switch-view" : matchesKey(data, Key.tab) ? "next-plan" : undefined;
+  matchesKey(data, Key.up) ? "up" : matchesKey(data, Key.down) ? "down" : matchesKey(data, Key.enter) ? "open" : matchesKey(data, Key.pageUp) ? "page-up" : matchesKey(data, Key.pageDown) ? "page-down" : matchesKey(data, "g") ? "switch-view" : matchesKey(data, Key.tab) ? "next-plan" : matchesKey(data, "j") ? "down" : matchesKey(data, "k") ? "up" : matchesKey(data, "p") ? "paste" : undefined;
 
 /** The PDD Kit skills: vendored into the published package, or the repository's own copy in a checkout. */
 function skillsRoot(): string | undefined {
@@ -82,7 +82,7 @@ export default function pddKit(atomic: ExtensionAPI): void {
       view,
       requestRender: () => tui.requestRender(),
       close: () => done(),
-      isClose: data => matchesKey(data, Key.escape) || data === "q",
+      isClose: data => matchesKey(data, Key.escape) || matchesKey(data, "q"),
       keyOf: panelKeyOf,
       measure: visibleWidth,
       fit: (text, width) => truncateToWidth(text, width),
