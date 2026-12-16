@@ -1,6 +1,6 @@
 Status: draft
 
-Round 5, the last allowed review round for this unit, is under way. The round-4 fixes are proven, and the trust gate passed with the test file. Round 5 is reviewing them. No round so far had both reviewers approve the plan.
+Round 5, the last allowed review round for this unit, is done. No round had both reviewers approve the plan. In round 5 both reviewers found the rules themselves held, and both found faults in render.ts, the code that calls them. Those fixes are in the caller code, and tests cover them, but no reviewer has checked them again. The panel's next review round checks them as fixes.
 
 # Intent review
 
@@ -24,7 +24,7 @@ These calls were made while nobody could answer. Each one is an assumption you c
 - **"Redone ×N" counts moves back into the milestone.** Moves back out of it don't count.
 - **Repairs count from the last entry in planning:** the "N repairs" note counts the `prove.repair` entries after the last entry on milestones 0 to 4, as the spec's data model says.
 - **A finished loop's tries come from its last recorded step:** "N tries" is the try of the loop's last step, so a round that started over counts its own tries, not its longest.
-- **A restarted loop that ends at try 1 shows "1 try":** render.ts shows the last try whenever the loop's step was recorded more than once. A loop recorded once shows no tries note. A test in progress-render.test.ts covers all three cases.
+- **A finished loop shows its last try when it says something:** render.ts shows the last try when it is above 1, or when the loop's step was recorded more than once, so a restart that ends at try 1 shows "1 try". A single clean review at try 1 shows no tries note. Tests in progress-render.test.ts cover each case.
 - **A history that skips the loop in a later round keeps the earlier round's tries.** The rule reads the last recorded step of the loop in the whole history.
 - **Three moves back show, and older ones fold:** a milestone shows its three most recent moves back. The older ones fold into one "+N earlier" row. The proven `foldStart` decides where the fold ends, and render.ts splits the moves around it.
 - **The recursive helpers stay exported but unused at run time:** `jumpsInto`, `jumpsOutOf`, `roundStart`, `repairsBetween` and `lastTryIn` say what the contracts mean. They stay exported, with a comment that the code calls the loops instead. The tsconfig setting `noUnusedLocals` refuses a function that only `//@` comments use. LemmaScript 0.6.19 has no proof-only functions: a contract may call only a `//@ pure` function, and a pure function can't loop. Each stops at `n <= 0`, so a negative count can't recurse forever. A direct caller with 25,000 or more entries can still run out of stack. This is a known limit.
@@ -32,7 +32,7 @@ These calls were made while nobody could answer. Each one is an assumption you c
 
 # Review findings and fixes
 
-Two independent reviewers read the contracts and tried to break them, in four rounds. Each finding below is followed by its fix.
+Two independent reviewers read the contracts and tried to break them, in five rounds. Each finding below is followed by its fix.
 
 ## First review
 
@@ -66,7 +66,14 @@ Two independent reviewers read the contracts and tried to break them, in four ro
 
 - **One reviewer approved, and its attack held.** Its reference matched every one of 400 status inputs and 2,000 random histories.
 - **The other reviewer found that an always-zero `roundStart` met its contract.** The real `roundStart([4], 1)` returns 1, so the contract allowed a wrong answer. Fix: the contract now fixes the one answer. No entry from the start up to `n` is in planning, and `n` outside 1 to the history's length gives 0. Lean proves the two new promises with `roundStart_after` and `roundStart_outside` in graph-rules.spec.lean.
-- **Round 5 is reviewing this fix.** The trust gate passed on graph-rules.ts with its test file.
+- **Round 5 checked this fix.** The trust gate passed on graph-rules.ts with its test file, and both reviewers found the rules held.
+
+## Fifth review
+
+- **Both reviewers found that the rules themselves held.** One matched an independent count over 10,000 histories. The other found no difference over all 400 status inputs and 5,000 random histories, and the trust gate passed with the test file.
+- **Both found that a finished loop recorded once at a later try showed no tries.** A record with `plan.review` at try 4, then `plan.write`, showed only "done". render.ts counted the loop's entries, not the recorded try. Fix: render.ts shows the last try when it is above 1 or the step was recorded more than once. The test "a finished loop recorded once at a later try shows that try" covers it.
+- **One reviewer found that a move back's key reused a history position across reloads.** Deleting the selected 12:04 move back moved the pointer to a different 12:06 move back. Fix: the key is `plan:<slug>:jump:<index>@<at>`, so a replaced entry can't pass its selection to another move. The test "a move back's key names its entry, so a record that replaces that entry never hands its selection to another move" covers it.
+- **No reviewer has checked these two fixes.** They are in render.ts, not in graph-rules.ts. The panel's next review round checks them as fixes.
 
 # Promises left to the caller
 

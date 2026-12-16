@@ -1,6 +1,6 @@
 Status: draft
 
-Round 5, the last allowed review round for this unit, is under way. The round-4 fixes are proven, and the trust gate passed with the test file. Round 5 is reviewing them. No round so far had both reviewers approve the plan.
+Both reviewers approved this plan in round 5, the last allowed review round, so the plan is reviewed. It waits for your intent review.
 
 # Intent review
 
@@ -18,7 +18,7 @@ These calls were made while nobody could answer. Each one is an assumption you c
 
 # Review findings and fixes
 
-Two independent reviewers read the contract and tried to break it, in four rounds. Each finding below is followed by its fix.
+Two independent reviewers read the contract and tried to break it, in five rounds. Each finding below is followed by its fix.
 
 ## First review
 
@@ -43,4 +43,10 @@ Two independent reviewers read the contract and tried to break it, in four round
 - **Both reviewers found that the newline and keypad Enter weren't pinned.** Dropping the newline and keypad Enter from the open clause, or making keypad Enter other in the body and the contract, still passed every proof and Node test. The application-mode arrows, Esc O A and Esc O B, had no proof test either.
 - **The code itself held.** One reviewer compared 65,803 inputs with the code before this feature, and only g and Tab changed.
 - **Fix:** new tests `spotUpApplication`, `spotDownApplication`, `spotNewline`, `spotKeypadEnter` and the refuted `refuteKeypadEnter`.
-- **Round 5 is reviewing this fix.** The trust gate passed on watch-rules.ts with its test file.
+- **Round 5 checked this fix.** The trust gate passed on watch-rules.ts with its test file.
+
+## Fifth review
+
+- **One reviewer approved, and its attack held.** It compared 65,829 complete keys with the code before this feature, and only g and Tab changed. It also checked the application-mode arrows, the newline and keypad Enter through their proof tests.
+- **The other reviewer approved, and its attack held.** The trust gate passed with the test file. It confirmed that the round-4 tests hold through `watchAction`'s imported contract. It checked 17,025 key strings in Node against the contract and watch.ts's `splitKeys` and `panelKeyOf`, and found no difference.
+- **One small fix:** the plan's link to the panel's switch-view and next-plan handling in view.ts named lines that had moved. It now names their lines at the current commit.
