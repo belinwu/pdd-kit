@@ -261,6 +261,22 @@ export function spotLabelsClearLastRail(): number {
   return gap;
 }
 
+// pdd_spot: In ASCII, the labels of two return lines start at column 14.
+//@ ensures \result === 14
+export function spotFreeColumnAscii(): number {
+  let free = freeColumn(2, true);
+  free = free + 0;
+  return free;
+}
+
+// pdd_spot: Half of a box 15 long, rounded down, is 7.
+//@ ensures \result === 7
+export function spotHalfOfOdd(): number {
+  let half = halfOf(15);
+  half = half + 0;
+  return half;
+}
+
 // pdd_spot: The third box, a row into its part, is on row 5 when the parts before it take 3 rows and 1.
 //@ ensures \result === 5
 export function spotThirdBoxRow(): number {

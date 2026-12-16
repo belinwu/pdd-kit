@@ -33,6 +33,12 @@ opaque keptChars (len : Int) (room : Int) (ellipsis : Int) : Int
 opaque shapeIndex (width : Int) (lengths : Array Int) (asciiLengths : Array Int) : Int
 @[grind] axiom shapeIndex_spec (width : Int) (lengths : Array Int) (asciiLengths : Array Int) : (lengths.size ≥ 1 ∧ asciiLengths.size = lengths.size) → (shapeIndex width lengths asciiLengths ≥ 0 ∧ shapeIndex width lengths asciiLengths < lengths.size) ∧ (shapeIndex width lengths asciiLengths + 1 = lengths.size ∨ shapeIndex width lengths asciiLengths < lengths.size ∧ lengths[(shapeIndex width lengths asciiLengths).toNat]! ≤ width ∧ asciiLengths[(shapeIndex width lengths asciiLengths).toNat]! ≤ width) ∧ (∀ j : Nat, j < shapeIndex width lengths asciiLengths → j < lengths.size ∧ (lengths[j]! > width ∨ asciiLengths[j]! > width)) ∧ (∀ j : Nat, j < lengths.size → j + 1 = lengths.size → lengths[j]! ≤ width → j < asciiLengths.size → asciiLengths[j]! ≤ width → shapeIndex width lengths asciiLengths < lengths.size ∧ lengths[(shapeIndex width lengths asciiLengths).toNat]! ≤ width ∧ asciiLengths[(shapeIndex width lengths asciiLengths).toNat]! ≤ width)
 
+opaque tagWidth (ascii : Bool) : Int
+@[grind] axiom tagWidth_spec (ascii : Bool) : (tagWidth ascii = (if ascii then 9 else 7))
+
+opaque jumpFill (axis : Int) (free : Int) (labelLen : Int) : Int
+@[grind] axiom jumpFill_spec (axis : Int) (free : Int) (labelLen : Int) : (axis ≥ free + labelLen + 1) → (free + labelLen + jumpFill axis free labelLen = axis) ∧ (jumpFill axis free labelLen ≥ 1)
+
 namespace Pure
 
 def spotSpineBandAt84  : Int :=
@@ -101,5 +107,36 @@ def spotBranchShapeAt16  : Int :=
   let lengths := #[29, 23, 19, 17, 15]
   let asciiLengths := #[31, 25, 21, 18, 15]
   shapeIndex 16 lengths asciiLengths
+
+def spotTagWidthAscii  : Int :=
+  tagWidth true
+
+def spotFirstRail  : Int :=
+  railColumn 0 false
+
+def spotSpineStaysAtBand  : Int :=
+  spineColumn 33 10 13 8
+
+def spotSpinePushedByBox  : Int :=
+  spineColumn 15 10 3 9
+
+def spotBoxClampedAtFree  : Int :=
+  boxLeft 20 16 8 14
+
+def spotJumpFillAt64  : Int :=
+  jumpFill 29 10 13
+
+def spotStopsBesideAt70  : Bool :=
+  stopsBeside 70 33 10 18 35 12 19
+
+def spotReturnLinesAt57  : Bool :=
+  let lengths := #[56, 57]
+  let asciiLengths := #[57, 40]
+  wideFits 57 lengths asciiLengths
+
+def spotBranchFallsBackAt2  : Int :=
+  let lengths := #[29, 23, 19, 17, 15, 9, 3]
+  let asciiLengths := #[31, 25, 21, 18, 15, 9, 3]
+  shapeIndex 2 lengths asciiLengths
 
 end Pure

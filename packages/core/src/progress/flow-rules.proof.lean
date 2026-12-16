@@ -104,6 +104,14 @@ prove_correct spotLabelsClearLastRail by
     simp at ensures_2_1
     omega)
 
+prove_correct spotFreeColumnAscii by
+  velvet_vcgen [spotFreeColumnAscii] with (expose_names)
+  all_goals (simp [Pure.tagWidth] at *; omega)
+
+prove_correct spotHalfOfOdd by
+  velvet_vcgen [spotHalfOfOdd] with (expose_names)
+  all_goals (norm_num at *; omega)
+
 prove_correct spotThirdBoxRow by
   velvet_vcgen [spotThirdBoxRow] with (expose_names)
   all_goals first

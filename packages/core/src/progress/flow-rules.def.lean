@@ -178,16 +178,32 @@ method spotLabelsClearLastRail  returns (res : Int)
     gap := gap - _t1
     return gap
 
+method spotFreeColumnAscii  returns (res : Int)
+  ensures ensures_1: (res = 14 : Prop)
+  do
+    let _t2 ← freeColumn 2 true
+    let mut free : Int := _t2
+    free := free + 0
+    return free
+
+method spotHalfOfOdd  returns (res : Int)
+  ensures ensures_1: (res = 7 : Prop)
+  do
+    let _t3 ← halfOf 15
+    let mut half : Int := _t3
+    half := half + 0
+    return half
+
 method spotThirdBoxRow  returns (res : Int)
   ensures ensures_1: (res = 5 : Prop)
   do
     let mut heights : Array Int := #[3, 1, 4]
-    let _t2 ← boxRow heights 2 1
-    return _t2
+    let _t4 ← boxRow heights 2 1
+    return _t4
 
 method spotSecondBoxRow  returns (res : Int)
   ensures ensures_1: (res = 3 : Prop)
   do
     let mut heights : Array Int := #[3, 1, 4]
-    let _t3 ← boxRow heights 1 0
-    return _t3
+    let _t5 ← boxRow heights 1 0
+    return _t5
