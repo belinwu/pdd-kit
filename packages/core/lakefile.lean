@@ -456,7 +456,7 @@ lean_lib SpotFileRules where
 -- src/progress/graph-rules.ts and its tests
 lean_lib GraphRules where
   srcDir := "src/progress"
-  roots := #[`«graph-rules.types», `«graph-rules.def», `«graph-rules.spec», `«graph-rules.proof», `«graph-rules.test.def»]
+  roots := #[`«graph-rules.types», `«graph-rules.def», `«graph-rules.spec», `«graph-rules.proof», `«graph-rules.test.types», `«graph-rules.test.def», `«graph-rules.test.proof»]
 
 -- src/progress/flow-rules.ts and its tests
 lean_lib FlowRules where

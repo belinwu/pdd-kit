@@ -17,7 +17,7 @@ theorem jumpsOutOf_zero (ms : Array Int) (legal : Array Bool) (m : Int) : Pure.j
 theorem jumpsOutOf_succ (ms : Array Int) (legal : Array Bool) (m : Int) (k : Nat) (hk : k < ms.size) :
     Pure.jumpsOutOf ms legal m (k + 1) = Pure.jumpsOutOf ms legal m k + (if Pure.isJump ms legal k ∧ ms[k - 1]! = m then 1 else 0) := by
   rw [Pure.jumpsOutOf]
-  simp only [show ¬ (k + 1 = 0 ∨ k + 1 > ms.size) by omega, if_false, show k + 1 - 1 = k by omega, show k + 1 - 2 = k - 1 by omega]
+  simp only [show ¬ (k + 1 ≤ 0 ∨ k + 1 > ms.size) by omega, if_false, show k + 1 - 1 = k by omega, show k + 1 - 2 = k - 1 by omega]
   congr 1
   by_cases h : Pure.isJump ms legal k = true
   · have hk1 : 1 ≤ k := by simp [Pure.isJump] at h; omega

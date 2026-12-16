@@ -83,29 +83,9 @@ prove_correct repairCount by
     | (rw [roundStart_succ ms i h_loop]; simp_all)
     | (rw [repairsBetween_succ repairs start k invariant_3 (by omega)]; simp_all)
 
-prove_correct spotUnstartedMilestone by
-  velvet_vcgen [spotUnstartedMilestone] with (expose_names; try finish)
-  all_goals first
-    | (simp only [Pure.spotUnstartedMilestone, Pure.milestoneStatus]; decide)
-    | (simp_all [Pure.jumpsInto, Pure.jumpsOutOf, Pure.isJump, Pure.roundStart, Pure.repairsBetween, shownJumps])
 
-prove_correct spotFinishedBeatsStopped by
-  velvet_vcgen [spotFinishedBeatsStopped] with (expose_names; try finish)
-  all_goals first
-    | (simp only [Pure.spotFinishedBeatsStopped, Pure.milestoneStatus]; decide)
-    | (simp_all [Pure.jumpsInto, Pure.jumpsOutOf, Pure.isJump, Pure.roundStart, Pure.repairsBetween, shownJumps])
 
-prove_correct spotStoppedMilestone by
-  velvet_vcgen [spotStoppedMilestone] with (expose_names; try finish)
-  all_goals first
-    | (simp only [Pure.spotStoppedMilestone, Pure.milestoneStatus]; decide)
-    | (simp_all [Pure.jumpsInto, Pure.jumpsOutOf, Pure.isJump, Pure.roundStart, Pure.repairsBetween, shownJumps])
 
-prove_correct spotCurrentMilestone by
-  velvet_vcgen [spotCurrentMilestone] with (expose_names; try finish)
-  all_goals first
-    | (simp only [Pure.spotCurrentMilestone, Pure.milestoneStatus]; decide)
-    | (simp_all [Pure.jumpsInto, Pure.jumpsOutOf, Pure.isJump, Pure.roundStart, Pure.repairsBetween, shownJumps])
 
 prove_correct spotFirstEntryNotRedone by
   velvet_vcgen [spotFirstEntryNotRedone] with (expose_names; try finish)
