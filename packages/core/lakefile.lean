@@ -232,6 +232,11 @@ lean_lib LscPackageRules where
   srcDir := "src/backends/lemmascript"
   roots := #[`«lsc-package-rules.types», `«lsc-package-rules.def», `«lsc-package-rules.spec», `«lsc-package-rules.proof», `«lsc-package-rules.test.types», `«lsc-package-rules.test.def», `«lsc-package-rules.test.proof»]
 
+-- src/progress/marks.ts and its tests
+lean_lib Marks where
+  srcDir := "src/progress"
+  roots := #[`«marks.types», `«marks.def», `«marks.proof», `«marks.test.types», `«marks.test.def», `«marks.test.proof»]
+
 -- src/workflows/lib/mask-rules.ts and its tests
 lean_lib MaskRules where
   srcDir := "src/workflows/lib"

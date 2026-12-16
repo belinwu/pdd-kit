@@ -1,4 +1,5 @@
 import { columnsOf, fitColumns } from "./columns.ts";
+import { milestoneShortName, statusMarkOf } from "./marks.ts";
 import { printedText } from "../workflows/lib/printed-path.ts";
 import { finishesMilestone, milestoneOf, milestones, stages, tryCaps, waitingOn, type PlanStep, type WaitingOn } from "./progress-rules.ts";
 import { foldStart, isJump, lastTry, leftCount, milestoneStatus, redoneCount, repairCount } from "./graph-rules.ts";
@@ -29,13 +30,8 @@ export type Tone = StepStatus | "attention" | "strong" | "muted" | "selected";
  */
 export interface RenderStyle { ascii?: boolean; paint?: (tone: Tone, text: string) => string }
 
-const glyphs: Record<"unicode" | "ascii", Record<StepStatus, string>> = {
-  unicode: { done: "✓", now: "●", "to-do": "○", stopped: "✗" },
-  ascii: { done: "[x]", now: "[>]", "to-do": "[ ]", stopped: "[!]" },
-};
-
-/** A status's mark in the style's glyph set. */
-export const statusMark = (status: StepStatus, style: RenderStyle = {}): string => glyphs[style.ascii ? "ascii" : "unicode"][status];
+/** A status's mark in the style's glyph set (marks.ts's statusMarkOf). */
+export const statusMark = (status: StepStatus, style: RenderStyle = {}): string => statusMarkOf(status, style.ascii === true);
 
 /** A status in words, read beside its mark, so a screen reader and a monochrome terminal say the same as the colour. */
 export const statusWords: Record<StepStatus, string> = { done: "done", now: "now", "to-do": "to do", stopped: "stopped" };
@@ -203,7 +199,7 @@ export function progressNowNext(record: ProgressRecord, titles: BackendTitles = 
 
 export type Mark = "✓" | "●" | "○" | "✗";
 
-const markOf = (status: StepStatus) => glyphs.unicode[status] as Mark;
+const markOf = (status: StepStatus) => statusMarkOf(status, false) as Mark;
 
 /** Each milestone's status, by graph-rules.ts's proven rule, so the checklist and the graph agree. */
 function milestoneStatuses(step: PlanStep | undefined): StepStatus[] {
@@ -217,7 +213,7 @@ function milestoneStatuses(step: PlanStep | undefined): StepStatus[] {
 export const clockOf = (at: string): string => Number.isNaN(Date.parse(at)) ? "" : placeTime(at).split(" ").at(-2)!;
 
 /** Each milestone's short name, as the graph's stations and the checklist's jump rows say it. */
-export const milestoneShortNames = ["intent", "contracts", "reviewers", "plan", "approval", "code+proof", "security", "ship"] as const;
+export const milestoneShortNames: readonly string[] = milestones.map((_, index) => Number.isSafeInteger(index) ? milestoneShortName(index) : "");
 
 /**
  * How far a plan is, from 0 to 100: each of its eight milestones counts the same, and the one it is on counts half
