@@ -8,4 +8,6 @@ RefutedPanelNewestRead == story = "cache" /\ n = 12 => s.visible.chat = "unreach
 RefutedPanelViewSelection == story = "view" /\ n = 3 => s.selected = "plan"
 RefutedPanelFoldPreview == story = "fold" /\ n = 3 => s.target = "fold"
 RefutedPanelLastMove == story = "drop" /\ n = 4 => s.selected = "jump5"
+RefutedPanelFoldHidden == story = "fold" /\ n = 4 => s.rows = Folded4
+RefutedPanelJumpUnlinked == story = "linked" /\ n = 10 => s.pasted = ""
 =============================================================================

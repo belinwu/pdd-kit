@@ -1,17 +1,23 @@
 -------------------------- MODULE StatusPanelSpec ---------------------------
 EXTENDS Integers, Sequences
 
-Row(t) == IF t = "first" \/ t = "second" THEN "quick" ELSE t
+Row(t) == IF t = "first" \/ t = "second" THEN "quick" ELSE IF t = "contracts" THEN "plan" ELSE t
 At(ls, k) == {i \in DOMAIN ls : Row(ls[i]) = k}
 Point(ls, k) == CHOOSE i \in At(ls, k) : TRUE
-Places == {"first", "second", "answer"}
+Places == {"first", "second", "answer", "contracts", "jump5"}
 Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5"}
 Folds == {"fold"}
 Other(v) == IF v = "checklist" THEN "graph" ELSE "checklist"
+Jumps == <<"jump1", "jump2", "jump3", "jump4", "jump5">>
+Range(ls) == {ls[i] : i \in DOMAIN ls}
+Opened(r) == LET f == CHOOSE i \in DOMAIN r : r[i] = "fold"
+                 n == CHOOSE i \in DOMAIN Jumps : Jumps[i] = r[Len(r)]
+             IN SubSeq(r, 1, f) \o SubSeq(Jumps, 1, n)
+Shows(r, x) == IF "fold" \in Range(r) /\ "fold" \in x THEN Opened(r) ELSE r
 
 \* Arrows stop at list ends and reloads keep a surviving key or select the last step that isn't a move back, then the first answer if no step remains.
 Selection(p, e, q) ==
-    /\ q.rows = (IF e[1] = "load" THEN e[2] ELSE p.rows)
+    /\ q.rows = (IF e[1] = "load" THEN Shows(e[2], p.expanded) ELSE IF e[1] = "stale" THEN Shows(e[2], p.before) ELSE p.rows)
     /\ IF q.rows = <<>> THEN q.selected = ""
        ELSE LET i == Point(q.rows, q.selected)
                 old == At(q.rows, p.selected)
@@ -72,4 +78,11 @@ Fold(p, e, q) ==
         /\ q.expanded = (IF p.selected \in p.expanded THEN p.expanded \ {p.selected} ELSE p.expanded \cup {p.selected})
         /\ q.selected = p.selected /\ q.target = "" /\ q.visible = p.visible /\ q.jobs = p.jobs
     ELSE q.expanded = p.expanded
+
+\* A load that reads after the latest Enter on a +N earlier row shows that fold's earlier moves exactly when the fold is open, and an older load shows them as they were.
+Reload(p, e, q) ==
+    LET fold == p.target = "" /\ p.selected \in Folds /\ e[1] = "enter"
+    IN /\ q.before = (IF fold THEN p.expanded ELSE p.before)
+       /\ (e[1] \in {"load", "stale"} /\ ~p.closed /\ "fold" \in Range(q.rows)
+             => ("jump1" \in Range(q.rows) <=> "fold" \in (IF e[1] = "load" THEN q.expanded ELSE p.before)))
 =============================================================================

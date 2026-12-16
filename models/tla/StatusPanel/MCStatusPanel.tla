@@ -9,6 +9,7 @@ TypeOK ==
     /\ \A t \in Linked : s.cache[t] = Empty \/ s.cache[t].card = t
     /\ \A i \in DOMAIN s.jobs : s.jobs[i].stage \in {"import", "root", "read", "done"}
     /\ s.view \in Views /\ s.expanded \subseteq Folds
+    /\ s.before \subseteq Folds
 
 PanelSelection == \A e \in Events(s) : Intent!Selection(s, e, Step(s, e))
 PanelPreview == \A e \in Events(s) : Intent!Preview(s, e, Step(s, e))
@@ -16,4 +17,5 @@ PanelExit == \A e \in Events(s) : Intent!Exit(s, e, Step(s, e))
 PanelCache == \A e \in Events(s) : Intent!Cache(s, e, Step(s, e))
 PanelView == \A e \in Events(s) : Intent!View(s, e, Step(s, e))
 PanelFold == \A e \in Events(s) : Intent!Fold(s, e, Step(s, e))
+PanelReload == \A e \in Events(s) : Intent!Reload(s, e, Step(s, e))
 =============================================================================

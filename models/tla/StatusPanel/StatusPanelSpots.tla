@@ -25,9 +25,11 @@ Stories == [
     cache |-> Twice \o <<<<"found", 2>>, <<"unreachable", 1>>, Back, Enter>>,
     legacy |-> <<<<"load", <<"plan">>>>, Enter, Paste, Back, Back>>,
     view |-> <<<<"load", <<"plan", "answer">>>>, Down, G, G, Enter, G, Back>>,
-    fold |-> <<<<"load", Folded4>>, Down, Enter, <<"load", Open4>>, Down, Up, Enter, <<"load", Folded4>>>>,
-    drop |-> <<<<"load", Folded4>>, Down, Down, <<"load", Folded5>>>>]
-Opens == [view |-> "graph", fold |-> "checklist", drop |-> "checklist"]
+    fold |-> <<<<"load", Folded4>>, Down, Enter, <<"load", Folded4>>, Down, Up, Enter, <<"load", Folded4>>>>,
+    drop |-> <<<<"load", Folded4>>, Down, Down, <<"load", Folded5>>>>,
+    stale |-> <<<<"load", Folded4>>, Down, Enter, <<"stale", Folded4>>, <<"load", Folded4>>>>,
+    linked |-> <<<<"load", Folded5>>, Down, Down, Down, Down, Enter, <<"import", 1>>, <<"root", 1>>, <<"found", 1>>, Paste>>]
+Opens == [view |-> "graph", fold |-> "checklist", drop |-> "checklist", stale |-> "checklist", linked |-> "graph"]
 
 Start == Init /\ story \in DOMAIN Stories /\ n = 0 /\ (story \in DOMAIN Opens => s.view = Opens[story])
 Advance == IF n = Len(Stories[story]) THEN UNCHANGED <<s, story, n>>
@@ -73,7 +75,17 @@ SpotPanelView == story = "view" =>
 SpotPanelFold == story = "fold" =>
     /\ s.selected = <<"", "review", "fold", "fold", "fold", "jump1", "fold", "fold", "fold">>[n + 1]
     /\ s.expanded = (IF n \in 3..6 THEN {"fold"} ELSE {})
+    /\ (n \in 4..7 => s.rows = Open4) /\ (n \in {1, 2, 3, 8} => s.rows = Folded4)
     /\ s.target = "" /\ s.jobs = <<>>
+SpotPanelStaleLoad == story = "stale" =>
+    /\ (n \in 3..5 => s.expanded = {"fold"} /\ s.selected = "fold")
+    /\ (n = 4 => s.rows = Folded4)
+    /\ (n = 5 => s.rows = Open4)
+SpotPanelLinkedJump == story = "linked" =>
+    /\ (n = 5 => s.selected = "jump5")
+    /\ (n = 6 => s.visible = Card("jump5", "loading", 1))
+    /\ (n = 9 => s.visible = Card("jump5", "found", 0) /\ s.cache["jump5"] = Card("jump5", "found", 0))
+    /\ (s.closed <=> n = 10) /\ (n = 10 => s.pasted = "jump5")
 SpotPanelDroppedJump == story = "drop" =>
     s.selected = <<"", "review", "fold", "jump2", "review">>[n + 1]
 
@@ -100,6 +112,11 @@ RejectWrongSteps ==
         ~Intent!Preview(s, Enter, [s EXCEPT !.target = "fold", !.visible = Card("fold", "unreachable", 0), !.expanded = {"fold"}]))
     /\ (story = "fold" /\ n = 2 => ~Intent!Fold(s, Enter, s))
     /\ (story = "fold" /\ n = 6 => ~Intent!Fold(s, Enter, [s EXCEPT !.selected = "review", !.expanded = {}]))
+    /\ (story = "fold" /\ n = 3 =>
+        ~Intent!Selection(s, <<"load", Folded4>>, [s EXCEPT !.rows = Folded4]))
+    /\ (story = "fold" /\ n = 6 => ~Intent!Reload(s, Enter, [Toggle(s) EXCEPT !.before = s.before]))
+    /\ (story = "stale" /\ n = 3 => ~Intent!Selection(s, <<"stale", Folded4>>, [s EXCEPT !.rows = Open4]))
+    /\ (story = "linked" /\ n = 9 => ~Intent!Exit(s, Paste, [s EXCEPT !.closed = TRUE]))
     /\ (story = "drop" /\ n = 3 =>
         ~Intent!Selection(s, Stories[story][4], [s EXCEPT !.rows = Folded5, !.selected = "jump5"]))
 =============================================================================

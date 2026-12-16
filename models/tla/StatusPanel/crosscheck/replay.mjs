@@ -1,13 +1,22 @@
 import { pinnedTools, temporary } from "../../../../packages/core/test/support/hermetic.ts";
 import "../../../../packages/core/test/support/setup.ts";
 import assert from "node:assert/strict";
-import { copyFile, mkdir, rename, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { setImmediate as turn } from "node:timers/promises";
 import atomic from "../../../../apps/atomic-extension/index.ts";
 import pi from "../../../../apps/pi-extension/index.ts";
 import { spawnProgramSync, thisNode } from "../../../../packages/core/src/program-launch.ts";
 import { tlaJar } from "../../../../packages/core/src/backends/tla/pins.ts";
+
+// The model names the lines of progressPanel it translates, and each line it tags src: is in view.ts as it stands.
+const model = await readFile(join(import.meta.dirname, "../StatusPanel.tla"), "utf8");
+const code = (await readFile(join(import.meta.dirname, "../../../../packages/core/src/progress/view.ts"), "utf8")).split("\n");
+const first = code.findIndex(line => line.startsWith("export function progressPanel(")) + 1;
+const last = code.findIndex((line, index) => index >= first && line === "}") + 1;
+assert.ok(first > 0 && last > first);
+assert.ok(model.includes(`progressPanel in packages/core/src/progress/view.ts:${first}-${last}.`), `StatusPanel.tla names other lines than view.ts:${first}-${last}`);
+for (const [, line] of model.matchAll(/\\\* src: (.*)$/gm)) assert.ok(code.some(text => text.includes(line)), `view.ts has no line ${line}`);
 
 const count = Number(process.env.PDD_CASES ?? 100);
 assert.ok(Number.isSafeInteger(count) && count >= 0);
@@ -18,7 +27,8 @@ const pick = choices => {
   return choices[(seed >>> 16) % choices.length];
 };
 const at = "2026-12-12T09:00:00.000Z";
-const markers = { first: "pk1234abcd", second: "pk1234abce", answer: "pk1234abcf" };
+// jump5 is the move back with a place. The contracts step holds its entry, so it links to the same place.
+const markers = { first: "pk1234abcd", second: "pk1234abce", answer: "pk1234abcf", jump5: "pk1234abd0" };
 const link = (agent, row) => `[chat, 12 Dec 09:00 UTC](pdd-chat:${markers[row]}?at=2026-12-12T09%3A00%3A00.000Z&${agent}=synthetic)`;
 const entry = row => ({ type: "message", message: { role: "toolResult", toolCallId: "r", toolName: "bash", content: [{ type: "text", text: `Chat mark: ${markers[row]}` }] } });
 const bytes = { up: "\x1b[A", down: "\x1b[B", enter: "\r", esc: "\x1b", p: "p", j: "j", k: "k", q: "q", g: "g" };
@@ -28,8 +38,6 @@ const labels = { old: "What it should do, and how to check it", plan: "Contracts
 const moves = n => Array.from({ length: n }, (_, k) => `jump${k + 1}`);
 const clock = jump => `09:${String(2 * Number(jump.slice(4))).padStart(2, "0")}`;
 const movesIn = rows => rows.filter(row => row.startsWith("jump")).length && Math.max(...rows.filter(row => row.startsWith("jump")).map(row => Number(row.slice(4))));
-// The rows a list of moves back shows: the three most recent, or every one once its fold is open.
-const shown = (rows, open) => rows.includes("fold") ? ["plan", "review", "fold", ...moves(movesIn(rows)).slice(open ? 0 : -3)] : rows;
 const nameOf = (line, below = "") => line.includes("back to the contracts")
   ? moves(5).find(jump => line.includes(clock(jump)) || below.includes(`${clock(jump)} UTC`))
   : line.includes("earlier move") ? "fold" : Object.keys(labels).find(name => line.includes(labels[name]));
@@ -43,7 +51,8 @@ async function record(cwd, agent, rows) {
   const [row] = rows;
   if (rows.includes("review")) {
     data.active = { kind: "plan", slug: "demo" };
-    const history = ["plan.spec", ...moves(movesIn(rows)).flatMap(() => ["plan.review", "plan.spec"])].map((step, k) => ({ step, at: `2026-12-12T09:${String(k).padStart(2, "0")}:00.000Z` }));
+    const chat = { at, marker: markers.jump5, sessions: [{ agent, session: "synthetic" }] };
+    const history = ["plan.spec", ...moves(movesIn(rows)).flatMap(() => ["plan.review", "plan.spec"])].map((step, k) => ({ step, at: `2026-12-12T09:${String(k).padStart(2, "0")}:00.000Z`, ...k === 10 ? { chat } : {} }));
     data.plans.push({ slug: "demo", step: "plan.spec", tries: { review: 0, attack: 0 }, backends: [], history });
     await writeFile(join(plans, "decisions.md"), "");
   } else if (row === "first" || row === "second") {
@@ -68,13 +77,13 @@ const handlers = { atomic: commands(atomic), pi: commands(pi) };
 process.env.TERM = "xterm-256color";
 process.env.LANG = "en_US.UTF-8";
 process.env.PI_CODING_AGENT_SESSION_DIR = temporary("panel-pi-");
-await writeFile(join(process.env.PI_CODING_AGENT_SESSION_DIR, "test_synthetic.jsonl"), `${JSON.stringify(entry("answer"))}\n`);
+await writeFile(join(process.env.PI_CODING_AGENT_SESSION_DIR, "test_synthetic.jsonl"), `${JSON.stringify(entry("answer"))}\n${JSON.stringify(entry("jump5"))}\n`);
 
 async function trace(agent, rows, script, view) {
   const cwd = temporary("panel-project-");
   await record(cwd, agent, rows);
-  let current = rows, open = false;
-  const reads = [], pastes = [], log = [];
+  let current = rows;
+  const reads = [], targets = [], pastes = [], log = [];
   let redraw = Promise.withResolvers(), start = Promise.withResolvers();
   let panel, closes = 0;
   const store = { load(session) {
@@ -97,6 +106,8 @@ async function trace(agent, rows, script, view) {
   };
   const ready = redraw.promise;
   const opened = handlers[agent][view]("", { cwd, hasUI: true, ui, sessionManager: { getSessionStore: () => store } });
+  // The contracts step of a list with jump5 is its own recording, with jump5's place.
+  const named = row => row === "plan" && current.includes("jump5") ? "contracts" : row;
   function observe() {
     assert.ok(closes <= 1 && pastes.length <= 1);
     const pasted = pastes.length ? Object.keys(markers).find(row => link(agent, row) === pastes[0]) : "";
@@ -115,32 +126,33 @@ async function trace(agent, rows, script, view) {
         assert.ok(text.includes("No verification in progress"), text);
         return ["", "", "none", false, pasted, shownView];
       }
-      const row = nameOf(pointer);
+      const row = named(nameOf(pointer));
       assert.ok(row, pointer);
-      return [["first", "second"].includes(row) ? "quick" : row, "", "none", false, pasted, shownView];
+      return [["first", "second"].includes(row) ? "quick" : row === "contracts" ? "plan" : row, "", "none", false, pasted, shownView];
     }
-    const row = nameOf(lines[1], lines[2]);
+    const row = named(nameOf(lines[1], lines[2]));
     assert.ok(row, text);
     const chat = text.includes("Reading the chat") ? "loading" : text.includes("this step") ? "found" : "unreachable";
-    if (chat === "found") assert.ok(text.includes(`Chat mark: ${markers[row]}`), text);
+    if (chat === "found") assert.ok(text.includes(`Chat mark: ${markers[row === "contracts" ? "jump5" : row]}`), text);
     if (chat === "unreachable") assert.match(text, /before pdd-kit kept links|doesn't hold this mark|isn't on this machine/);
     return ["", row, chat, false, pasted, ""];
   }
   const see = (kind, arg = 0) => log.push([[kind, arg], observe()]);
   try {
     await ready;
-    see("load", shown(rows, open));
+    see("load", rows);
     for (const action of script) {
       if (Array.isArray(action)) {
         const next = redraw.promise;
         current = action;
         await record(cwd, agent, action);
         await next;
-        see("load", shown(current, open));
+        see("load", current);
       } else if (action === "start") {
         await start.promise;
         log.push([["import", reads.length], []]);
         see("root", reads.length);
+        targets[reads.length - 1] = log.at(-1)[1][1];
       } else if (action === "restarted") {
         await start.promise;
         await turn();
@@ -161,7 +173,7 @@ async function trace(agent, rows, script, view) {
         see("import", 1);
       } else if (typeof action === "number") {
         const id = Math.abs(action);
-        reads[id - 1].resolve({ entries: action > 0 ? [entry("first")] : [] });
+        reads[id - 1].resolve({ entries: action > 0 ? [entry(targets[id - 1] ?? "first")] : [] });
         await turn();
         see(action > 0 ? "found" : "unreachable", id);
       } else if (action === "close") {
@@ -169,17 +181,19 @@ async function trace(agent, rows, script, view) {
           panel.handleInput(bytes.q);
           see("esc");
         }
-      } else if (action === "enter" && observe()[0] === "fold") {
-        // Enter on the fold opens or folds its moves back, and the reload it starts shows them.
+      } else if (action === "enter?" && current.includes("jump5") && ["plan", "jump5"].includes(observe()[0])) {
+        // Generated scripts open no linked row of a list with moves back: its read would finish at no chosen time.
+      } else if ((action === "enter" || action === "enter?") && observe()[0] === "fold") {
+        // Enter on the fold opens or folds its moves back. The model shows the record the reload it starts reads.
         const next = redraw.promise;
         panel.handleInput(bytes.enter);
         see("enter");
-        open = !open;
         await next;
-        see("load", shown(current, open));
+        see("load", current);
       } else {
-        panel.handleInput(bytes[action]);
-        see(names[action] ?? action);
+        const key = action === "enter?" ? "enter" : action;
+        panel.handleInput(bytes[key]);
+        see(names[key] ?? key);
       }
     }
     assert.equal(closes, 1);
@@ -192,7 +206,7 @@ async function trace(agent, rows, script, view) {
 
 const both = ["old", "plan"];
 const four = ["plan", "review", "fold", "jump2", "jump3", "jump4"];
-const five = ["plan", "review", "fold", "jump3", "jump4", "jump5"];
+const five = ["contracts", "review", "fold", "jump3", "jump4", "jump5"];
 const overlap = ["enter", "start", "esc", "enter", "start"];
 const edges = [
   ["atomic", ["first"], ["enter", "esc", "cancelled", "esc"]],
@@ -212,9 +226,12 @@ const edges = [
   ["pi", four, ["k", "j", "j", "enter", "g", "enter", "esc"], "graph"],
   ["atomic", ["first"], ["g", "g", "q"], "graph"],
   ["atomic", [], ["g", "g", "esc"], "graph"],
+  ["atomic", five, ["down", "down", "down", "down", "enter", "start", 1, "p"]],
+  ["pi", five, ["j", "j", "j", "j", "enter", "pi-result", "esc", "g", "enter", "p"], "graph"],
+  ["atomic", five, ["down", "enter", "j", "j", "j", "j", "j", "enter", "start", 1, "esc", "k", "k", "k", "k", "k", "k", "k", "enter", "esc", "q"]],
 ];
-const generated = Array.from({ length: count }, () => [pick(["atomic", "pi"]), pick([both, four]), [
-  ...Array.from({ length: 10 }, () => pick(["j", "k", "up", "down", "g", "enter"])), "enter", "p", "close",
+const generated = Array.from({ length: count }, () => [pick(["atomic", "pi"]), pick([both, four, five]), [
+  ...Array.from({ length: 10 }, () => pick(["j", "k", "up", "down", "g", "enter?"])), "enter?", "p", "close",
 ], pick(["checklist", "graph"])]);
 const logs = [], opened = [];
 for (const [agent, rows, script, view = "checklist"] of [...edges, ...generated]) {
