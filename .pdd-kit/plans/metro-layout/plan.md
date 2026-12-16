@@ -30,7 +30,7 @@
 
 # Entrypoints
 
-## 1. [`perRowChoice`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L20-L33)
+## 1. [`perRowChoice`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L20-L33)
 
 - **Description:** Gives choice j of how many stations a row holds: 8 down to 1 with 7 skipped, then 0.
 
@@ -39,7 +39,7 @@
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:20-24`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L20-L24)
+[`metro-rules.ts:20-24`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L20-L24)
 
 ```typescript
 //@ pure
@@ -51,7 +51,7 @@ export function perRowChoice(j: number): number {
 
 </details>
 
-## 2. [`stationsPerRow`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L40-L65)
+## 2. [`stationsPerRow`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L40-L65)
 
 - **Description:** Picks how many stations each row of the map holds: the first choice, most first, whose rows fit the width.
 
@@ -60,7 +60,7 @@ export function perRowChoice(j: number): number {
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:40-46`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L40-L46)
+[`metro-rules.ts:40-46`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L40-L46)
 
 ```typescript
 export function stationsPerRow(fits: boolean[]): number {
@@ -91,7 +91,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:40-46`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L40-L46)
+[`metro-rules.ts:40-46`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L40-L46)
 
 ```typescript
 export function stationsPerRow(fits: boolean[]): number {
@@ -103,7 +103,7 @@ export function stationsPerRow(fits: boolean[]): number {
   //@ ensures \result === 1 || exists(i: nat, i < fits.length && fits[i] && perRowChoice(i) === \result)
 ```
 
-[`metro-rules.ts:20-33`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L20-L33)
+[`metro-rules.ts:20-33`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L20-L33)
 
 ```typescript
 //@ pure
@@ -321,7 +321,7 @@ Scenario: past the last choice the table can't hold one station
 
 </details>
 
-## 3. [`rowLength`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L71-L77)
+## 3. [`rowLength`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L71-L77)
 
 - **Description:** Says how many stations the row that starts at a given station holds: a full row, or the stations left.
 
@@ -330,7 +330,7 @@ Scenario: past the last choice the table can't hold one station
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:71-75`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L71-L75)
+[`metro-rules.ts:71-75`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L71-L75)
 
 ```typescript
 export function rowLength(start: number, count: number, perRow: number): number {
@@ -356,7 +356,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:71-75`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L71-L75)
+[`metro-rules.ts:71-75`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L71-L75)
 
 ```typescript
 export function rowLength(start: number, count: number, perRow: number): number {
@@ -409,7 +409,7 @@ Scenario: reading the rows in snake order names the stations in milestone order,
 
 </details>
 
-## 4. [`runsLeft`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L80-L84)
+## 4. [`runsLeft`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L80-L84)
 
 - **Description:** Says whether a row of the map runs right to left, which every second row does.
 
@@ -418,7 +418,7 @@ Scenario: reading the rows in snake order names the stations in milestone order,
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:80-82`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L80-L82)
+[`metro-rules.ts:80-82`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L80-L82)
 
 ```typescript
 export function runsLeft(row: number): boolean {
@@ -442,7 +442,7 @@ flowchart TD
 
 **Formal spec**
 
-[`metro-rules.ts:80-82`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L80-L82)
+[`metro-rules.ts:80-82`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L80-L82)
 
 ```typescript
 export function runsLeft(row: number): boolean {
@@ -467,7 +467,7 @@ Scenario: the first row runs left to right and the second right to left
 
 </details>
 
-## 5. [`column`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L90-L94)
+## 5. [`column`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L90-L94)
 
 - **Description:** Gives the column of a station in its row, counted the way the row runs.
 
@@ -476,7 +476,7 @@ Scenario: the first row runs left to right and the second right to left
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:90-92`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L90-L92)
+[`metro-rules.ts:90-92`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L90-L92)
 
 ```typescript
 export function column(slot: number, perRow: number, leftward: boolean): number {
@@ -505,7 +505,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:90-92`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L90-L92)
+[`metro-rules.ts:90-92`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L90-L92)
 
 ```typescript
 export function column(slot: number, perRow: number, leftward: boolean): number {
@@ -569,7 +569,7 @@ Scenario: no label, note, tag, stub or line is drawn over another, and no line r
 
 </details>
 
-## 6. [`narrowMap`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L100-L104)
+## 6. [`narrowMap`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L100-L104)
 
 - **Description:** Says whether the map is too narrow for its margin and turns, so that every station stands at column 0.
 
@@ -578,7 +578,7 @@ Scenario: no label, note, tag, stub or line is drawn over another, and no line r
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:100-102`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L100-L102)
+[`metro-rules.ts:100-102`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L100-L102)
 
 ```typescript
 export function narrowMap(width: number): boolean {
@@ -604,7 +604,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:100-102`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L100-L102)
+[`metro-rules.ts:100-102`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L100-L102)
 
 ```typescript
 export function narrowMap(width: number): boolean {
@@ -669,7 +669,7 @@ Scenario: at the narrowest widths every station keeps its mark in a column the w
 
 </details>
 
-## 7. [`labelRoom`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L110-L116)
+## 7. [`labelRoom`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L110-L116)
 
 - **Description:** Gives how many columns a station's label, note or stage tag may use at a width.
 
@@ -678,7 +678,7 @@ Scenario: at the narrowest widths every station keeps its mark in a column the w
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:110-112`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L110-L112)
+[`metro-rules.ts:110-112`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L110-L112)
 
 ```typescript
 export function labelRoom(width: number): number {
@@ -706,7 +706,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:110-112`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L110-L112)
+[`metro-rules.ts:110-112`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L110-L112)
 
 ```typescript
 export function labelRoom(width: number): number {
@@ -783,7 +783,7 @@ Scenario: a label at 15 columns can't have a column less than the gap but one
 
 </details>
 
-## 8. [`stubRoom`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L122-L127)
+## 8. [`stubRoom`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L122-L127)
 
 - **Description:** Gives how many columns a stub or a "+N earlier" fold may use at a width.
 
@@ -792,7 +792,7 @@ Scenario: a label at 15 columns can't have a column less than the gap but one
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:122-124`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L122-L124)
+[`metro-rules.ts:122-124`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L122-L124)
 
 ```typescript
 export function stubRoom(width: number): number {
@@ -819,7 +819,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:122-124`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L122-L124)
+[`metro-rules.ts:122-124`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L122-L124)
 
 ```typescript
 export function stubRoom(width: number): number {
@@ -883,7 +883,7 @@ Scenario: a stub on a map 4 columns wide can't lose all its room
 
 </details>
 
-## 9. [`sharedEnd`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L133-L137)
+## 9. [`sharedEnd`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L133-L137)
 
 - **Description:** Gives where a text ends for the layout: past the wider of its Unicode and its ASCII form.
 
@@ -892,7 +892,7 @@ Scenario: a stub on a map 4 columns wide can't lose all its room
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:133-135`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L133-L135)
+[`metro-rules.ts:133-135`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L133-L135)
 
 ```typescript
 export function sharedEnd(x: number, unicode: number, ascii: number): number {
@@ -918,7 +918,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:133-135`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L133-L135)
+[`metro-rules.ts:133-135`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L133-L135)
 
 ```typescript
 export function sharedEnd(x: number, unicode: number, ascii: number): number {
@@ -984,7 +984,7 @@ Scenario: ASCII changes only the symbols: at every width both styles draw the sa
 
 </details>
 
-## 10. [`clearOfLeg`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L144-L148)
+## 10. [`clearOfLeg`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L144-L148)
 
 - **Description:** Gives where a stub's or a fold's text starts, so it doesn't cover a line that runs down from a move above it.
 
@@ -993,7 +993,7 @@ Scenario: ASCII changes only the symbols: at every width both styles draw the sa
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:144-146`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L144-L146)
+[`metro-rules.ts:144-146`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L144-L146)
 
 ```typescript
 export function clearOfLeg(start: number, width: number, leg: number): number {
@@ -1019,7 +1019,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:144-146`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L144-L146)
+[`metro-rules.ts:144-146`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L144-L146)
 
 ```typescript
 export function clearOfLeg(start: number, width: number, leg: number): number {
@@ -1128,7 +1128,7 @@ Scenario: no label, note, tag, stub or line is drawn over another, and no line r
 
 </details>
 
-## 11. [`turnColumn`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L154-L172)
+## 11. [`turnColumn`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L154-L172)
 
 - **Description:** Gives the column where the line turns between rows, one column past the widest text of the map.
 
@@ -1137,7 +1137,7 @@ Scenario: no label, note, tag, stub or line is drawn over another, and no line r
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:154-159`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L154-L159)
+[`metro-rules.ts:154-159`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L154-L159)
 
 ```typescript
 export function turnColumn(ends: number[]): number {
@@ -1164,7 +1164,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:154-159`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L154-L159)
+[`metro-rules.ts:154-159`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L154-L159)
 
 ```typescript
 export function turnColumn(ends: number[]): number {
@@ -1218,7 +1218,7 @@ Scenario: the turn can't touch the widest text
 
 </details>
 
-## 12. [`fitsWidth`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L175-L179)
+## 12. [`fitsWidth`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L175-L179)
 
 - **Description:** Says whether a map whose line turns at a given column fits the width.
 
@@ -1227,7 +1227,7 @@ Scenario: the turn can't touch the widest text
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:175-177`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L175-L177)
+[`metro-rules.ts:175-177`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L175-L177)
 
 ```typescript
 export function fitsWidth(turn: number, width: number): boolean {
@@ -1253,7 +1253,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:175-177`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L175-L177)
+[`metro-rules.ts:175-177`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L175-L177)
 
 ```typescript
 export function fitsWidth(turn: number, width: number): boolean {
@@ -1317,7 +1317,7 @@ Scenario: every line of the map fits its width, at every width from 1 to 120, in
 
 </details>
 
-## 13. [`turnAt`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L182-L187)
+## 13. [`turnAt`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L182-L187)
 
 - **Description:** Gives the column of the turn after a row: the right edge after a left-to-right row, else the left edge.
 
@@ -1326,7 +1326,7 @@ Scenario: every line of the map fits its width, at every width from 1 to 120, in
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:182-185`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L182-L185)
+[`metro-rules.ts:182-185`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L182-L185)
 
 ```typescript
 export function turnAt(row: number, turn: number): number {
@@ -1352,7 +1352,7 @@ flowchart TD
 
 **Formal spec**
 
-[`metro-rules.ts:182-185`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L182-L185)
+[`metro-rules.ts:182-185`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L182-L185)
 
 ```typescript
 export function turnAt(row: number, turn: number): number {
@@ -1417,7 +1417,7 @@ Scenario: the second row can't turn at the right edge
 
 </details>
 
-## 14. [`tagShowsCount`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L193-L197)
+## 14. [`tagShowsCount`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L193-L197)
 
 - **Description:** Says whether a stage tag has room to show its count as well as its mark and name.
 
@@ -1426,7 +1426,7 @@ Scenario: the second row can't turn at the right edge
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:193-195`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L193-L195)
+[`metro-rules.ts:193-195`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L193-L195)
 
 ```typescript
 export function tagShowsCount(x: number, bare: number, count: number, nextTag: number, turn: number): boolean {
@@ -1452,7 +1452,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:193-195`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L193-L195)
+[`metro-rules.ts:193-195`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L193-L195)
 
 ```typescript
 export function tagShowsCount(x: number, bare: number, count: number, nextTag: number, turn: number): boolean {
@@ -1505,7 +1505,7 @@ Scenario: a tag with room for its count can't drop it
 
 </details>
 
-## 15. [`trackLabelGap`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L204-L211)
+## 15. [`trackLabelGap`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L204-L211)
 
 - **Description:** Picks the gap between stations that holds a side track's label: the middle one.
 
@@ -1514,7 +1514,7 @@ Scenario: a tag with room for its count can't drop it
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:204-208`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L204-L208)
+[`metro-rules.ts:204-208`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L204-L208)
 
 ```typescript
 export function trackLabelGap(span: number): number {
@@ -1540,7 +1540,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:204-208`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L204-L208)
+[`metro-rules.ts:204-208`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L204-L208)
 
 ```typescript
 export function trackLabelGap(span: number): number {
@@ -1594,7 +1594,7 @@ Scenario: stacked side tracks on one row each run down to the stations they join
 
 </details>
 
-## 16. [`trackLabelWidth`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L214-L218)
+## 16. [`trackLabelWidth`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L214-L218)
 
 - **Description:** Gives how many columns of a side track's label show between its two corners.
 
@@ -1603,7 +1603,7 @@ Scenario: stacked side tracks on one row each run down to the stations they join
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:214-216`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L214-L216)
+[`metro-rules.ts:214-216`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L214-L216)
 
 ```typescript
 export function trackLabelWidth(a: number, b: number, label: number): number {
@@ -1629,7 +1629,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:214-216`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L214-L216)
+[`metro-rules.ts:214-216`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L214-L216)
 
 ```typescript
 export function trackLabelWidth(a: number, b: number, label: number): number {
@@ -1669,7 +1669,7 @@ Scenario: a side track's label longer than its gap shows 11 columns
 
 </details>
 
-## 17. [`trackLabelStart`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L224-L231)
+## 17. [`trackLabelStart`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L224-L231)
 
 - **Description:** Gives the column where a side track's label starts, centred between its corners.
 
@@ -1678,7 +1678,7 @@ Scenario: a side track's label longer than its gap shows 11 columns
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:224-228`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L224-L228)
+[`metro-rules.ts:224-228`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L224-L228)
 
 ```typescript
 export function trackLabelStart(a: number, spare: number): number {
@@ -1704,7 +1704,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:224-228`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L224-L228)
+[`metro-rules.ts:224-228`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L224-L228)
 
 ```typescript
 export function trackLabelStart(a: number, spare: number): number {
@@ -1774,7 +1774,7 @@ Scenario: a label with room to spare can't start at the corner's next column
 
 </details>
 
-## 18. [`cutKeep`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L237-L243)
+## 18. [`cutKeep`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L237-L243)
 
 - **Description:** Gives how many characters of a text a room keeps, leaving a column for the ellipsis when it cuts the text.
 
@@ -1783,7 +1783,7 @@ Scenario: a label with room to spare can't start at the corner's next column
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:237-240`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L237-L240)
+[`metro-rules.ts:237-240`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L237-L240)
 
 ```typescript
 export function cutKeep(length: number, room: number): number {
@@ -1810,7 +1810,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:237-240`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L237-L240)
+[`metro-rules.ts:237-240`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L237-L240)
 
 ```typescript
 export function cutKeep(length: number, room: number): number {
@@ -1862,7 +1862,7 @@ Scenario: a cut text can't keep nothing
 
 </details>
 
-## 19. [`shownWidth`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L246-L252)
+## 19. [`shownWidth`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L246-L252)
 
 - **Description:** Gives how many columns of a drawn row show at a width.
 
@@ -1871,7 +1871,7 @@ Scenario: a cut text can't keep nothing
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:246-249`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L246-L249)
+[`metro-rules.ts:246-249`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L246-L249)
 
 ```typescript
 export function shownWidth(natural: number, width: number): number {
@@ -1898,7 +1898,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:246-249`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L246-L249)
+[`metro-rules.ts:246-249`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L246-L249)
 
 ```typescript
 export function shownWidth(natural: number, width: number): number {
@@ -2178,15 +2178,15 @@ _Avoid_: mod
 ## Trusted Computing Base
 
 **lsc-translation** *(assumed)*:
-LemmaScript's translator writes Lean that means what the TypeScript means. Nothing checks this translation. The Node tests run the same tests on the TypeScript. → [`metro-rules.ts:21-252`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L21-L252)
+LemmaScript's translator writes Lean that means what the TypeScript means. Nothing checks this translation. The Node tests run the same tests on the TypeScript. → [`metro-rules.ts:21-252`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L21-L252)
 
 **Numbers are whole numbers** *(assumed)*:
-The proofs read each `number` as a whole number of any size. metro.ts passes whole numbers of columns, rows and stations, far below 2^53, and rows from 0 up, where JavaScript's `%` and the proof's agree. → [`metro-rules.ts:71-252`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L71-L252)
+The proofs read each `number` as a whole number of any size. metro.ts passes whole numbers of columns, rows and stations, far below 2^53, and rows from 0 up, where JavaScript's `%` and the proof's agree. → [`metro-rules.ts:71-252`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L71-L252)
 
 **Plain data** *(assumed)*:
-The arrays the rules read, **fits** and **ends**, are plain arrays of their declared types, with no getters, setters or proxies. The JavaScript standard library is unchanged. The checker checks this only inside metro-rules.ts. → [`metro-rules.ts:40-172`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro-rules.ts#L40-L172)
+The arrays the rules read, **fits** and **ends**, are plain arrays of their declared types, with no getters, setters or proxies. The JavaScript standard library is unchanged. The checker checks this only inside metro-rules.ts. → [`metro-rules.ts:40-172`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro-rules.ts#L40-L172)
 
 **The caller in metro.ts** *(assumed)*:
-`metroRows` cuts each **label**, **note** and **stage tag** to **labelRoom** and each **stub** and **fold** to **stubRoom**, through **cutKeep**. For each **perRowChoice**, it places the stations with **rowLength**, **runsLeft** and **column**, or at column 0 on a **narrow map**. It collects the **ends**, takes **turnColumn** and **fitsWidth**, and passes the results to **stationsPerRow**. It draws the turns at **turnAt**, the counts by **tagShowsCount**, and each **side track**'s label by **trackLabelGap**, **trackLabelWidth** and **trackLabelStart**. It cuts each line to **shownWidth**. It passes `trackLabelGap` a span of 1 or more and `trackLabelStart` a spare of 0 or more. It works out every text in both styles and reserves each one's **sharedEnd**. A tag shows its count only when both forms are whole and **tagShowsCount** allows it. It starts each **stub** and **fold** at **clearOfLeg** past every **leg** above it. It tries each **perRowChoice** until the choice is 0. Its canvas throws when a character would cover a different one, or a **leg** would run into text. `graphPanelRows` then catches the error in `drawnOrNothing` and shows the checklist in place of the graph. Tests draw the map at every width from 1 to 120 in both styles, and one test checks the checklist after a fault. → [`metro.ts:211-382`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro.ts#L211-L382), [`metro.ts:184-202`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro.ts#L184-L202), [`metro.ts:120-148`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro.ts#L120-L148), [`metro.ts:31-36`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/metro.ts#L31-L36), [`view.ts:318-324`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/view.ts#L318-L324), [`view.ts:366-367`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/src/progress/view.ts#L366-L367), [`progress-metro.test.ts:250-258`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/test/progress-metro.test.ts#L250-L258), [`progress-metro.test.ts:260-274`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/test/progress-metro.test.ts#L260-L274), [`progress-metro.test.ts:276-293`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/test/progress-metro.test.ts#L276-L293), [`progress-metro.test.ts:318-327`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/test/progress-metro.test.ts#L318-L327), [`progress-metro.test.ts:329-353`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/test/progress-metro.test.ts#L329-L353), [`progress-metro.test.ts:444-459`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/test/progress-metro.test.ts#L444-L459), [`progress-metro.test.ts:461-472`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/test/progress-metro.test.ts#L461-L472), [`progress-render.test.ts:406-420`](https://github.com/githubnext/pdd-kit/blob/b5b8fdb83f2c0decb3239d30dfd39d4d2d12266c/packages/core/test/progress-render.test.ts#L406-L420)
+`metroRows` cuts each **label**, **note** and **stage tag** to **labelRoom** and each **stub** and **fold** to **stubRoom**, through **cutKeep**. For each **perRowChoice**, it places the stations with **rowLength**, **runsLeft** and **column**, or at column 0 on a **narrow map**. It collects the **ends**, takes **turnColumn** and **fitsWidth**, and passes the results to **stationsPerRow**. It draws the turns at **turnAt**, the counts by **tagShowsCount**, and each **side track**'s label by **trackLabelGap**, **trackLabelWidth** and **trackLabelStart**. It cuts each line to **shownWidth**. It passes `trackLabelGap` a span of 1 or more and `trackLabelStart` a spare of 0 or more. It works out every text in both styles and reserves each one's **sharedEnd**. A tag shows its count only when both forms are whole and **tagShowsCount** allows it. It starts each **stub** and **fold** at **clearOfLeg** past every **leg** above it. It tries each **perRowChoice** until the choice is 0. Its canvas throws when a character would cover a different one, or a **leg** would run into text. `graphPanelRows` then catches the error in `drawnOrNothing` and shows the checklist in place of the graph. Tests draw the map at every width from 1 to 120 in both styles, and one test checks the checklist after a fault. → [`metro.ts:211-382`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro.ts#L211-L382), [`metro.ts:184-202`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro.ts#L184-L202), [`metro.ts:120-148`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro.ts#L120-L148), [`metro.ts:31-36`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/metro.ts#L31-L36), [`view.ts:318-324`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/view.ts#L318-L324), [`view.ts:366-367`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/src/progress/view.ts#L366-L367), [`progress-metro.test.ts:250-258`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/test/progress-metro.test.ts#L250-L258), [`progress-metro.test.ts:260-274`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/test/progress-metro.test.ts#L260-L274), [`progress-metro.test.ts:276-293`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/test/progress-metro.test.ts#L276-L293), [`progress-metro.test.ts:318-327`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/test/progress-metro.test.ts#L318-L327), [`progress-metro.test.ts:329-353`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/test/progress-metro.test.ts#L329-L353), [`progress-metro.test.ts:444-459`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/test/progress-metro.test.ts#L444-L459), [`progress-metro.test.ts:461-472`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/test/progress-metro.test.ts#L461-L472), [`progress-render.test.ts:407-421`](https://github.com/githubnext/pdd-kit/blob/aa38d2eefaf20d7af645ce0e66f10c0cc46b198c/packages/core/test/progress-render.test.ts#L407-L421)
 
 </details>

@@ -4,6 +4,8 @@ Status: draft
 
 Nobody has reviewed this plan's intent yet. The question "Does this plan match what you meant?" is still open, so the plan isn't ready to prove until someone answers it.
 
+Two independent reviewers never approved this unit in the same round. The fifth round was the unit's last allowed round, and both reviewers found one gap in it. The fix below is tested but not reviewed again. The panel's sixth round checks it as a fix.
+
 # Assumed decisions
 
 These calls were made while nobody could answer. Each one is an assumption you can override.
@@ -122,7 +124,16 @@ Two independent reviewers read the contracts and tried to break the chart again.
 
 ## Fifth review
 
-A fifth review round, the last one allowed, is under way. Its findings aren't in this plan yet.
+Both independent reviewers found the same gap in the drawing. The rules themselves held: both trust gates ended justified, and the second reviewer's comparison of `shapeIndex` and `wideFits` over 2,000 random cases found no difference. Each finding below is followed by its fix.
+
+- **A record with no history drew blocked and failed alike.** flow.ts took the stopped outcome from the last history entry of the security step. A record with an empty history, or one whose security entries end at `prove.attack`, gave no outcome. Its blocked and failed charts then drew both exits dotted and unmarked, in both styles. Only the Now line told them apart. Fix: `progressGroups` puts the plan's step, `blocked` or `failed`, on the stopped item as `ProgressItem.stop`, and flow.ts reads it there. The no-colour test now also draws a blocked and a failed record with no history, at every width from 1 to 120 in both styles, and checks that the two differ.
+- **`rowsBefore` has no clause past the heights' length.** The second reviewer noted that its contract says nothing when `n` is past the length of `heights`. `boxRow` requires `i` within the heights, so no caller reaches that case. It stays as it is.
+
+## After the fifth review
+
+- **Not reviewed again:** the fifth round was this unit's last allowed round, so no review round checks the fix. The panel's sixth round checks it as a fix.
+- **Tested:** on the pushed branch I ran the map's and the flow chart's drawing and rules tests with the panel's render tests: 152 of 152 passed.
+- **Not run for the fix:** the trust gate and mutation runs. The fix changes render.ts and flow.ts, outside flow-rules.ts, and its proofs are unchanged.
 
 # Where the spec and the code differ
 

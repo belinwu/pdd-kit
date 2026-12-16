@@ -4,6 +4,8 @@ Status: draft
 
 Nobody has reviewed this plan's intent yet. The question "Does this plan match what you meant?" is still open, so the plan isn't ready to prove until someone answers it.
 
+Both independent reviewers approved this unit in the same round, the fifth. The plan is reviewed, and it now waits on your intent review.
+
 # Assumed decisions
 
 These calls were made while nobody could answer. Each one is an assumption you can override.
@@ -112,11 +114,21 @@ Two independent reviewers read the contracts and tried to break the map again. T
 
 - **Trust gate:** `node bin/pdd-kit.mjs tool lemmascript trust packages/core/src/progress/metro-rules.ts packages/core/src/progress/metro-rules.test.ts` exits 0, with 81 functions proven and all 21 refuted tests refused.
 - **Node tests:** on the pushed branch I ran the map's and the flow chart's drawing and rules tests with the panel's render tests: 147 of 147 passed.
-- **Mutation, full runs:** pending. A run is under way.
+- **Spec mutation, full run:** all 30 mutants were killed.
+- **Code mutation, full run:** 55 of 60 mutants were killed. No input tells any of the 5 survivors apart from the code:
+  - `width > 0` to `width >= 0` in `labelRoom`: both give 0 at a width of 0.
+  - `>` to `>=` inside a maximum in `turnColumn`: both pick the same value when the two are equal.
+  - `<` to `<=` in `trackLabelWidth`: both branches give the same value at the boundary.
+  - `- 1` to `- 0` in `trackLabelWidth`: both give the same value at the boundary.
+  - The eighth flag of `spotFlagPastTheTable` changed: `stationsPerRow` ignores a flag past the table, so the answer stays 1.
 
 ## Fifth review
 
-A fifth review round, the last one allowed, is under way. Its findings aren't in this plan yet.
+Both independent reviewers approved the unit, and both attacks held. Nothing changed in metro-rules.ts or metro.ts after this round.
+
+- **The first reviewer** tried every input of ten flags, 1,024 in all, and `stationsPerRow` gave the expected positive row size for each, flags past the table included. In 6,696 drawings at widths 15 to 200, snake order visited all eight stations exactly once. Its sweep of every width found no overflow and no layout fault.
+- **The second reviewer** ran the trust gate, which ended justified. It checked every nine-flag input, 512 in all, and `perRowChoice` from 0 to 19. Its sweep drew 14 unusual runs at widths 1 to 200, in both styles, painted and plain, in the drawing, the panel and the CLI. It found no throw, overflow, style mismatch or lost selection.
+- **A note that changes no drawing, again:** the second reviewer repeated the fourth round's note on how metro.ts reads a cut stage tag. A stage name longer than 9 columns, such as "Verification", shows the effect. Plan, Prove and Ship never do, so it stays as it is.
 
 # Where the spec and the code differ
 
