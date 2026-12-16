@@ -8,7 +8,7 @@ import { test, type TestContext } from "node:test";
 
 import { applyClaim, emptyRecord, progressFile, type ProgressRecord } from "../src/progress/progress-record.ts";
 import { progressBar, progressChecklist, progressGroups, progressLine, progressNowNext, progressPercent, progressTitle, terminalStyle, type Tone } from "../src/progress/render.ts";
-import { panelRows, progressDisplay, progressViewAt } from "../src/progress/view.ts";
+import { graphPanelRows, panelRows, progressDisplay, progressViewAt } from "../src/progress/view.ts";
 import { eventually } from "./support/eventually.ts";
 
 const at = "2026-12-11T10:00:00.000Z";
@@ -160,6 +160,32 @@ test("the terminal decides the style: plain text off a terminal, no colour with 
   assert.equal(latin.ascii, true);
   assert.ok(latin.paint !== undefined, "an ASCII terminal still gets colour");
   assert.equal(terminalStyle({ TERM: "xterm", LANG: "C", LC_ALL: "C.UTF-8" }, true).ascii, undefined, "LC_ALL wins over LANG");
+});
+
+test("the graph names the selection wherever it is: setup and quick check rows keep the checklist's pointer at the top, and an answered question gets a row under the drawing", () => {
+  const words = (line: string) => line.replace(/[│]/g, "").trim().replace(/\s+/g, " ");
+  const pointed = (lines: string[]) => lines.filter(line => line.includes("▸")).map(words);
+  const record = reviewing();
+  const content = { heading: progressTitle(record), ...progressNowNext(record, { verus: "Verus" }), groups: progressGroups(record, { verus: "Verus" }), decisions: [{ title: "Mode", text: "fast" }] };
+  const named = (selected: string) => pointed(graphPanelRows(content, 100, plainHost, selected, "metro"));
+  assert.deepEqual(named("setup:verus"), ["▸ ✓ Verus done"]);
+  assert.deepEqual(named("plan:refunds:2"), ["▸ ● Reviewers agree with the contracts now, try 2 of 5"]);
+  assert.deepEqual(named("decision:0:Mode"), ["▸ Mode"]);
+  for (const selected of ["setup:verus", "plan:refunds:2", "decision:0:Mode"]) {
+    assert.deepEqual(named(selected), pointed(panelRows(content, 100, plainHost, selected)), `the graph names ${selected} as the checklist does`);
+  }
+  const quick: ProgressRecord = { version: 1, setup: [], plans: [], active: { kind: "quick" }, quick: { step: "quick.checking", at, note: "first" } };
+  assert.deepEqual(pointed(graphPanelRows({ ...progressNowNext(quick), groups: progressGroups(quick) }, 100, plainHost, "quick", "metro")), ["▸ ● first now"]);
+});
+
+test("an open fold says how many earlier moves back it folds again, in the singular for one", () => {
+  const history = (moves: number) => [{ step: "plan.spec" as const, at }, ...Array.from({ length: moves }, () => [{ step: "plan.review" as const, at }, { step: "plan.spec" as const, at }]).flat()];
+  const fold = (moves: number, open: boolean) => progressGroups(planAt("refunds", "plan.spec", { history: history(moves) }), {}, { expanded: new Set(open ? ["plan:refunds:fold:2"] : []) })
+    .flatMap(group => group.items).filter(item => item.folded !== undefined).map(item => item.label);
+  assert.deepEqual(fold(4, false), ["1 earlier move back"]);
+  assert.deepEqual(fold(4, true), ["fold the earlier move back"]);
+  assert.deepEqual(fold(5, false), ["2 earlier moves back"]);
+  assert.deepEqual(fold(5, true), ["fold the 2 earlier moves back"]);
 });
 
 test("the panel boxes now, next, the stages and the footnote under a title with the plan and how far it is, and the cue to close it in its bottom edge", () => {

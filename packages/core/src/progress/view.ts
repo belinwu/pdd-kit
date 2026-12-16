@@ -320,9 +320,17 @@ function selectedRow(groups: readonly ProgressGroup[], selected: string | undefi
   return pointed(rows.map(row => ({ ...row, open: { kind: "step", key: item.key!, label: item.label, entries: item.entries ?? [] } })), selected, style).map(row => ({ ...row, left: row.left.map((span, index) => index === 0 ? span : span.text === "    " ? { text: "" } : span) }));
 }
 
+/** The selected answered question, named as the checklist names it, after the checklist's pointer: `▸ Mode`. */
+function selectedDecision(decisions: readonly Decision[] | undefined, selected: string | undefined, style: RenderStyle): ChecklistRow[] {
+  if (decisions === undefined) return [];
+  const rows = checklistRows({ groups: [], links: true, decisions }, style).filter(row => row.kind === "decision" && row.open?.key === selected);
+  return pointed(rows.map(row => ({ ...row, link: undefined })), selected, style);
+}
+
 /**
  * The progress as a graph, in the same box as the checklist: the same title, Now and Next, Set up and the record note,
- * with `drawing` in place of the plan's stages, and below it the selected item in the checklist's own words.
+ * with `drawing` in place of the plan's stages, and below it the selected item in the checklist's own words. A selected
+ * setup or quick check row keeps the checklist's pointer at the top instead, and a selected answered question is named below.
  */
 export function graphPanelRows(content: PanelContent, width: number, host: BoxHost, selected: string | undefined, drawing: Drawing): string[] {
   const style = styleOf(host);
@@ -331,12 +339,13 @@ export function graphPanelRows(content: PanelContent, width: number, host: BoxHo
   const otherGroups = content.groups.filter(group => !planGroups.includes(group));
   const heading = `PDD Kit${content.heading === undefined ? "" : ` · ${content.heading}`}`;
   const inner = Math.max(1, width - 4);
-  const top = [...plansRow(content, style), ...checklistRows({ now: content.now, ...content.nowTone === undefined ? {} : { nowTone: content.nowTone }, next: content.next, groups: otherGroups }, style)];
+  const topRows = checklistRows({ now: content.now, ...content.nowTone === undefined ? {} : { nowTone: content.nowTone }, next: content.next, groups: otherGroups, links: true }, style);
+  const top = [...plansRow(content, style), ...pointed(topRows.map(row => ({ ...row, link: undefined })), selected, style)];
   const topLines = layoutRows(top, style, inner);
   const drawn = planGroups.length === 0 ? [] : graphDrawings[drawing]({ groups: planGroups, ...selected === undefined ? {} : { selected } }, inner, style);
   const paintSpan = (span: Span) => span.tone === undefined || host.paint === undefined ? span.text : host.paint(span.tone, span.text);
   const drawnLines = drawn.map(row => row.map(paintSpan).join(""));
-  const bottom = [...selectedRow(planGroups, selected, style), ...planGroups.length === 0 ? [] : [{ kind: "gap" as const, left: [] }, { kind: "note" as const, left: [{ text: recordFootnote, tone: "muted" as const }] }]];
+  const bottom = [...selectedRow(planGroups, selected, style), ...selectedDecision(content.decisions, selected, style), ...planGroups.length === 0 ? [] : [{ kind: "gap" as const, left: [] }, { kind: "note" as const, left: [{ text: recordFootnote, tone: "muted" as const }] }]];
   const natural = Math.max(host.measure(heading) + 4, ...layoutRows(top.filter(row => row.kind !== "note"), plain).map(line => host.measure(line)), ...drawn.map(row => row.reduce((sum, span) => sum + host.measure(span.text), 0)));
   const room = Math.max(1, Math.min(natural, inner));
   const lines = [...topLines, ...topLines.length > 0 && drawnLines.length > 0 ? [""] : [], ...drawnLines, ...drawnLines.length > 0 ? [""] : [], ...layoutRows(bottom, style, room)];

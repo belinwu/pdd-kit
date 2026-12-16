@@ -329,7 +329,7 @@ function moveItems(slug: string, entries: readonly HistoryEntry[], ms: number[],
   const shown = open ? moves : moves.filter(k => k >= start);
   const fold: ProgressItem[] = older.length === 0 ? [] : [{
     status: "done", mark: "✓", folded: older.length,
-    label: open ? `fold the ${older.length} earlier moves back` : `${older.length} earlier move${older.length === 1 ? "" : "s"} back`,
+    label: open ? older.length === 1 ? "fold the earlier move back" : `fold the ${older.length} earlier moves back` : `${older.length} earlier move${older.length === 1 ? "" : "s"} back`,
     ...entriesOf(older.map(k => entries[k]!), foldKey),
   }];
   return [...fold, ...shown.map(k => ({ status: "done" as const, mark: "✓" as const, label: `back to the ${milestoneShortNames[ms[k]!]}`, jump: { from: index, to: ms[k]!, at: entries[k]!.at }, ...entriesOf([entries[k]!], `plan:${slug}:jump:${k}`) }))];

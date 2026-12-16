@@ -210,7 +210,7 @@ test("the panel's pointer moves over the steps that open, Enter opens a step's c
   await next;
   const list = panel.render(90);
   assert.ok(list.some(line => line.includes("▸ ● Contracts written and checked") && line.includes("now · chat")), list.join("\n"));
-  assert.ok(list.at(-1)!.includes(panelCues.list.join(" · ")));
+  assert.ok(list.at(-1)!.includes(panelCues.checklist.join(" · ")), list.at(-1));
   assert.equal(panel.handleInput("\x1b[A"), true);
   assert.ok(panel.render(90).some(line => line.includes("▸ ✓ What it should do, and how to check it")));
   assert.equal(panel.handleInput("\x1b[B"), true);

@@ -111,8 +111,8 @@ async function trace(agent, rows, script, view) {
       assert.ok(cues.includes("g graph") || cues.includes("g checklist") || text.includes("No verification in progress"), text);
       const pointer = lines.find(line => line.includes("▸"));
       if (pointer === undefined) {
-        // The graph names only a Plan, Prove or Ship item under its drawing, so a selected answer or quick check has no row.
-        assert.ok(shownView === "graph" || text.includes("No verification in progress"), text);
+        // Only a panel with nothing to choose has no pointer: the checklist says so, and the graph's box is empty.
+        assert.ok(shownView === "graph" ? lines.length === 2 : text.includes("No verification in progress"), text);
         return ["", "", "none", false, pasted, shownView];
       }
       const row = nameOf(pointer);

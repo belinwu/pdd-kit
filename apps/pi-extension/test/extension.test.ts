@@ -163,6 +163,41 @@ describe("PDD Kit for Pi", () => {
     await result;
   });
 
+  test("/pdd-graph opens the same panel on the graph, g switches it to the checklist with the same step chosen, and Esc closes it", async () => {
+    const project = join(scratch, "progress-project-graph");
+    await mkdir(join(project, ".pdd-kit", "state"), { recursive: true });
+    await writeFile(join(project, ".pdd-kit", "state", "progress.json"), JSON.stringify({ version: 1, setup: [], active: { kind: "plan", slug: "refunds" }, plans: [{ slug: "refunds", step: "plan.spec", tries: { review: 0, attack: 0 }, backends: [], history: [{ step: "plan.spec", at: "2026-12-11T10:00:00.000Z" }] }] }));
+    let rendered: () => void = () => {};
+    const ready = new Promise<void>(done => void (rendered = done));
+    let options: any;
+    let panel: any;
+    let result: Promise<unknown> | undefined;
+    const ui = {
+      custom: (factory: any, given: any) => {
+        options = given;
+        result = new Promise(done => {
+          panel = factory({ requestRender: () => rendered() }, { fg: (_color: string, text: string) => text, bold: (text: string) => text }, {}, done);
+        });
+        return result;
+      },
+    };
+    const opened = loadExtension().commands.get("pdd-graph").handler("", { cwd: project, hasUI: true, ui });
+    await ready;
+    assert.equal(options.overlay, true);
+    const chosen = (lines: string[]) => lines.filter(line => line.includes("▸")).map(line => line.replace(/^│ | *│$/g, "").replace(/ +/g, " "));
+    const graph: string[] = panel.render(100);
+    assert.match(graph.at(-1)!, /^╰─ ↑↓ choose · Enter open · g checklist · Esc close ─+╯$/);
+    assert.ok(graph.some(line => line.includes("intent") && line.includes("contracts") && line.includes("reviewers")), `the graph names each station: ${graph.join("\n")}`);
+    assert.deepEqual(chosen(graph), ["▸ ● Contracts written and checked now"]);
+    assert.equal(panel.handleInput("g"), true);
+    const checklist: string[] = panel.render(100);
+    assert.match(checklist.at(-1)!, /^╰─ ↑↓ choose · Enter open · g graph · Esc close ─+╯$/);
+    assert.deepEqual(chosen(checklist), ["▸ ● Contracts written and checked now"]);
+    assert.equal(panel.handleInput("\x1b"), true);
+    await opened;
+    await result;
+  });
+
   test("when the run waits on the person, the footer paints that phrase alone in the theme's warning colour and bold, and q closes the panel", async () => {
     const project = join(scratch, "progress-project-waiting");
     await mkdir(join(project, ".pdd-kit", "state"), { recursive: true });

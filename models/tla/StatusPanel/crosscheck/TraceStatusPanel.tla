@@ -2,11 +2,10 @@
 EXTENDS StatusPanel, Recorded
 VARIABLES run, n
 
-Unnamed(p) == p.view = "graph" /\ p.selected \in {"quick", "answer"}
 Observe(p) ==
     IF p.closed THEN <<"", "", "", TRUE, p.pasted, "">>
     ELSE IF p.target # "" THEN <<"", p.visible.card, p.visible.chat, FALSE, p.pasted, "">>
-    ELSE <<IF Unnamed(p) THEN "" ELSE p.selected, p.visible.card, p.visible.chat, FALSE, p.pasted, p.view>>
+    ELSE <<p.selected, p.visible.card, p.visible.chat, FALSE, p.pasted, p.view>>
 
 Start == Init /\ run \in DOMAIN Traces /\ s.view = Opened[run] /\ n = 0
 Advance ==
