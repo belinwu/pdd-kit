@@ -235,7 +235,7 @@ lean_lib McpProtocolRules where
 -- src/progress/metro-rules.ts and its tests
 lean_lib MetroRules where
   srcDir := "src/progress"
-  roots := #[`«metro-rules.types», `«metro-rules.def», `«metro-rules.spec», `«metro-rules.proof», `«metro-rules.test.def»]
+  roots := #[`«metro-rules.types», `«metro-rules.def», `«metro-rules.spec», `«metro-rules.proof», `«metro-rules.test.types», `«metro-rules.test.def», `«metro-rules.test.proof»]
 
 -- src/workflows/lib/mutant-rules.ts and its tests
 lean_lib MutantRules where

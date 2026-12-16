@@ -2,6 +2,9 @@
  * The metro map's layout rules, on plain numbers, proven with LemmaScript: how many stations a row holds, which way
  * each row runs, the column of each station, where the line turns, how much room a label, note, tag or stub has, and
  * where a side track's label sits. metro.ts draws the map and asks these rules for every one of those decisions.
+ *
+ * The contracts of the rules that metro-rules.test.ts proves through name only their parameters and numbers, since
+ * lsc carries no constant of this file into another file's Lean: 12 is the gap and 2 the margin.
  */
 
 /** The columns from one station to the next on a row. A label or a note may use all of them but one. */
@@ -73,16 +76,10 @@ export function rowLength(start: number, count: number, perRow: number): number 
 
 /** Whether row `row` runs right to left: every second row does, so the line snakes down the map. */
 export function runsLeft(row: number): boolean {
-  //@ type row nat
+  //@ requires row >= 0
   // Rows alternate: the first runs left to right, the next right to left
   //@ ensures \result <==> row % 2 === 1
   return row % 2 === 1;
-}
-
-/** The column of slot `slot` of a row of `perRow` stations, counting slots in the order the line runs. */
-//@ pure
-export function slotColumn(slot: number, perRow: number, leftward: boolean): number {
-  return leftward ? margin + gap * (perRow - 1 - slot) : margin + gap * slot;
 }
 
 /**
@@ -92,33 +89,49 @@ export function slotColumn(slot: number, perRow: number, leftward: boolean): num
 export function column(slot: number, perRow: number, leftward: boolean): number {
   //@ requires slot >= 0 && slot < perRow
   // Each station's column follows the way its row runs
-  //@ ensures \result === slotColumn(slot, perRow, leftward)
-  //@ ensures \result >= margin && \result <= margin + gap * (perRow - 1)
+  //@ ensures \result === (leftward ? 2 + 12 * (perRow - 1 - slot) : 2 + 12 * slot)
+  //@ ensures \result >= 2 && \result <= 2 + 12 * (perRow - 1)
   // No two labels, notes or tags of one row overlap: stations stand a gap apart
-  //@ ensures forall(k, k >= 0 && k < perRow && k !== slot ==> slotColumn(k, perRow, leftward) >= \result + gap || slotColumn(k, perRow, leftward) + gap <= \result)
-  return slotColumn(slot, perRow, leftward);
+  //@ ensures forall(k, k >= 0 && k < perRow && k !== slot ==> (leftward ? 2 + 12 * (perRow - 1 - k) : 2 + 12 * k) >= \result + 12 || (leftward ? 2 + 12 * (perRow - 1 - k) : 2 + 12 * k) + 12 <= \result)
+  return leftward ? margin + gap * (perRow - 1 - slot) : margin + gap * slot;
+}
+
+/**
+ * Whether a map at `width` columns is too narrow for one station a row with its margin and turns: it then stands each
+ * station at column 0 and draws no turns, so every station's mark stays in a visible column.
+ */
+export function narrowMap(width: number): boolean {
+  // At the narrowest widths every station's mark stays visible
+  //@ ensures \result <==> width < 5
+  return width < margin + 3;
 }
 
 /**
  * How many columns a station's label, note or stage tag may use at a width: a column less than the gap, so it ends
- * before the next station, and little enough that one station a row still fits.
+ * before the next station, and little enough that one station a row still fits. A narrow map gives the whole width.
  */
 export function labelRoom(width: number): number {
-  //@ ensures \result >= 0 && \result <= gap - 1
-  //@ ensures \result === 0 || margin + \result + 2 <= width
-  //@ ensures width >= margin + gap + 1 ==> \result === gap - 1
+  // A label, note or tag ends before the next station, and one station a row still fits
+  //@ ensures \result === (width >= 15 ? 11 : (width >= 5 ? width - 4 : (width > 0 ? width : 0)))
+  //@ ensures \result >= 0 && \result <= 11
+  //@ ensures width >= 5 ==> \result + 4 <= width
+  //@ ensures width >= 1 ==> \result >= 1
   if (width - margin - 2 >= gap - 1) return gap - 1;
-  return width - margin - 2 > 0 ? width - margin - 2 : 0;
+  if (width >= margin + 3) return width - margin - 2;
+  return width > 0 ? width : 0;
 }
 
 /**
  * How many columns a stub or a "+N earlier" fold may use at a width. Each sits on a line of its own above its station,
- * so it may pass the next station, but one station a row still fits.
+ * so it may pass the next station, but one station a row still fits. A narrow map gives the whole width.
  */
 export function stubRoom(width: number): number {
-  //@ ensures \result >= 0
-  //@ ensures \result === 0 || margin + \result + 2 <= width
-  return width - margin - 2 > 0 ? width - margin - 2 : 0;
+  // A stub ends before the turn when one station a row fits
+  //@ ensures \result === (width >= 5 ? width - 4 : (width > 0 ? width : 0))
+  //@ ensures width >= 5 ==> \result + 4 <= width
+  //@ ensures width >= 1 ==> \result >= 1
+  if (width >= margin + 3) return width - margin - 2;
+  return width > 0 ? width : 0;
 }
 
 /** The widest of the first `n` text ends: the column just after the last character of the widest text. */
@@ -162,7 +175,7 @@ export function fitsWidth(turn: number, width: number): boolean {
 
 /** The column of the turn after row `row`: at the right edge after a row that runs left to right, else at the left. */
 export function turnAt(row: number, turn: number): number {
-  //@ type row nat
+  //@ requires row >= 0
   // The line turns down at the end of each row, where the row's run ends
   //@ ensures row % 2 === 0 ==> \result === turn
   //@ ensures row % 2 === 1 ==> \result === 0
@@ -179,6 +192,19 @@ export function tagShowsCount(x: number, bare: number, count: number, nextTag: n
   return x + bare + count < nextTag && x + bare + count < turn;
 }
 
+/**
+ * Which gap of a side track `span` gaps long holds its label, counted from its left corner: the middle one. Every
+ * line that runs down from the track or from a track above it runs down a station's column, never through a gap, so
+ * no line crosses the label.
+ */
+export function trackLabelGap(span: number): number {
+  //@ requires span >= 1
+  // A side track's label sits in one gap between two stations, so no line down to a station crosses it
+  //@ ensures \result >= 0 && \result + 1 <= span
+  //@ ensures \result <= span - 1 - \result && span - 1 - \result <= \result + 1
+  return Math.floor((span - 1) / 2);
+}
+
 /** How many columns of a side track's label show between its corners at columns `a` and `b`. */
 export function trackLabelWidth(a: number, b: number, label: number): number {
   //@ requires a < b && label >= 0
@@ -193,7 +219,7 @@ export function trackLabelWidth(a: number, b: number, label: number): number {
  * `spare` the columns between the corners that the label leaves empty.
  */
 export function trackLabelStart(a: number, spare: number): number {
-  //@ type spare nat
+  //@ requires spare >= 0
   // A side track's label stays between its corners, centred, with at most one column more on its right than on its left
   //@ ensures \result > a && \result - a - 1 <= spare
   //@ ensures (\result - a - 1) <= spare - (\result - a - 1) && spare - (\result - a - 1) <= (\result - a - 1) + 1
@@ -207,9 +233,9 @@ export function trackLabelStart(a: number, spare: number): number {
 export function cutKeep(length: number, room: number): number {
   //@ requires length >= 0
   // A cut text and its ellipsis stay within their room
-  //@ ensures \result >= 0 && \result <= length
   //@ ensures length <= room ==> \result === length
-  //@ ensures length > room ==> (\result + 1 <= room || (room <= 0 && \result === 0))
+  //@ ensures length > room ==> \result === (room > 1 ? room - 1 : 0)
+  //@ ensures \result >= 0 && \result <= length
   if (length <= room) return length;
   return room > 1 ? room - 1 : 0;
 }
@@ -218,14 +244,15 @@ export function cutKeep(length: number, room: number): number {
 export function shownWidth(natural: number, width: number): number {
   //@ requires natural >= 0
   // No row is wider than the width
-  //@ ensures \result >= 0 && \result <= natural
-  //@ ensures width >= 0 ==> \result <= width
   //@ ensures natural <= width ==> \result === natural
+  //@ ensures natural > width ==> \result === (width > 0 ? width : 0)
+  //@ ensures \result >= 0 && \result <= natural && (width >= 0 ==> \result <= width)
   if (natural <= width) return natural;
   return width > 0 ? width : 0;
 }
 
-// The proof tests of these rules live here: their contracts name the helpers above, which lsc carries only within this file.
+// The proof tests of stationsPerRow and turnColumn live here: their contracts name perRowChoice and widestEnd, which
+// lsc carries only within this file. metro-rules.test.ts holds the others.
 
 // pdd_spot: All eight stations share one row when eight fit.
 //@ ensures \result === 8
@@ -255,45 +282,9 @@ export function spotNothingFits(): number {
   return stationsPerRow(fits);
 }
 
-// pdd_spot: The second station of a right-to-left row of four stands at column 26.
-//@ ensures \result === 26
-export function spotLeftwardColumn(): number {
-  return column(1, 4, true);
-}
-
-// pdd_spot: With three a row, the row starting at the seventh of eight stations holds the last two.
-//@ ensures \result === 2
-export function spotShortLastRow(): number {
-  return rowLength(6, 8, 3);
-}
-
-// pdd_spot: A row that runs left to right turns at the right edge, and the next turns at the left edge.
-//@ ensures \result === 47
-export function spotTurnAtRight(): number {
-  return turnAt(2, 47) + turnAt(3, 47);
-}
-
 // pdd_spot: The line turns one blank column past the widest text.
 //@ ensures \result === 47
 export function spotTurnPastWidest(): number {
   const ends = [10, 46, 35, 22];
   return turnColumn(ends);
-}
-
-// pdd_spot: A side track's label between columns 14 and 26 starts at column 16.
-//@ ensures \result === 16
-export function spotTrackLabelCentred(): number {
-  return trackLabelStart(14, 2);
-}
-
-// pdd_spot: A label at 10 columns of width has 6 columns of room.
-//@ ensures \result === 6
-export function spotNarrowLabelRoom(): number {
-  return labelRoom(10);
-}
-
-// pdd_spot: A stage tag drops its count when the count would reach the turn.
-//@ ensures \result === false
-export function spotTagDropsCount(): boolean {
-  return tagShowsCount(26, 7, 13, 99, 46);
 }

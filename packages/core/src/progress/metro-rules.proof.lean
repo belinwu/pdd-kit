@@ -24,20 +24,21 @@ prove_correct runsLeft by
   velvet_vcgen [runsLeft] with (expose_names; try finish)
   all_goals (unfold Pure.runsLeft; simp)
 
-prove_correct slotColumn by
-  velvet_vcgen [slotColumn] with finish
-
 prove_correct column by
   velvet_vcgen [column] with (expose_names; try finish)
-  all_goals (unfold Pure.column Pure.slotColumn margin gap at *; split <;> omega)
+  all_goals (unfold Pure.column margin gap at *; split <;> (try intro k hk1 hk2 hk3) <;> omega)
+
+prove_correct narrowMap by
+  velvet_vcgen [narrowMap] with (expose_names; try finish)
+  all_goals (unfold Pure.narrowMap margin; simp)
 
 prove_correct labelRoom by
   velvet_vcgen [labelRoom] with (expose_names; try finish)
-  all_goals (unfold Pure.labelRoom margin gap; split_ifs <;> omega)
+  all_goals (unfold Pure.labelRoom margin gap at *; split_ifs <;> omega)
 
 prove_correct stubRoom by
   velvet_vcgen [stubRoom] with (expose_names; try finish)
-  all_goals (unfold Pure.stubRoom margin; split_ifs <;> omega)
+  all_goals (unfold Pure.stubRoom margin at *; split_ifs <;> omega)
 
 prove_correct widestEnd by
   velvet_vcgen [widestEnd] with finish
@@ -54,11 +55,15 @@ prove_correct fitsWidth by
 
 prove_correct turnAt by
   velvet_vcgen [turnAt] with (expose_names; try finish)
-  all_goals (unfold Pure.turnAt; split_ifs <;> omega)
+  all_goals (unfold Pure.turnAt at *; split_ifs <;> simp_all)
 
 prove_correct tagShowsCount by
   velvet_vcgen [tagShowsCount] with (expose_names; try finish)
   all_goals (unfold Pure.tagShowsCount; simp)
+
+prove_correct trackLabelGap by
+  velvet_vcgen [trackLabelGap] with (expose_names; try finish)
+  all_goals (unfold Pure.trackLabelGap at *; omega)
 
 prove_correct trackLabelWidth by
   velvet_vcgen [trackLabelWidth] with (expose_names; try finish)
@@ -66,7 +71,7 @@ prove_correct trackLabelWidth by
 
 prove_correct trackLabelStart by
   velvet_vcgen [trackLabelStart] with (expose_names; try finish)
-  all_goals (have h := trackLabelStart_facts a spare; first | exact h.1 | exact h.2.1 | exact h.2.2.1 | exact h.2.2.2 | omega)
+  all_goals (unfold Pure.trackLabelStart at *; omega)
 
 prove_correct cutKeep by
   velvet_vcgen [cutKeep] with (expose_names; try finish)
@@ -152,18 +157,6 @@ prove_correct spotNothingFits by
          rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
            simp [perRowChoice_eq, perRowChoices] at hf hc h0 h1 h2 h3 h4 h5 h6 <;> omega)
 
-prove_correct spotLeftwardColumn by
-  velvet_vcgen [spotLeftwardColumn] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotLeftwardColumn, Pure.column, Pure.slotColumn, margin, gap]; decide)
-
-prove_correct spotShortLastRow by
-  velvet_vcgen [spotShortLastRow] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotShortLastRow, Pure.rowLength]; decide)
-
-prove_correct spotTurnAtRight by
-  velvet_vcgen [spotTurnAtRight] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotTurnAtRight, Pure.turnAt]; decide)
-
 prove_correct spotTurnPastWidest by
   velvet_vcgen [spotTurnPastWidest] with (expose_names; try finish)
   all_goals first
@@ -173,15 +166,3 @@ prove_correct spotTurnPastWidest by
        rw [widestEnd_succ _ 3 (by decide), widestEnd_succ _ 2 (by decide), widestEnd_succ _ 1 (by decide),
          widestEnd_succ _ 0 (by decide), widestEnd_zero]
        decide)
-
-prove_correct spotTrackLabelCentred by
-  velvet_vcgen [spotTrackLabelCentred] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotTrackLabelCentred, Pure.trackLabelStart]; decide)
-
-prove_correct spotNarrowLabelRoom by
-  velvet_vcgen [spotNarrowLabelRoom] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotNarrowLabelRoom, Pure.labelRoom, margin, gap]; decide)
-
-prove_correct spotTagDropsCount by
-  velvet_vcgen [spotTagDropsCount] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotTagDropsCount, Pure.tagShowsCount]; decide)

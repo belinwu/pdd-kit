@@ -26,32 +26,38 @@ def rowLength (start : Int) (count : Int) (perRow : Int) : Int :=
   else
     perRow
 
-def runsLeft (row : Nat) : Bool :=
-  row % 2 = 1
+def runsLeft (row : Int) : Bool :=
+  Int.tmod row 2 = 1
 
-def slotColumn (slot : Int) (perRow : Int) (leftward : Bool) : Int :=
+def column (slot : Int) (perRow : Int) (leftward : Bool) : Int :=
   if leftward then
     margin + gap * (perRow - 1 - slot)
   else
     margin + gap * slot
 
-def column (slot : Int) (perRow : Int) (leftward : Bool) : Int :=
-  slotColumn slot perRow leftward
+def narrowMap (width : Int) : Bool :=
+  width < margin + 3
 
 def labelRoom (width : Int) : Int :=
   if width - margin - 2 ≥ gap - 1 then
     gap - 1
   else
-    if width - margin - 2 > 0 then
+    if width ≥ margin + 3 then
       width - margin - 2
     else
-      0
+      if width > 0 then
+        width
+      else
+        0
 
 def stubRoom (width : Int) : Int :=
-  if width - margin - 2 > 0 then
+  if width ≥ margin + 3 then
     width - margin - 2
   else
-    0
+    if width > 0 then
+      width
+    else
+      0
 
 def widestEnd (ends : Array Int) (n : Nat) : Int :=
   if n = 0 ∨ n > ends.size then
@@ -67,8 +73,8 @@ termination_by n
 def fitsWidth (turn : Int) (width : Int) : Bool :=
   turn + 1 ≤ width
 
-def turnAt (row : Nat) (turn : Int) : Int :=
-  if row % 2 = 1 then
+def turnAt (row : Int) (turn : Int) : Int :=
+  if Int.tmod row 2 = 1 then
     0
   else
     turn
@@ -76,13 +82,16 @@ def turnAt (row : Nat) (turn : Int) : Int :=
 def tagShowsCount (x : Int) (bare : Int) (count : Int) (nextTag : Int) (turn : Int) : Bool :=
   x + bare + count < nextTag ∧ x + bare + count < turn
 
+def trackLabelGap (span : Int) : Int :=
+  (span - 1) / 2
+
 def trackLabelWidth (a : Int) (b : Int) (label : Int) : Int :=
   if label < b - a - 1 then
     label
   else
     b - a - 1
 
-def trackLabelStart (a : Int) (spare : Nat) : Int :=
+def trackLabelStart (a : Int) (spare : Int) : Int :=
   a + 1 + spare / 2
 
 def cutKeep (length : Int) (room : Int) : Int :=
@@ -102,23 +111,5 @@ def shownWidth (natural : Int) (width : Int) : Int :=
       width
     else
       0
-
-def spotLeftwardColumn  : Int :=
-  column 1 4 true
-
-def spotShortLastRow  : Int :=
-  rowLength 6 8 3
-
-def spotTurnAtRight  : Int :=
-  turnAt 2 47 + turnAt 3 47
-
-def spotTrackLabelCentred  : Int :=
-  trackLabelStart 14 2
-
-def spotNarrowLabelRoom  : Int :=
-  labelRoom 10
-
-def spotTagDropsCount  : Bool :=
-  tagShowsCount 26 7 13 99 46
 
 end Pure
