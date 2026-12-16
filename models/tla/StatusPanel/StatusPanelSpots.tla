@@ -28,6 +28,8 @@ Stories == [
     fold |-> <<<<"load", Folded4>>, Down, Enter, <<"load", Folded4>>, Down, Up, Enter, <<"load", Folded4>>>>,
     drop |-> <<<<"load", Folded4>>, Down, Down, <<"load", Folded5>>>>,
     stale |-> <<<<"load", Folded4>>, Down, Enter, <<"stale", Folded4, {}>>, <<"load", Folded4>>>>,
+    answers |-> <<<<"load", <<"plan">>>>, <<"load", <<"answer", "answer2">>>>, Down>>,
+    closed |-> <<<<"load", <<"plan">>>>, Back, <<"load", <<"old", "plan">>>>>>,
     two |-> <<<<"load", Two>>, Down, Enter, <<"load", Two>>, Up, Up, Up, Up, Up, Up, Enter, <<"load", Two>>>>,
     linked |-> <<<<"load", Folded5>>, Down, Down, Down, Down, Enter, <<"import", 1>>, <<"root", 1>>, <<"found", 1>>, Paste>>]
 Opens == [view |-> "graph", fold |-> "checklist", drop |-> "checklist", stale |-> "checklist", linked |-> "graph", two |-> "checklist"]
@@ -90,6 +92,11 @@ SpotPanelTwoFolds == story = "two" =>
     /\ (n \in 10..12 => s.selected = "fold")
     /\ (n = 12 => s.expanded = {"fold", "fold2"} /\ {"jump1", "back1", "back2"} \subseteq Intent!Range(s.rows))
     /\ s.target = "" /\ s.jobs = <<>>
+SpotPanelFirstAnswer == story = "answers" =>
+    s.selected = <<"", "plan", "answer", "answer2">>[n + 1]
+SpotPanelLoadAfterClose == story = "closed" =>
+    /\ (n >= 1 => s.rows = <<"plan">> /\ s.selected = "plan")
+    /\ (s.closed <=> n >= 2)
 SpotPanelLinkedJump == story = "linked" =>
     /\ (n = 5 => s.selected = "jump5")
     /\ (n = 6 => s.visible = Card("jump5", "loading", 1))
@@ -127,6 +134,10 @@ RejectWrongSteps ==
     /\ (story = "stale" /\ n = 3 => ~Intent!Selection(s, <<"stale", Folded4, {}>>, [s EXCEPT !.rows = Open4]))
     /\ (story = "two" /\ n = 10 => ~Intent!OtherFolds(s, Enter, [Toggle(s) EXCEPT !.expanded = {"fold"}]))
     /\ (story = "linked" /\ n = 9 => ~Intent!Exit(s, Paste, [s EXCEPT !.closed = TRUE]))
+    /\ (story = "answers" /\ n = 1 =>
+        ~Intent!Selection(s, <<"load", <<"answer", "answer2">>>>, [s EXCEPT !.rows = <<"answer", "answer2">>, !.selected = "answer2"]))
+    /\ (story = "closed" /\ n = 2 =>
+        ~Intent!Selection(s, <<"load", <<"old", "plan">>>>, [s EXCEPT !.rows = <<"old", "plan">>]))
     /\ (story = "drop" /\ n = 3 =>
         ~Intent!Selection(s, Stories[story][4], [s EXCEPT !.rows = Folded5, !.selected = "jump5"]))
 =============================================================================

@@ -10,5 +10,7 @@ RefutedPanelFoldPreview == story = "fold" /\ n = 3 => s.target = "fold"
 RefutedPanelLastMove == story = "drop" /\ n = 4 => s.selected = "jump5"
 RefutedPanelFoldHidden == story = "fold" /\ n = 4 => s.rows = Folded4
 RefutedPanelOneFold == story = "two" /\ n = 11 => s.expanded = {"fold"}
+RefutedPanelLastAnswer == story = "answers" /\ n = 2 => s.selected = "answer2"
+RefutedPanelLoadAfterClose == story = "closed" /\ n = 3 => s.rows = <<"old", "plan">>
 RefutedPanelJumpUnlinked == story = "linked" /\ n = 10 => s.pasted = ""
 =============================================================================

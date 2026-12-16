@@ -5,6 +5,7 @@ Row(t) == IF t = "first" \/ t = "second" THEN "quick" ELSE IF t = "contracts" TH
 At(ls, k) == {i \in DOMAIN ls : Row(ls[i]) = k}
 Point(ls, k) == CHOOSE i \in At(ls, k) : TRUE
 Places == {"first", "second", "answer", "contracts", "jump5"}
+Answers == {"answer", "answer2"}
 Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5", "fold2", "back1", "back2", "back3", "back4", "back5"}
 Folds == {"fold", "fold2"}
 Other(v) == IF v = "checklist" THEN "graph" ELSE "checklist"
@@ -16,14 +17,15 @@ Shows(r, x) == IF Len(r) < 2 THEN r ELSE <<r[1]>> \o (IF r[1] \in x THEN Earlier
 
 \* Arrows stop at list ends and reloads keep a surviving key or select the last step that isn't a move back, then the first answer if no step remains.
 Selection(p, e, q) ==
-    /\ q.rows = (IF e[1] = "load" THEN Shows(e[2], p.expanded) ELSE IF e[1] = "stale" THEN Shows(e[2], e[3]) ELSE p.rows)
-    /\ IF q.rows = <<>> THEN q.selected = ""
+    /\ q.rows = (IF ~p.closed /\ e[1] = "load" THEN Shows(e[2], p.expanded) ELSE IF ~p.closed /\ e[1] = "stale" THEN Shows(e[2], e[3]) ELSE p.rows)
+    /\ IF p.closed THEN q.selected = p.selected
+       ELSE IF q.rows = <<>> THEN q.selected = ""
        ELSE LET i == Point(q.rows, q.selected)
                 old == At(q.rows, p.selected)
             IN /\ At(q.rows, q.selected) # {}
                /\ IF old = {} THEN
-                      IF q.rows = <<"answer">> THEN i = 1
-                      ELSE q.rows[i] \notin {"answer"} \cup Moves /\ (\A j \in DOMAIN q.rows : j > i => q.rows[j] \in {"answer"} \cup Moves)
+                      IF \A j \in DOMAIN q.rows : q.rows[j] \in Answers \cup Moves THEN i = 1
+                      ELSE q.rows[i] \notin Answers \cup Moves /\ (\A j \in DOMAIN q.rows : j > i => q.rows[j] \in Answers \cup Moves)
                   ELSE IF p.target = "" /\ e[1] \in {"up", "down"} THEN
                       LET j == Point(p.rows, p.selected)
                           next == IF e[1] = "up" THEN j - 1 ELSE j + 1
