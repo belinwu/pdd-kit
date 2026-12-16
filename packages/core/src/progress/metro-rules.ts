@@ -19,7 +19,6 @@ export const margin = 2;
  */
 //@ pure
 export function perRowChoice(j: number): number {
-  //@ type j nat
   // Note: the choices are 8, 6, 5, 4, 3, 2 and 1, and every index past them is 0, which no row holds.
   //@ ensures \result === (j === 0 ? 8 : (j === 1 ? 6 : (j === 2 ? 5 : (j === 3 ? 4 : (j === 4 ? 3 : (j === 5 ? 2 : (j === 6 ? 1 : 0)))))))
   if (j === 0) return 8;

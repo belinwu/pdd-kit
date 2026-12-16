@@ -6,7 +6,7 @@ import «metro-rules.spec»
 
 set_option velvet.semantics.termination "total"
 
-method perRowChoice (j : Nat) returns (res : Int)
+method perRowChoice (j : Int) returns (res : Int)
   ensures ensures_1: (res = (if j = 0 then 8 else if j = 1 then 6 else if j = 2 then 5 else if j = 3 then 4 else if j = 4 then 3 else if j = 5 then 2 else if j = 6 then 1 else 0) : Prop)
   do
     return Pure.perRowChoice j
