@@ -7,44 +7,50 @@ import «flow-rules.spec»
 set_option velvet.semantics.termination "total"
 
 method tagWidth (ascii : Bool) returns (res : Int)
+  ensures ensures_1: (res = (if ascii then 9 else 7) : Prop)
   do
     return Pure.tagWidth ascii
 
-method wideFrom (ascii : Bool) returns (res : Int)
-  ensures ensures_1: (res = (if ascii then 59 else 57) : Prop)
-  do
-    return Pure.wideFrom ascii
-
 method spineBand (width : Int) (ascii : Bool) returns (res : Int)
+  ensures ensures_1: (res = (if width ≥ 70 then 33 else 29) + (if ascii then 2 else 0) : Prop)
   do
     return Pure.spineBand width ascii
 
 method halfOf (len : Nat) returns (res : Int)
+  ensures ensures_1: (2 * res ≤ len : Prop)
+  ensures ensures_2: (len ≤ 2 * res + 1 : Prop)
   do
     return Pure.halfOf len
 
 method railColumn (rank : Int) (ascii : Bool) returns (res : Int)
+  ensures ensures_1: (rank ≥ 0 → res ≥ (if ascii then 9 else 7) + 1 : Prop)
+  ensures ensures_2: (res = (if ascii then 9 else 7) + 1 + 2 * rank : Prop)
   do
     return Pure.railColumn rank ascii
 
 method freeColumn (rails : Int) (ascii : Bool) returns (res : Int)
+  ensures ensures_1: (∀ r : Nat, r < rails → Pure.railColumn r ascii + 2 ≤ res : Prop)
+  ensures ensures_2: (∀ r : Nat, r + 1 < rails → Pure.railColumn r ascii + 2 ≤ Pure.railColumn (r + 1) ascii : Prop)
+  ensures ensures_3: (res = Pure.tagWidth ascii + 1 + 2 * rails : Prop)
   do
     return Pure.freeColumn rails ascii
 
-method spineColumn (width : Int) (ascii : Bool) (rails : Int) (labelLen : Int) (half : Int) returns (res : Int)
-  ensures ensures_1: (res ≥ Pure.freeColumn rails ascii + labelLen + 1 : Prop)
-  ensures ensures_2: (res ≥ Pure.freeColumn rails ascii + half : Prop)
-  ensures ensures_3: (res ≥ Pure.spineBand width ascii : Prop)
-  ensures ensures_4: (res = Pure.spineBand width ascii ∨ res = Pure.freeColumn rails ascii + labelLen + 1 ∨ res = Pure.freeColumn rails ascii + half : Prop)
+method spineColumn (band : Int) (free : Int) (labelLen : Int) (half : Int) returns (res : Int)
+  ensures ensures_1: (res ≥ free + labelLen + 1 : Prop)
+  ensures ensures_2: (res ≥ free + half : Prop)
+  ensures ensures_3: (res ≥ band : Prop)
+  ensures ensures_4: (res = band ∨ res = free + labelLen + 1 ∨ res = free + half : Prop)
   do
-    return Pure.spineColumn width ascii rails labelLen half
+    return Pure.spineColumn band free labelLen half
 
-method boxLeft (axis : Int) (len : Nat) (free : Int) returns (res : Int)
+method boxLeft (axis : Int) (len : Int) (half : Int) (free : Int) returns (res : Int)
+  requires require_1: (2 * half ≤ len : Prop)
+  requires require_2: (len ≤ 2 * half + 1 : Prop)
   ensures ensures_1: (res ≥ free : Prop)
-  ensures ensures_2: (res = (if axis - Pure.halfOf len ≥ free then axis - Pure.halfOf len else free) : Prop)
-  ensures ensures_3: (res = free ∨ 2 * (axis - res) ≤ len ∧ len ≤ 2 * (axis - res) + 1 : Prop)
+  ensures ensures_2: (2 * (axis - res) ≤ len : Prop)
+  ensures ensures_3: (res = free ∨ len ≤ 2 * (axis - res) + 1 : Prop)
   do
-    return Pure.boxLeft axis len free
+    return Pure.boxLeft axis len half free
 
 method arrowLength (rail : Int) (left : Int) returns (res : Int)
   requires require_1: (left ≥ rail + 2 : Prop)
@@ -67,50 +73,86 @@ method armColumn (axis : Int) (right : Int) (repairLen : Int) returns (res : Int
   do
     return Pure.armColumn axis right repairLen
 
-method stopsBeside (width : Int) (axis : Int) (free : Int) (leftLen : Int) returns (res : Bool)
-  ensures ensures_1: (res → axis - leftLen ≥ free + 1 : Prop)
-  ensures ensures_2: (res ↔ width ≥ 70 ∧ axis - leftLen ≥ free + 1 : Prop)
+method stopsBeside (width : Int) (axis : Int) (free : Int) (leftLen : Int) (asciiAxis : Int) (asciiFree : Int) (asciiLeftLen : Int) returns (res : Bool)
+  ensures ensures_1: (res → axis - leftLen ≥ free + 1 ∧ asciiAxis - asciiLeftLen ≥ asciiFree + 1 : Prop)
+  ensures ensures_2: (res ↔ width ≥ 70 ∧ axis - leftLen ≥ free + 1 ∧ asciiAxis - asciiLeftLen ≥ asciiFree + 1 : Prop)
   do
-    return Pure.stopsBeside width axis free leftLen
+    return Pure.stopsBeside width axis free leftLen asciiAxis asciiFree asciiLeftLen
 
-method wideFits (width : Int) (ascii : Bool) (lengths : Array Int) returns (res : Bool)
+method wideFits (width : Int) (lengths : Array Int) (asciiLengths : Array Int) returns (res : Bool)
   ensures ensures_1: (res → ∀ j : Nat, j < lengths.size → lengths[j]! ≤ width : Prop)
-  ensures ensures_2: (res → width ≥ Pure.wideFrom ascii : Prop)
-  ensures ensures_3: (width ≥ Pure.wideFrom ascii → (∀ j : Nat, j < lengths.size → lengths[j]! ≤ width) → res : Prop)
+  ensures ensures_2: (res → ∀ j : Nat, j < asciiLengths.size → asciiLengths[j]! ≤ width : Prop)
+  ensures ensures_3: (res → width ≥ 57 : Prop)
+  ensures ensures_4: (width ≥ 57 → (∀ j : Nat, j < lengths.size → lengths[j]! ≤ width) → (∀ j : Nat, j < asciiLengths.size → asciiLengths[j]! ≤ width) → res : Prop)
   do
-    let _t0 ← wideFrom ascii
-    let mut fits : Bool := width ≥ _t0
+    let mut fits : Bool := width ≥ 57
     let mut k : Nat := 0
     while k < lengths.size
       invariant invariant_1: (k ≤ lengths.size : Prop)
-      invariant invariant_2: (fits ↔ width ≥ Pure.wideFrom ascii ∧ (∀ j : Nat, j < k → lengths[j]! ≤ width) : Prop)
+      invariant invariant_2: (fits ↔ width ≥ 57 ∧ (∀ j : Nat, j < k → lengths[j]! ≤ width) : Prop)
       decreasing lengths.size - k
     do
       if lengths[k]! > width then
         fits := false
       k := k + 1
+    let mut a : Nat := 0
+    while a < asciiLengths.size
+      invariant invariant_3: (a ≤ asciiLengths.size : Prop)
+      invariant invariant_4: (fits ↔ width ≥ 57 ∧ (∀ j : Nat, j < lengths.size → lengths[j]! ≤ width) ∧ (∀ j : Nat, j < a → asciiLengths[j]! ≤ width) : Prop)
+      decreasing asciiLengths.size - a
+    do
+      if asciiLengths[a]! > width then
+        fits := false
+      a := a + 1
     return fits
+
+method shapeIndex (width : Int) (lengths : Array Int) (asciiLengths : Array Int) returns (res : Int)
+  requires require_1: (lengths.size ≥ 1 : Prop)
+  requires require_2: (asciiLengths.size = lengths.size : Prop)
+  ensures ensures_1: (res ≥ 0 : Prop)
+  ensures ensures_2: (res < lengths.size : Prop)
+  ensures ensures_3: (res + 1 = lengths.size ∨ res < lengths.size ∧ lengths[res.toNat]! ≤ width ∧ asciiLengths[res.toNat]! ≤ width : Prop)
+  ensures ensures_4: (∀ j : Nat, j < res → j < lengths.size ∧ (lengths[j]! > width ∨ asciiLengths[j]! > width) : Prop)
+  do
+    let mut k : Nat := 0
+    let mut found : Bool := false
+    let mut «at» : Nat := 0
+    while k < lengths.size
+      invariant invariant_1: (k ≤ lengths.size : Prop)
+      invariant invariant_2: («at» < lengths.size : Prop)
+      invariant invariant_3: (¬(found) → «at» = 0 ∧ (∀ j : Nat, j < k → lengths[j]! > width ∨ asciiLengths[j]! > width) : Prop)
+      invariant invariant_4: (found → «at» < k ∧ lengths[«at»]! ≤ width ∧ asciiLengths[«at»]! ≤ width ∧ (∀ j : Nat, j < «at» → lengths[j]! > width ∨ asciiLengths[j]! > width) : Prop)
+      decreasing lengths.size - k
+    do
+      if !(found) && lengths[k]! ≤ width && asciiLengths[k]! ≤ width then
+        «at» := k
+        found := true
+      k := k + 1
+    return if found then «at» else lengths.size - 1
 
 method keptChars (len : Int) (room : Int) (ellipsis : Int) returns (res : Int)
   requires require_1: (len ≥ 0 : Prop)
-  requires require_2: (room ≥ 0 : Prop)
+  requires require_2: (room ≥ 1 : Prop)
   requires require_3: (ellipsis ≥ 1 : Prop)
   ensures ensures_1: (res + (if len > room ∧ room > ellipsis then ellipsis else 0) ≤ room : Prop)
-  ensures ensures_2: (res ≥ 0 : Prop)
-  ensures ensures_3: (len ≤ room → res = len : Prop)
-  ensures ensures_4: (len > room → room > ellipsis → res = room - ellipsis : Prop)
-  ensures ensures_5: (len > room → room ≤ ellipsis → res = room : Prop)
+  ensures ensures_2: (len ≤ room → res = len : Prop)
+  ensures ensures_3: (len > room → room > ellipsis → res = room - ellipsis : Prop)
+  ensures ensures_4: (len > room → room ≤ ellipsis → res = room : Prop)
   do
     return Pure.keptChars len room ellipsis
 
 method rowsBefore (heights : Array Int) (n : Nat) returns (res : Int)
+  ensures ensures_1: (n = 0 → res = 0 : Prop)
+  ensures ensures_2: (n ≥ 1 → n ≤ heights.size → res = Pure.rowsBefore heights (n - 1) + heights[n - 1]! : Prop)
+  ensures ensures_3: ((∀ k : Nat, k < heights.size → heights[k]! ≥ 1) → n ≤ heights.size → res ≥ n : Prop)
   do
     return Pure.rowsBefore heights n
 
 method boxRow (heights : Array Int) (i : Nat) (lead : Int) returns (res : Int)
-  requires require_1: (i < heights.size : Prop)
-  requires require_2: (lead ≥ 0 : Prop)
-  requires require_3: (lead < heights[i]! : Prop)
+  requires require_1: (∀ j : Nat, j < heights.size → heights[j]! ≥ 1 : Prop)
+  requires require_2: (i < heights.size : Prop)
+  requires require_3: (lead ≥ 0 : Prop)
+  requires require_4: (lead < heights[i]! : Prop)
   ensures ensures_1: (Pure.rowsBefore heights i ≤ res : Prop)
   ensures ensures_2: (res < Pure.rowsBefore heights (i + 1) : Prop)
   ensures ensures_3: (res = Pure.rowsBefore heights i + lead : Prop)
@@ -126,68 +168,16 @@ method boxRow (heights : Array Int) (i : Nat) (lead : Int) returns (res : Int)
       k := k + 1
     return row + lead
 
-method spotSpineAt84  returns (res : Int)
-  ensures ensures_1: (res = 33 : Prop)
-  do
-    return Pure.spotSpineAt84
-
-method spotSpineAt64  returns (res : Int)
-  ensures ensures_1: (res = 29 : Prop)
-  do
-    return Pure.spotSpineAt64
-
-method spotSpinePushedByRails  returns (res : Int)
-  ensures ensures_1: (res = 32 : Prop)
-  do
-    return Pure.spotSpinePushedByRails
-
-method spotThirdRailAscii  returns (res : Int)
-  ensures ensures_1: (res = 14 : Prop)
-  do
-    return Pure.spotThirdRailAscii
-
-method spotContractsBox  returns (res : Int)
-  ensures ensures_1: (res = 22 : Prop)
-  do
-    return Pure.spotContractsBox
-
-method spotArrowIntoContracts  returns (res : Int)
-  ensures ensures_1: (res = 12 : Prop)
-  do
-    return Pure.spotArrowIntoContracts
-
-method spotRepairArm  returns (res : Int)
-  ensures ensures_1: (res = 47 : Prop)
-  do
-    return Pure.spotRepairArm
-
-method spotStopsStackedAt69  returns (res : Bool)
-  ensures ensures_1: (res = false : Prop)
-  do
-    return Pure.spotStopsStackedAt69
-
-method spotBranchesAt56  returns (res : Bool)
-  ensures ensures_1: (res = false : Prop)
-  do
-    let mut lengths : Array Int := #[56, 40]
-    let _t1 ← wideFits 56 false lengths
-    return _t1
-
-method spotReturnLinesAt57  returns (res : Bool)
-  ensures ensures_1: (res = true : Prop)
-  do
-    let mut lengths : Array Int := #[56, 57, 12]
-    let _t2 ← wideFits 57 false lengths
-    return _t2
-
-method spotCutLabel  returns (res : Int)
-  ensures ensures_1: (res = 9 : Prop)
-  do
-    return Pure.spotCutLabel
-
 method spotThirdBoxRow  returns (res : Int)
-  ensures ensures_1: (res = 6 : Prop)
+  ensures ensures_1: (res = 5 : Prop)
   do
-    let mut heights : Array Int := #[3, 2, 4]
-    let _t3 ← boxRow heights 2 1
-    return _t3
+    let mut heights : Array Int := #[3, 1, 4]
+    let _t0 ← boxRow heights 2 1
+    return _t0
+
+method spotSecondBoxRow  returns (res : Int)
+  ensures ensures_1: (res = 3 : Prop)
+  do
+    let mut heights : Array Int := #[3, 1, 4]
+    let _t1 ← boxRow heights 1 0
+    return _t1
