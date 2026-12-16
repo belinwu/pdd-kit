@@ -210,7 +210,7 @@ function milestoneStatuses(step: PlanStep | undefined): StepStatus[] {
   const at = step === undefined ? -1 : milestoneOf(step);
   const finished = step !== undefined && finishesMilestone(step);
   const stopped = step === "blocked" || step === "failed";
-  return milestones.map((_, index) => milestoneStatus(index, at, finished, stopped));
+  return milestones.map((_, index) => Number.isSafeInteger(index) && Number.isSafeInteger(at) ? milestoneStatus(index, at, finished, stopped) : "to-do");
 }
 
 /** A recorded time as the checklist's rows show it: the UTC hour and minute, as `14:02`. */
@@ -322,11 +322,11 @@ export interface GroupOptions { expanded?: ReadonlySet<string> }
  * one, then each move shown. An open fold shows every move.
  */
 function moveItems(slug: string, entries: readonly HistoryEntry[], ms: number[], legal: boolean[], index: number, expanded: ReadonlySet<string>): ProgressItem[] {
-  if (leftCount(ms, legal, index) === 0) return [];
+  if (!Number.isSafeInteger(index) || leftCount(ms, legal, index) === 0) return [];
   const foldKey = `plan:${slug}:fold:${index}`;
   const open = expanded.has(foldKey);
   const start = foldStart(ms, legal, index);
-  const moves = entries.flatMap((_, k) => isJump(ms, legal, k) && ms[k - 1] === index ? [k] : []);
+  const moves = entries.flatMap((_, k) => Number.isSafeInteger(k) && isJump(ms, legal, k) && ms[k - 1] === index ? [k] : []);
   const older = moves.filter(k => k < start);
   const shown = open ? moves : moves.filter(k => k >= start);
   const fold: ProgressItem[] = older.length === 0 ? [] : [{
@@ -363,7 +363,7 @@ export function progressGroups(record: ProgressRecord, titles: BackendTitles = {
   const expanded = options.expanded ?? new Set<string>();
   const loops: Readonly<Record<number, string>> = { 2: "plan.review", 6: "prove.attack" };
   return [...setup, ...stages.map(stage => group(stage, milestones.flatMap((milestone, index) => {
-    if (milestone.stage !== stage) return [];
+    if (milestone.stage !== stage || !Number.isSafeInteger(index)) return [];
     const redone = redoneCount(ms, legal, index);
     const loop = loops[index];
     const runs = loop === undefined ? 0 : steps.filter(recorded => recorded.step === loop).length;

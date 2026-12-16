@@ -147,6 +147,11 @@ lean_lib FStarScanRules where
   srcDir := "src/backends/fstar-kit"
   roots := #[`«fstar-scan-rules.types», `«fstar-scan-rules.def», `«fstar-scan-rules.proof», `«fstar-scan-rules.test.def»]
 
+-- src/progress/flow-rules.ts and its tests
+lean_lib FlowRules where
+  srcDir := "src/progress"
+  roots := #[`«flow-rules.types», `«flow-rules.def», `«flow-rules.spec», `«flow-rules.proof», `«flow-rules.test.types», `«flow-rules.test.def», `«flow-rules.test.proof»]
+
 -- src/fstar-lib-rules.ts and its tests
 lean_lib FstarLibRules where
   srcDir := "src"
@@ -171,6 +176,11 @@ lean_lib GitListEntries where
 lean_lib GlibcFloorRules where
   srcDir := "src"
   roots := #[`«glibc-floor-rules.types», `«glibc-floor-rules.def», `«glibc-floor-rules.spec», `«glibc-floor-rules.proof», `«glibc-floor-rules.test.def»]
+
+-- src/progress/graph-rules.ts and its tests
+lean_lib GraphRules where
+  srcDir := "src/progress"
+  roots := #[`«graph-rules.types», `«graph-rules.def», `«graph-rules.spec», `«graph-rules.proof», `«graph-rules.test.types», `«graph-rules.test.def», `«graph-rules.test.proof»]
 
 -- src/backends/lemmascript/import-rules.ts and its tests
 lean_lib ImportRules where
@@ -452,16 +462,6 @@ lean_lib SourceRules where
 lean_lib SpotFileRules where
   srcDir := "src/backends/lemmascript"
   roots := #[`«spot-file-rules.types», `«spot-file-rules.def», `«spot-file-rules.proof», `«spot-file-rules.test.def»]
-
--- src/progress/graph-rules.ts and its tests
-lean_lib GraphRules where
-  srcDir := "src/progress"
-  roots := #[`«graph-rules.types», `«graph-rules.def», `«graph-rules.spec», `«graph-rules.proof», `«graph-rules.test.types», `«graph-rules.test.def», `«graph-rules.test.proof»]
-
--- src/progress/flow-rules.ts and its tests
-lean_lib FlowRules where
-  srcDir := "src/progress"
-  roots := #[`«flow-rules.types», `«flow-rules.def», `«flow-rules.spec», `«flow-rules.proof», `«flow-rules.test.types», `«flow-rules.test.def», `«flow-rules.test.proof»]
 
 -- src/progress/step-rules.ts and its tests
 lean_lib StepRules where

@@ -82,7 +82,7 @@ const formats = ["line", "checklist", "graph", "mermaid", "json"] as const;
 type Format = (typeof formats)[number];
 
 export const progressShowHelp: ToolHelp = {
-  summary: "Prints where the project's verification stands, as a status line, a checklist, a graph, Mermaid or JSON.",
+  summary: "Prints where the project's verification stands: a status line, checklist, graph, Mermaid or JSON.",
   usage: "pdd-kit tool progress show [--format line|checklist|graph|mermaid|json] [--drawing metro|flow] [--links] [--width <n>]",
   details: [
     "It only reads: it never changes the record. A project with no record prints PDD · No verification in progress.",
