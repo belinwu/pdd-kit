@@ -144,9 +144,11 @@ export function roundStart(ms: number[], n: number): number {
   //@ type n nat
   //@ type \result nat
   //@ decreases n
-  // Note: the round starts within the first n entries, and right after an entry in planning.
+  // Note: the round starts right after the last entry in planning among the first n entries, or at 0 when none is.
   //@ ensures \result <= n && \result <= ms.length
   //@ ensures \result >= 1 ==> ms[\result - 1] < 5
+  //@ ensures forall(k: nat, (n <= ms.length && \result <= k && k < n && k < ms.length) ==> ms[k] >= 5)
+  //@ ensures (n <= 0 || n > ms.length) ==> \result === 0
   if (n <= 0 || n > ms.length) return 0;
   if (ms[n - 1]! < 5) return n;
   return roundStart(ms, n - 1);

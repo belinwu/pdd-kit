@@ -65,6 +65,8 @@ prove_correct roundStart by
     | exact roundStart_le ms n
     | exact roundStart_le_size ms n
     | (intro h; exact roundStart_planning ms n h)
+    | (intro k hn hr hk _; exact roundStart_after ms n k hn hr hk)
+    | (intro h; exact roundStart_outside ms n h)
 
 prove_correct repairsBetween by
   velvet_vcgen [repairsBetween] with finish

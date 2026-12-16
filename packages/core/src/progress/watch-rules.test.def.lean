@@ -76,6 +76,26 @@ method spotPageDown  returns (res : WatchAction)
   do
     return Pure.spotPageDown
 
+method spotUpApplication  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.up : Prop)
+  do
+    return Pure.spotUpApplication
+
+method spotDownApplication  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.down : Prop)
+  do
+    return Pure.spotDownApplication
+
+method spotNewline  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.open : Prop)
+  do
+    return Pure.spotNewline
+
+method spotKeypadEnter  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.open : Prop)
+  do
+    return Pure.spotKeypadEnter
+
 method spotBothTerminals  returns (res : String)
   ensures ensures_1: (res = "" : Prop)
   do

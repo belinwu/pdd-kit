@@ -109,6 +109,41 @@ export function refuteEsc(): WatchAction {
   return watchAction("\x1b");
 }
 
+// pdd_spot: the Up arrow in application mode moves up too.
+//@ ensures \result === "up"
+export function spotUpApplication(): WatchAction {
+  return watchAction("\x1bOA");
+}
+test("spotUpApplication", () => assert.equal(spotUpApplication(), "up"));
+
+// pdd_spot: the Down arrow in application mode moves down too.
+//@ ensures \result === "down"
+export function spotDownApplication(): WatchAction {
+  return watchAction("\x1bOB");
+}
+test("spotDownApplication", () => assert.equal(spotDownApplication(), "down"));
+
+// pdd_spot: a newline opens, as Enter does.
+//@ ensures \result === "open"
+export function spotNewline(): WatchAction {
+  return watchAction("\n");
+}
+test("spotNewline", () => assert.equal(spotNewline(), "open"));
+
+// pdd_spot: the keypad's Enter opens, as Enter does.
+//@ ensures \result === "open"
+export function spotKeypadEnter(): WatchAction {
+  return watchAction("\x1bOM");
+}
+test("spotKeypadEnter", () => assert.equal(spotKeypadEnter(), "open"));
+
+// pdd_refute: keypad_enter_is_ordinary_text
+//@ skip
+//@ ensures \result === "other"
+export function refuteKeypadEnter(): WatchAction {
+  return watchAction("\x1bOM");
+}
+
 // pdd_refute: capital_g_switches_view
 //@ skip
 //@ ensures \result === "switch-view"

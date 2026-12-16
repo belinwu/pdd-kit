@@ -135,3 +135,31 @@ prove_correct spotPipedInput by
 
 prove_correct spotNoTerminals by
   velvet_vcgen [spotNoTerminals] with finish [Pure.spotNoTerminals]
+
+prove_correct spotUpApplication by
+  velvet_vcgen [spotUpApplication] with (expose_names; try finish)
+  all_goals (
+    simp only [Pure.spotUpApplication]
+    have h := watchAction_spec "\x1bOA"
+    cases hw : watchAction "\x1bOA" <;> simp_all (config := { decide := true }))
+
+prove_correct spotDownApplication by
+  velvet_vcgen [spotDownApplication] with (expose_names; try finish)
+  all_goals (
+    simp only [Pure.spotDownApplication]
+    have h := watchAction_spec "\x1bOB"
+    cases hw : watchAction "\x1bOB" <;> simp_all (config := { decide := true }))
+
+prove_correct spotNewline by
+  velvet_vcgen [spotNewline] with (expose_names; try finish)
+  all_goals (
+    simp only [Pure.spotNewline]
+    have h := watchAction_spec "\n"
+    cases hw : watchAction "\n" <;> simp_all (config := { decide := true }))
+
+prove_correct spotKeypadEnter by
+  velvet_vcgen [spotKeypadEnter] with (expose_names; try finish)
+  all_goals (
+    simp only [Pure.spotKeypadEnter]
+    have h := watchAction_spec "\x1bOM"
+    cases hw : watchAction "\x1bOM" <;> simp_all (config := { decide := true }))

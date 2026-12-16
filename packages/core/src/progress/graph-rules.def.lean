@@ -97,6 +97,8 @@ method roundStart (ms : Array Int) (n : Nat) returns (res : Nat)
   ensures ensures_1: (res ≤ n : Prop)
   ensures ensures_2: (res ≤ ms.size : Prop)
   ensures ensures_3: (res ≥ 1 → ms[res - 1]! < 5 : Prop)
+  ensures ensures_4: (∀ k : Nat, n ≤ ms.size → res ≤ k → k < n → k < ms.size → ms[k]! ≥ 5 : Prop)
+  ensures ensures_5: (n ≤ 0 ∨ n > ms.size → res = 0 : Prop)
   do
     return Pure.roundStart ms n
 

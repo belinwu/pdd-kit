@@ -78,6 +78,18 @@ def spotPageUp  : WatchAction :=
 def spotPageDown  : WatchAction :=
   watchAction "[6~"
 
+def spotUpApplication  : WatchAction :=
+  watchAction "OA"
+
+def spotDownApplication  : WatchAction :=
+  watchAction "OB"
+
+def spotNewline  : WatchAction :=
+  watchAction "\n"
+
+def spotKeypadEnter  : WatchAction :=
+  watchAction "OM"
+
 def spotBothTerminals  : String :=
   missingTerminal true true
 
