@@ -661,6 +661,10 @@ test("without colour, a run blocked in security and one that failed there draw d
   assert.deepEqual(text(draw(stoppedAs("failed"), "", 16)).slice(-5, -3), ["├ blocked: stop", "✗ failed: stop"]);
   assert.deepEqual(text(draw(stoppedAs("failed"), "", 16, { ascii: true })).slice(-5, -3), ["+ blocked: stop", "[!] failed: stop"]);
   assert.deepEqual(text(draw(stoppedAs("blocked"), "", 44)).slice(-5, -3), ["├─ blocked ─▶ stop", "├┄ failed ┄▶ stop"]);
+  const unrecorded = (outcome: "blocked" | "failed") => record(outcome, [], { note: "the spec needs a decision" });
+  for (const [styleName, style] of styles) {
+    for (let width = 1; width <= 120; width++) assert.notDeepEqual(text(draw(unrecorded("blocked"), "", width, style)), text(draw(unrecorded("failed"), "", width, style)), `no history, ${styleName} ${width}`);
+  }
 });
 
 test("two moves back in the same minute name their boxes first when the room is tight", () => {

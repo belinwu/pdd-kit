@@ -215,7 +215,7 @@ class Painter {
   /** Which stop the run ended in, when security testing stopped it. */
   stopped(box: Box): string | undefined {
     if (box.item.status !== "stopped") return undefined;
-    return box.item.entries?.at(-1)?.step;
+    return box.item.stop;
   }
 
   line(count: number, solid: boolean): string {

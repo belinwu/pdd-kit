@@ -286,6 +286,7 @@ export interface ProgressItem {
   repairs?: number;
   jump?: Jump;
   folded?: number;
+  stop?: "blocked" | "failed";
 }
 
 /**
@@ -368,7 +369,8 @@ export function progressGroups(record: ProgressRecord, titles: BackendTitles = {
       ...statuses[index] === "now" && counting !== undefined ? { tries: tries(plan, counting) } : taken > 0 ? { tries: `${taken} ${taken === 1 ? "try" : "tries"}` } : {},
       ...entriesOf(plan.history.filter(recorded => (milestone.steps as readonly string[]).includes(recorded.step)), `plan:${plan.slug}:${index}`),
     });
-    return [{ ...shown, milestone: index, ...redone > 0 ? { redone } : {}, ...index === 6 && repairs > 0 && statuses[index] !== "to-do" ? { repairs } : {} }, ...moveItems(plan.slug, steps, ms, legal, index, expanded)];
+    const stop = statuses[index] === "stopped" && (plan.step === "blocked" || plan.step === "failed") ? { stop: plan.step } : {};
+    return [{ ...shown, milestone: index, ...redone > 0 ? { redone } : {}, ...index === 6 && repairs > 0 && statuses[index] !== "to-do" ? { repairs } : {}, ...stop }, ...moveItems(plan.slug, steps, ms, legal, index, expanded)];
   }), true))];
 }
 
