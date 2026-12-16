@@ -1,0 +1,91 @@
+Status: draft
+
+# Intent review
+
+Nobody has reviewed this plan's intent yet. The question "Does this plan match what you meant?" is still open, so the plan isn't ready to prove until someone answers it.
+
+# Assumed decisions
+
+These calls were made while nobody could answer. Each one is an assumption you can override.
+
+## How the rules were made
+
+- **Code and contracts together:** the rules' code was written with its contracts, before anyone approved a plan, because the run had to go on unattended. Two independent reviewers then read the contracts and tried to break them. The contracts changed after their findings, as listed below.
+- **The per-unit gate proves the unit:** `pdd-kit tool lemmascript ready` fails in this repository, because `scripts/tools/lean/smoke` has a lakefile and no `lean-toolchain`. The trust gate for flow-rules.ts with flow-rules.test.ts proves the unit. The ready check's failure is a fault in the repository, not in these rules.
+- **No merge to main:** the work is on the branch `feat/pdd-graph`, in a draft pull request, because of the code freeze.
+- **Tests go through the contracts:** 16 tests are in flow-rules.test.ts, where they prove from the imported contracts. The two tests of `boxRow` stay in flow-rules.ts, because its contract names `rowsBefore`, which LemmaScript carries only within that file.
+- **Rules that take numbers:** `spineColumn` and `boxLeft` take plain numbers in place of calls to other rules. A test in another file can then prove through their contracts. `boxLeft` takes the box's `half`, which flow.ts works out with `halfOf`.
+- **No result type on `shapeIndex`:** its `//@ type \result nat` line went, because the trust gate refused it on an import. The contract states the bounds instead.
+- **A room of at least one column:** `keptChars` requires a room of 1 or more, because every row the chart cuts has one.
+- **Redundant clauses removed:** `freeColumn`'s clearance of the stage tags went, since `railColumn` states it. `keptChars`'s results of at least 0 and at least 1 went, since its exact results imply them. "A cut row keeps its mark" is a test now.
+
+## What the chart draws
+
+- **One return line per box jumped back to,** ordered by box, lowest first. Every jump into that box joins it.
+- **The spine moves right when the labels need room,** and when the widest box does.
+- **Crossings take one cell,** drawn `┼` where a jump's line crosses another return line.
+- **The stops stack when side by side would not fit:** blocked and failed stand side by side from 70 columns. They also need the blocked stop to start right of the labels' column in both styles.
+- **The narrow chart applies when any row would be too wide** in either style, as well as below 57 columns.
+- **The fold reads " +N earlier"** beside the return lines, and "├─ +N earlier" in the narrow chart.
+- **A jump's answer is "no"** out of the reviewers and the approval, and "edit" out of any other box.
+- **The repair arm leaves room for " 9 repairs ",** so it doesn't move as repairs happen within security's ten tries.
+- **A stopped security draws its exit solid,** in the stopped tone.
+- **"Same layout" means the same choices:** the same choice of return lines or branches, the same arrangement of the stops and the same shape for each row. Columns in ASCII still sit about two further right, because its marks are three columns wide.
+- **The wider ASCII rows decide the layout.** State B now lists branches at 57 and 58 columns in Unicode too. State A's ASCII chart keeps its return lines at 57 and 58 columns, where the design's prototype listed branches.
+- **Narrow rows drop what they can spare before the cut:** each row has shapes, fullest first, and takes the first that fits in both styles. A branch goes from `├─ no ─▶ ↩ 12:07 to contracts` down to `12:07 contracts`. A box drops its brackets and keeps its mark first.
+- **One-column marks below 3 columns:** ASCII marks become `x`, `*`, `o` and `!`, as on the metro line. Stage tags do the same.
+- **Branches stay distinct from 8 columns.** Below that the ASCII ellipsis, `...`, can hide the time. At 1 column every row is one character, so two branches can't always differ.
+- **The security exits have a shortest shape,** `repair: retry`, so the destination survives at 16 columns.
+- **A cut keeps the selection:** when a cut leaves nothing of the selected label, what is left of the row carries the selected tone.
+
+## Panel decisions the chart follows
+
+- **Tones:** now is orange: 256-colour 208, else yellow, in pdd-kit's own output, and the theme's warning colour in Atomic and Pi. The selection is reverse video and bold. Under `NO_COLOR` only the ▸ row names it.
+- **Printed width:** `show --format graph` draws for 80 columns when the output isn't a terminal. `--drawing flow` picks this chart, and `watch --view graph --drawing flow` shows it in the panel.
+
+# Review findings and fixes
+
+## First review
+
+The first review covered the shared rules and the keys only. It raised nothing about the flow chart.
+
+## Second review
+
+Two independent reviewers read the contracts and tried to break the chart. The trust gate passed for both, and both broke the chart. Each finding below is followed by its fix.
+
+- **ASCII took another layout than Unicode at the same width.** At 57 columns one legal history drew a return line in Unicode and branches in ASCII. The contract wrote 57 for one style and 59 for the other. Fix: there is one threshold, 57. `wideFits`, `stopsBeside` and `shapeIndex` take both styles' lengths and no style, so the choice can't differ between styles. A test shows that one ASCII row 58 long at 57 columns makes both styles list branches.
+- **Narrow rows lost their marks, the selection and the branches' targets.** At 1 column a step's mark and the selected label disappeared. At 16 columns three branches lost the box they went back to, and two read alike. Fix: the narrow rows' shapes, the box without brackets, the one-column ASCII marks and the kept selection, as above.
+- **Five rules had no contract.** `tagWidth`, `spineBand`, `halfOf`, `railColumn` and `freeColumn` promised nothing. Bodies of `railColumn` and `freeColumn` that broke the layout still passed the trust gate and all 12 Node tests. With them, `flowRows` threw "two parts overlap" at 80 columns. Fix: `tagWidth`, `spineBand` and `railColumn` state their exact values, and `halfOf` its rounding. `railColumn` states that each return line clears the stage tags. `freeColumn` states that each return line stands at least 2 columns left of the labels and of the next line. `rowsBefore` states its first value, each step, and that it is at least `n` when every part takes at least 1 row. The reviewers' broken bodies now fail the proof.
+- **Nine of twelve tests proved by computing the rules' bodies,** not their contracts. Fix: 16 tests are in flow-rules.test.ts now, and prove from the imported contracts.
+- **`boxRow` allowed parts with no rows or fewer.** With heights 3, -10 and 4, box 2 went on row -7, above box 0. Fix: `boxRow` requires every part to take at least 1 row. flow.ts meets it.
+- **flow.ts read a box's milestone from its place in the list.** That held for every input `progressGroups` gives. Fix: it reads `box.milestone`.
+- **The printed frame overflowed narrow widths.** This is in render.ts, outside this unit, and the shared rules' later work changed it. I drew the printed graph with one plan at every width from 1 to 40, in both styles, and no line overflowed. I didn't check the panel's plans row with three plans.
+
+New tests at the drawing's boundary followed the fixes:
+
+- Exact drawings of the reviewers' run with five jumps at 57, 16 and 1 columns, in both styles.
+- At every width from 1 to 120, in both styles: the ASCII chart has the Unicode chart's rows and the same choice of return lines or branches. Each box keeps its mark, and exactly one piece shows as selected.
+- From 8 columns, each branch keeps its time. From 16, it also names the box it went back to.
+- Against the flow.ts and flow-rules.ts from before the fixes, 6 of these tests fail. Against the fixed code, all pass.
+
+## Checks after the fixes
+
+- **Trust gate:** `node bin/pdd-kit.mjs tool lemmascript trust packages/core/src/progress/flow-rules.ts packages/core/src/progress/flow-rules.test.ts` exits 0, with 44 functions proven and all 11 refuted tests refused.
+- **Node tests:** the chart's drawing tests, the rules' tests and `lemmascript-faithful.test.ts` ran 100 tests with 0 failures. The faithful test that needs the real LemmaScript passed 61 of 61 when run with it. On the merged branch I ran the drawing and rules tests with the metro map's: 81 of 81 passed.
+- **Type check:** `tsc` is clean.
+- **Spec mutation, full run:** 30 of 350 sites were sampled, and 29 mutants were killed. The survivor weakens one clause of `rowsBefore`. `rowsBefore` is `//@ pure`, so every proof uses its definition and no proof reads its contract. No test can kill this mutant.
+- **Code mutation, full run:** 60 of 153 sites were sampled, and 57 mutants were killed. The 3 survivors are equivalent:
+  - `>=` to `>` in `armColumn`: both branches are equal where the two differ.
+  - Two mutants change the last height in `spotSecondBoxRow`'s array. The second box's row doesn't depend on that height, so the answer stays 3.
+- An earlier full spec run had 5 survivors. Two were clauses the exact formulas imply, and they were deleted. The other three needed boundary tests: a box of even length, the arm pushed past a long box and a label exactly as long as its room. The final run killed every mutant it sampled from that set.
+
+## Third review
+
+A third review round is under way. Its findings aren't in this plan yet.
+
+# Where the spec and the code differ
+
+- The spec's layout rules stand the stops side by side from 70 columns and one under the other from 57 to 69. Below 57 the jumps are named branches. The code also stacks the stops when the blocked stop would reach the labels' column in either style. It lists branches whenever any row is too wide in either style.
+- The design's prototype drew state A's ASCII chart with branches at 57 and 58 columns. The code keeps its return lines there. At those widths state B now lists branches in Unicode too.
+- The spec shows one narrow form for each row. The code adds shorter shapes, down to `12:07 contracts` for a branch and `repair: retry` for the repair loop.
+- The titles of this plan state the spec's promises for the whole chart. Each contract states the one number its rule decides. The Glossary's flagged ambiguities say so.
