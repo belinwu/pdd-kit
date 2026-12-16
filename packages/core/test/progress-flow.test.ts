@@ -50,6 +50,13 @@ function busyHistory(): HistoryEntry[] {
 }
 const busy = record("blocked", busyHistory(), { note: "the spec needs a decision", tries: { review: 1, attack: 2 } });
 
+// The reviewers' attack: five moves back from the reviewers to the contracts, so three are shown and two fold.
+const steps = ["plan.intent", "plan.spec", ...Array.from({ length: 5 }, () => ["plan.review", "plan.spec"]).flat(), "plan.review", "plan.write", "plan.ready", "approved", "prove.implement", "prove.attack"];
+const many = { ...record("prove.attack", steps.map((step, k) => entry(step, `2026-12-15T12:${String(k).padStart(2, "0")}:00Z`, step === "plan.review" || step === "prove.attack" ? 1 : undefined))), plans: [] } as ProgressRecord;
+many.plans.push({ slug: "many", step: "prove.attack", tries: { review: 1, attack: 1 }, backends: [], history: steps.map((step, k) => entry(step, `2026-12-15T12:${String(k).padStart(2, "0")}:00Z`, step === "plan.review" || step === "prove.attack" ? 1 : undefined)) });
+many.active = { kind: "plan", slug: "many" };
+const selectedMany = "plan:many:jump:9";
+
 const groupsOf = (state: ProgressRecord) => progressGroups(state);
 const text = (rows: Span[][]) => rows.map(row => row.map(span => span.text).join(""));
 const draw = (state: ProgressRecord, selected: string, width: number, style: RenderStyle = {}) => flowRows({ groups: groupsOf(state), selected }, width, style);
@@ -150,7 +157,7 @@ const expected: Record<string, string[]> = {
     "                                 │",
     "        ┌────────────────▶[ ✓ contracts ]  redone ×2",
     "        │                        │",
-    "        │                < ✓ reviewers? >",
+    "        │                < ✓ reviewers? >  1 try",
     "        ├─ no: ↩ 14:02 ──────────┤",
     "        │                        │ yes",
     "        │                   [ ✓ plan ]",
@@ -171,7 +178,7 @@ const expected: Record<string, string[]> = {
     "                                 │",
     "        ┌────────────────▶[ ✓ contracts ]  redone ×2",
     "        │                        │",
-    "        │                < ✓ reviewers? >",
+    "        │                < ✓ reviewers? >  1 try",
     "        ├─ no: ↩ 14:02 ──────────┤",
     "        │                        │ yes",
     "        │                   [ ✓ plan ]",
@@ -192,7 +199,7 @@ const expected: Record<string, string[]> = {
     "                             │",
     "        ┌────────────▶[ ✓ contracts ]  redone ×2",
     "        │                    │",
-    "        │            < ✓ reviewers? >",
+    "        │            < ✓ reviewers? >  1 try",
     "        ├─ no: ↩ 14:02 ──────┤",
     "        │                    │ yes",
     "        │               [ ✓ plan ]",
@@ -217,6 +224,7 @@ const expected: Record<string, string[]> = {
     "redone ×2",
     "│",
     "< ✓ reviewers? >",
+    "1 try",
     "├─ no ─▶ ↩ 14:02 to contracts",
     "│ yes",
     "[ ✓ plan ]",
@@ -241,7 +249,7 @@ const expected: Record<string, string[]> = {
     "                                   |",
     "          +===============>[ [x] contracts ]  redone x2",
     "          |                        |",
-    "          |               < [x] reviewers? >",
+    "          |               < [x] reviewers? >  1 try",
     "          += no: <- 14:02 =========+",
     "          |                        | yes",
     "          |                  [ [x] plan ]",
@@ -263,7 +271,7 @@ const expected: Record<string, string[]> = {
     "        │                        │",
     "        │ ┌──────────────▶[ ✓ contracts ]  redone ×5",
     "        │ │                      │",
-    "        │ │              < ✓ reviewers? >",
+    "        │ │              < ✓ reviewers? >  1 try",
     "        │ │      +1 earlier      │",
     "        │ ├───── no: ↩ 09:08 ────┤",
     "        │ ├───── no: ↩ 09:11 ────┤",
@@ -295,6 +303,7 @@ const expected: Record<string, string[]> = {
     "redone ×5",
     "│",
     "< ✓ reviewers? >",
+    "1 try",
     "├─ +1 earlier",
     "├─ no ─▶ ↩ 09:08 to contracts",
     "├─ no ─▶ ↩ 09:11 to contracts",
@@ -321,6 +330,187 @@ const expected: Record<string, string[]> = {
     "[ ○ ship ]",
     "└─ edit ─▶ ↩ 09:41 to contracts",
   ],
+
+  many57: [
+    "✓ Plan",
+    "[ ✓ intent ]",
+    "│",
+    "[ ✓ contracts ]",
+    "redone ×5",
+    "│",
+    "< ✓ reviewers? >",
+    "1 try",
+    "├─ +2 earlier",
+    "├─ no ─▶ ↩ 12:07 to contracts",
+    "├─ no ─▶ ↩ 12:09 to contracts",
+    "├─ no ─▶ ↩ 12:11 to contracts",
+    "│ yes",
+    "[ ✓ plan ]",
+    "│",
+    "< ✓ approval? >",
+    "│ yes",
+    "● Prove",
+    "[ ✓ code+proof ]",
+    "│",
+    "< ● security? >",
+    "try 1 of 10",
+    "├┄ repair ┄▶ try again",
+    "├┄ blocked ┄▶ stop",
+    "├┄ failed ┄▶ stop",
+    "┊ proven",
+    "○ Ship",
+    "[ ○ ship ]",
+  ],
+  many57ascii: [
+    "[x] Plan",
+    "[ [x] intent ]",
+    "|",
+    "[ [x] contracts ]",
+    "redone x5",
+    "|",
+    "< [x] reviewers? >",
+    "1 try",
+    "+= +2 earlier",
+    "+= no => <- 12:07 to contracts",
+    "+= no => <- 12:09 to contracts",
+    "+= no => <- 12:11 to contracts",
+    "| yes",
+    "[ [x] plan ]",
+    "|",
+    "< [x] approval? >",
+    "| yes",
+    "[>] Prove",
+    "[ [x] code+proof ]",
+    "|",
+    "< [>] security? >",
+    "try 1 of 10",
+    "+. repair .> try again",
+    "+. blocked .> stop",
+    "+. failed .> stop",
+    ": proven",
+    "[ ] Ship",
+    "[ [ ] ship ]",
+  ],
+  many16: [
+    "✓ Plan",
+    "[ ✓ intent ]",
+    "│",
+    "✓ contracts",
+    "redone ×5",
+    "│",
+    "✓ reviewers?",
+    "1 try",
+    "├─ +2 earlier",
+    "12:07 contracts",
+    "12:09 contracts",
+    "12:11 contracts",
+    "│ yes",
+    "[ ✓ plan ]",
+    "│",
+    "✓ approval?",
+    "│ yes",
+    "● Prove",
+    "✓ code+proof",
+    "│",
+    "● security?",
+    "try 1 of 10",
+    "repair: retry",
+    "├ blocked: stop",
+    "├ failed: stop",
+    "┊ proven",
+    "○ Ship",
+    "[ ○ ship ]",
+  ],
+  many16ascii: [
+    "[x] Plan",
+    "[ [x] intent ]",
+    "|",
+    "[x] contracts",
+    "redone x5",
+    "|",
+    "[x] reviewers?",
+    "1 try",
+    "+= +2 earlier",
+    "12:07 contracts",
+    "12:09 contracts",
+    "12:11 contracts",
+    "| yes",
+    "[ [x] plan ]",
+    "|",
+    "[x] approval?",
+    "| yes",
+    "[>] Prove",
+    "[x] code+proof",
+    "|",
+    "[>] security?",
+    "try 1 of 10",
+    "repair: retry",
+    "+ blocked: stop",
+    "+ failed: stop",
+    ": proven",
+    "[ ] Ship",
+    "[ [ ] ship ]",
+  ],
+  many1: [
+    "✓",
+    "✓",
+    "│",
+    "✓",
+    "r",
+    "│",
+    "✓",
+    "1",
+    "+",
+    "1",
+    "1",
+    "1",
+    "│",
+    "✓",
+    "│",
+    "✓",
+    "│",
+    "●",
+    "✓",
+    "│",
+    "●",
+    "t",
+    "r",
+    "b",
+    "f",
+    "┊",
+    "○",
+    "○",
+  ],
+  many1ascii: [
+    "x",
+    "x",
+    "|",
+    "x",
+    "r",
+    "|",
+    "x",
+    "1",
+    "+",
+    "1",
+    "1",
+    "1",
+    "|",
+    "x",
+    "|",
+    "x",
+    "|",
+    "*",
+    "x",
+    "|",
+    "*",
+    "t",
+    "r",
+    "b",
+    "f",
+    ":",
+    "o",
+    "o",
+  ],
 };
 
 for (const [name, state, selected] of [["A", stateA, selectedA], ["B", stateB, selectedB]] as const) {
@@ -340,38 +530,63 @@ test("return lines into four boxes cross where they must, and a run blocked in s
   assert.deepEqual(text(draw(busy, selectedBusy, 44)), expected.busy44);
 });
 
-const states = [["A", stateA, selectedA], ["B", stateB, selectedB], ["busy", busy, selectedBusy]] as const;
+for (const width of [57, 16, 1]) {
+  test(`at ${width} columns the same run takes the same layout in Unicode and ASCII, each box keeping its mark`, () => {
+    assert.deepEqual(text(draw(many, selectedMany, width)), expected[`many${width}`]);
+    assert.deepEqual(text(draw(many, selectedMany, width, { ascii: true })), expected[`many${width}ascii`]);
+  });
+}
+
+const states = [["A", stateA, selectedA], ["B", stateB, selectedB], ["busy", busy, selectedBusy], ["many", many, selectedMany]] as const;
+const styles = [["Unicode", {}], ["ASCII", { ascii: true }]] as const;
 
 test("no row is wider than the width, at every width from 1 to 120, in Unicode and ASCII", () => {
   for (const [name, state, selected] of states) {
-    for (const ascii of [false, true]) {
+    for (const [styleName, style] of styles) {
       for (let width = 1; width <= 120; width++) {
-        for (const row of text(draw(state, selected, width, { ascii }))) {
-          assert.ok([...row].length <= width, `${name} ${ascii ? "ASCII" : "Unicode"} ${width}: ${row}`);
-          if (ascii) assert.match(row, /^[\x20-\x7e]*$/, `${name} ASCII ${width}: ${row}`);
+        for (const row of text(draw(state, selected, width, style))) {
+          assert.ok([...row].length <= width, `${name} ${styleName} ${width}: ${row}`);
+          if (style === styles[1][1]) assert.match(row, /^[\x20-\x7e]*$/, `${name} ASCII ${width}: ${row}`);
         }
       }
     }
   }
 });
 
+/** Each row's kind of line: what a row draws with its symbols, the same in both styles. */
+const lineKinds = (rows: string[], ascii: boolean) => rows.map(row => [...row].map(ch => /[ ]/.test(ch) ? " " : ascii ? (/[|:+=.<>\-]/.test(ch) ? "-" : "a") : (/[│┊├┤┼┌└┐┘─┄▶◀·]/.test(ch) ? "-" : "a")).join("").replace(/a+/g, "a").replace(/-+/g, "-"));
+
+test("at every width the ASCII chart has the rows of the Unicode chart, with its return lines or its branches alike", () => {
+  for (const [name, state, selected] of states) {
+    for (let width = 1; width <= 120; width++) {
+      const unicode = text(draw(state, selected, width));
+      const ascii = text(draw(state, selected, width, { ascii: true }));
+      assert.equal(ascii.length, unicode.length, `${name} ${width}: row count`);
+      const railed = (rows: string[]) => rows.some(row => /[┌+][─=]+[▶>]/.test(row));
+      assert.equal(railed(ascii), railed(unicode), `${name} ${width}: return lines in one style only`);
+      if (width >= 40) assert.deepEqual(lineKinds(ascii, true).map(kind => kind === "" ? "" : "row"), lineKinds(unicode, false).map(kind => kind === "" ? "" : "row"), `${name} ${width}`);
+    }
+  }
+});
+
 /** The text that names an item in the chart: a box's mark and name, a jump's time, or a fold's count. */
 function anchor(item: ProgressItem, style: RenderStyle): string {
-  if (item.jump !== undefined) return `${style.ascii ? "<-" : "↩"} ${clockOf(item.jump.at)}`;
+  if (item.jump !== undefined) return clockOf(item.jump.at);
   if (item.folded !== undefined) return `+${item.folded} earlier`;
   const question = item.milestone === 2 || item.milestone === 4 || item.milestone === 6;
   return `${statusMark(item.status, style)} ${milestoneShortNames[item.milestone!]}${question ? "?" : ""}`;
 }
 
 const keyed = (groups: readonly ProgressGroup[]) => groups.flatMap(group => group.items).filter(item => item.key !== undefined);
+const escaped = (words: string) => words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 test("each item that has a key is drawn exactly once, in the order progressGroups lists them", () => {
   for (const [name, state, selected] of states) {
-    for (const style of [{}, { ascii: true }]) {
+    for (const [, style] of styles) {
       for (let width = 40; width <= 120; width++) {
         const rows = text(draw(state, selected, width, style));
         const places = keyed(groupsOf(state)).map(item => {
-          const found = rows.flatMap((row, y) => [...row.matchAll(new RegExp(anchor(item, style).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"))].map(match => [y, match.index] as const));
+          const found = rows.flatMap((row, y) => [...row.matchAll(new RegExp(escaped(anchor(item, style)), "g"))].map(match => [y, match.index] as const));
           assert.equal(found.length, 1, `${name} ${width}: ${anchor(item, style)} drawn ${found.length} times`);
           return found[0]!;
         });
@@ -379,6 +594,42 @@ test("each item that has a key is drawn exactly once, in the order progressGroup
           const [before, after] = [places[k - 1]!, places[k]!];
           assert.ok(before[0] < after[0] || (before[0] === after[0] && before[1] < after[1]), `${name} ${width}: item ${k} out of order`);
         }
+      }
+    }
+  }
+});
+
+test("a narrow branch keeps its time, and from 16 columns the box it went back to, so no two read alike", () => {
+  for (const [name, state, selected] of states) {
+    const jumps = keyed(groupsOf(state)).filter(item => item.jump !== undefined);
+    for (const [styleName, style] of styles) {
+      for (let width = 8; width <= 56; width++) {
+        const rows = text(draw(state, selected, width, style));
+        for (const jump of jumps) {
+          const row = rows.filter(shown => shown.includes(clockOf(jump.jump!.at)));
+          assert.equal(row.length, 1, `${name} ${styleName} ${width}: ${clockOf(jump.jump!.at)}`);
+          if (width >= 16) assert.ok(row[0]!.includes(milestoneShortNames[jump.jump!.to]!), `${name} ${styleName} ${width}: ${row[0]}`);
+        }
+      }
+    }
+  }
+});
+
+test("at every width, in both styles, each box keeps its mark and the selected item shows as selected", () => {
+  const narrow: Readonly<Record<string, string>> = { done: "x", now: "*", "to-do": "o", stopped: "!" };
+  for (const [name, state, selected] of states) {
+    const boxes = groupsOf(state).flatMap(group => group.items).filter(item => item.milestone !== undefined);
+    for (const [styleName, style] of styles) {
+      for (let width = 1; width <= 120; width++) {
+        const rows = draw(state, selected, width, style);
+        const chosen = rows.flat().filter(piece => piece.tone === "selected");
+        assert.equal(chosen.length, 1, `${name} ${styleName} ${width}: ${JSON.stringify(chosen)}`);
+        assert.notEqual(chosen[0]!.text.trim(), "", `${name} ${styleName} ${width}`);
+        if (width >= 57) continue;
+        const leading = text(rows).map(row => /^\[.\](?: |$)/.test(row) ? row.slice(0, 3) : /^(?:[[<] )?(\[.\]|.)/u.exec(row)?.[1] ?? "");
+        let next = 0;
+        for (const mark of leading) if (next < boxes.length && [statusMark(boxes[next]!.status, style), narrow[boxes[next]!.status]].includes(mark)) next++;
+        assert.equal(next, boxes.length, `${name} ${styleName} ${width}: ${next} of ${boxes.length} boxes keep their marks`);
       }
     }
   }

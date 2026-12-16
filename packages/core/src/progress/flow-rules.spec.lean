@@ -1,6 +1,6 @@
 import «flow-rules.types»
 
-/-! Lemmas for flow-rules.ts's recursive helpers, which the proofs in flow-rules.proof.lean use. -/
+/-! Lemmas for flow-rules.ts's recursive helpers and loops, which the proofs in flow-rules.proof.lean use. -/
 
 namespace FlowRules
 
@@ -21,14 +21,24 @@ theorem rowsBefore_succ (heights : Array Int) (k : Nat) (hk : k < heights.size) 
     Pure.rowsBefore heights (k + 1) = Pure.rowsBefore heights k + heights[k]! := by
   rw [Pure.rowsBefore]; simp [show ¬ (k + 1 > heights.size) by omega]
 
-theorem boxLeft_spec (axis free : Int) (len : Nat) :
-    Pure.boxLeft axis len free ≥ free ∧
-    Pure.boxLeft axis len free = (if axis - Pure.halfOf len ≥ free then axis - Pure.halfOf len else free) ∧
-    (Pure.boxLeft axis len free = free ∨
-      (2 * (axis - Pure.boxLeft axis len free) ≤ (len : Int) ∧ (len : Int) ≤ 2 * (axis - Pure.boxLeft axis len free) + 1)) := by
-  have hb := halfOf_bounds len
-  unfold Pure.boxLeft
-  dsimp only
-  split_ifs <;> omega
+theorem rowsBefore_ge (heights : Array Int) (h : ∀ k : Nat, k < heights.size → heights[k]! ≥ 1) :
+    ∀ n : Nat, n ≤ heights.size → Pure.rowsBefore heights n ≥ n := by
+  intro n
+  induction n with
+  | zero => intro _; rw [rowsBefore_zero]; omega
+  | succ k ih =>
+    intro hk
+    rw [rowsBefore_succ heights k (by omega)]
+    have := ih (by omega)
+    have := h k (by omega)
+    omega
+
+theorem forall_lt_succ (p : Nat → Prop) (k : Nat) : (∀ j : Nat, j < k + 1 → p j) ↔ (∀ j : Nat, j < k → p j) ∧ p k := by
+  constructor
+  · intro h; exact ⟨fun j hj => h j (by omega), h k (by omega)⟩
+  · intro ⟨h, hk⟩ j hj
+    by_cases e : j = k
+    · subst e; exact hk
+    · exact h j (by omega)
 
 end FlowRules

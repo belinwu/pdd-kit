@@ -1,25 +1,106 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { spotArrowIntoContracts, spotBranchesAt56, spotContractsBox, spotCutLabel, spotRepairArm, spotReturnLinesAt57, spotSpineAt64, spotSpineAt84, spotSpinePushedByRails, spotStopsStackedAt69, spotThirdBoxRow, spotThirdRailAscii } from "./flow-rules.ts";
+import { armColumn, arrowLength, boxLeft, keptChars, railColumn, shapeIndex, spineBand, spineColumn, spotThirdBoxRow, stopsBeside, wideFits } from "./flow-rules.ts";
 
-test("spotSpineAt84", () => assert.equal(spotSpineAt84(), 33));
-test("spotSpineAt64", () => assert.equal(spotSpineAt64(), 29));
-test("spotSpinePushedByRails", () => assert.equal(spotSpinePushedByRails(), 32));
+// The proof tests of flow-rules.ts whose contracts name only their parameters: each proves from the imported contract.
+
+// pdd_spot: At 84 columns the spine stands at column 33.
+//@ ensures \result === 33
+export function spotSpineBandAt84(): number {
+  return spineBand(84, false);
+}
+
+// pdd_spot: Below 70 columns the ASCII spine stands at column 31.
+//@ ensures \result === 31
+export function spotSpineBandAt64Ascii(): number {
+  return spineBand(64, true);
+}
+
+// pdd_spot: A label 15 long from column 16 pushes the spine from column 29 to column 32.
+//@ ensures \result === 32
+export function spotSpinePushedByLabels(): number {
+  return spineColumn(29, 16, 15, 8);
+}
+
+// pdd_spot: In ASCII, the third return line stands at column 14.
+//@ ensures \result === 14
+export function spotThirdRailAscii(): number {
+  return railColumn(2, true);
+}
+
+// pdd_spot: The contracts box, 15 long, starts at column 22 on a spine at column 29.
+//@ ensures \result === 22
+export function spotContractsBox(): number {
+  return boxLeft(29, 15, 7, 10);
+}
+
+// pdd_spot: The arrow from the return line at column 8 into a box at column 22 has 12 line characters.
+//@ ensures \result === 12
+export function spotArrowIntoContracts(): number {
+  return arrowLength(8, 22);
+}
+
+// pdd_spot: The security loop's arm stands at column 47 when its label is 11 long on a spine at column 33.
+//@ ensures \result === 47
+export function spotRepairArm(): number {
+  return armColumn(33, 41, 11);
+}
+
+// pdd_spot: At 69 columns, blocked and failed stand one under the other.
+//@ ensures \result === false
+export function spotStopsStackedAt69(): boolean {
+  return stopsBeside(69, 33, 10, 18, 35, 12, 19);
+}
+
+// pdd_spot: At 56 columns, the chart lists each jump as a branch, even when its rows would fit.
+//@ ensures \result === false
+export function spotBranchesAt56(): boolean {
+  const lengths = [56, 40];
+  const asciiLengths = [56, 42];
+  return wideFits(56, lengths, asciiLengths);
+}
+
+// pdd_spot: At 57 columns, a row 58 long in ASCII makes both styles list each jump as a branch.
+//@ ensures \result === false
+export function spotAsciiRowDecidesAt57(): boolean {
+  const lengths = [56, 57];
+  const asciiLengths = [58, 57];
+  return wideFits(57, lengths, asciiLengths);
+}
+
+// pdd_spot: A label 20 long in 10 columns keeps 9 characters and its ellipsis.
+//@ ensures \result === 9
+export function spotCutLabel(): number {
+  return keptChars(20, 10, 1);
+}
+
+// pdd_spot: At 16 columns a branch takes its fifth shape, the first that fits in both styles.
+//@ ensures \result === 4
+export function spotBranchShapeAt16(): number {
+  const lengths = [29, 23, 19, 17, 15];
+  const asciiLengths = [31, 25, 21, 18, 15];
+  return shapeIndex(16, lengths, asciiLengths);
+}
+
+test("spotSpineBandAt84", () => assert.equal(spotSpineBandAt84(), 33));
+test("spotSpineBandAt64Ascii", () => assert.equal(spotSpineBandAt64Ascii(), 31));
+test("spotSpinePushedByLabels", () => assert.equal(spotSpinePushedByLabels(), 32));
 test("spotThirdRailAscii", () => assert.equal(spotThirdRailAscii(), 14));
 test("spotContractsBox", () => assert.equal(spotContractsBox(), 22));
 test("spotArrowIntoContracts", () => assert.equal(spotArrowIntoContracts(), 12));
 test("spotRepairArm", () => assert.equal(spotRepairArm(), 47));
 test("spotStopsStackedAt69", () => assert.equal(spotStopsStackedAt69(), false));
 test("spotBranchesAt56", () => assert.equal(spotBranchesAt56(), false));
-test("spotReturnLinesAt57", () => assert.equal(spotReturnLinesAt57(), true));
+test("spotAsciiRowDecidesAt57", () => assert.equal(spotAsciiRowDecidesAt57(), false));
 test("spotCutLabel", () => assert.equal(spotCutLabel(), 9));
+test("spotBranchShapeAt16", () => assert.equal(spotBranchShapeAt16(), 4));
 test("spotThirdBoxRow", () => assert.equal(spotThirdBoxRow(), 6));
 
 // pdd_refute: spine_ignores_the_labels
 //@ skip
 //@ ensures \result === 29
-export function refuteSpinePushedByRails(): number {
-  return spotSpinePushedByRails();
+export function refuteSpinePushedByLabels(): number {
+  return spotSpinePushedByLabels();
 }
 
 // pdd_refute: box_starts_at_the_spine
@@ -43,11 +124,11 @@ export function refuteRepairArm(): number {
   return spotRepairArm();
 }
 
-// pdd_refute: return_lines_below_57_columns
+// pdd_refute: unicode_alone_decides_the_layout
 //@ skip
 //@ ensures \result === true
-export function refuteBranchesAt56(): boolean {
-  return spotBranchesAt56();
+export function refuteAsciiRowDecidesAt57(): boolean {
+  return spotAsciiRowDecidesAt57();
 }
 
 // pdd_refute: cut_label_drops_the_ellipsis
@@ -57,9 +138,16 @@ export function refuteCutLabel(): number {
   return spotCutLabel();
 }
 
-// pdd_refute: box_row_ignores_the_lead
+// pdd_refute: branch_keeps_a_shape_too_wide
 //@ skip
-//@ ensures \result === 5
-export function refuteThirdBoxRow(): number {
-  return spotThirdBoxRow();
+//@ ensures \result === 3
+export function refuteBranchShapeAt16(): number {
+  return spotBranchShapeAt16();
+}
+
+// pdd_refute: third_rail_ignores_ascii_tags
+//@ skip
+//@ ensures \result === 12
+export function refuteThirdRailAscii(): number {
+  return spotThirdRailAscii();
 }

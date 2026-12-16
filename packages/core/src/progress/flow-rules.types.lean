@@ -11,12 +11,6 @@ def tagWidth (ascii : Bool) : Int :=
   else
     7
 
-def wideFrom (ascii : Bool) : Int :=
-  if ascii then
-    59
-  else
-    57
-
 def spineBand (width : Int) (ascii : Bool) : Int :=
   (if width ≥ 70 then 33 else 29) + (if ascii then 2 else 0)
 
@@ -33,9 +27,7 @@ def railColumn (rank : Int) (ascii : Bool) : Int :=
 def freeColumn (rails : Int) (ascii : Bool) : Int :=
   tagWidth ascii + 1 + 2 * rails
 
-def spineColumn (width : Int) (ascii : Bool) (rails : Int) (labelLen : Int) (half : Int) : Int :=
-  let free := freeColumn rails ascii
-  let band := spineBand width ascii
+def spineColumn (band : Int) (free : Int) (labelLen : Int) (half : Int) : Int :=
   let byLabel := free + labelLen + 1
   let byBox := free + half
   let most := if byLabel ≥ byBox then byLabel else byBox
@@ -44,10 +36,9 @@ def spineColumn (width : Int) (ascii : Bool) (rails : Int) (labelLen : Int) (hal
   else
     band
 
-def boxLeft (axis : Int) (len : Nat) (free : Int) : Int :=
-  let left := axis - halfOf len
-  if left ≥ free then
-    left
+def boxLeft (axis : Int) (len : Int) (half : Int) (free : Int) : Int :=
+  if axis - half ≥ free then
+    axis - half
   else
     free
 
@@ -65,8 +56,8 @@ def armColumn (axis : Int) (right : Int) (repairLen : Int) : Int :=
   else
     byLabel
 
-def stopsBeside (width : Int) (axis : Int) (free : Int) (leftLen : Int) : Bool :=
-  width ≥ 70 ∧ axis - leftLen ≥ free + 1
+def stopsBeside (width : Int) (axis : Int) (free : Int) (leftLen : Int) (asciiAxis : Int) (asciiFree : Int) (asciiLeftLen : Int) : Bool :=
+  width ≥ 70 ∧ axis - leftLen ≥ free + 1 ∧ asciiAxis - asciiLeftLen ≥ asciiFree + 1
 
 def keptChars (len : Int) (room : Int) (ellipsis : Int) : Int :=
   if len ≤ room then
@@ -83,32 +74,5 @@ def rowsBefore (heights : Array Int) (n : Nat) : Int :=
   else
     rowsBefore heights (n - 1) + heights[n - 1]!
 termination_by n
-
-def spotSpineAt84  : Int :=
-  spineColumn 84 false 1 15 8
-
-def spotSpineAt64  : Int :=
-  spineColumn 64 false 1 13 8
-
-def spotSpinePushedByRails  : Int :=
-  spineColumn 64 false 4 15 8
-
-def spotThirdRailAscii  : Int :=
-  railColumn 2 true
-
-def spotContractsBox  : Int :=
-  boxLeft 29 15 10
-
-def spotArrowIntoContracts  : Int :=
-  arrowLength 8 22
-
-def spotRepairArm  : Int :=
-  armColumn 33 41 11
-
-def spotStopsStackedAt69  : Bool :=
-  stopsBeside 69 33 10 18
-
-def spotCutLabel  : Int :=
-  keptChars 20 10 1
 
 end Pure

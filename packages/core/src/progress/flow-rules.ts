@@ -1,27 +1,25 @@
 /**
  * Where the flow chart of /pdd-graph puts things, on plain numbers, proven with LemmaScript: the spine's column, each
  * box's column, the return lines on the left, the labels between them and the spine, the security loop on the right,
- * which row each box goes on, and when the chart keeps its return lines or lists each jump as a branch instead.
- * flow.ts draws the chart and calls these rules for each of those decisions. Columns count from 0 at the left.
+ * which row each box goes on, when the chart keeps its return lines or lists each jump as a branch instead, and which
+ * shape a narrow row takes. flow.ts draws the chart and calls these rules for each of those decisions. Columns count
+ * from 0 at the left. A decision that depends on how long the text is takes the lengths in both styles, Unicode and
+ * ASCII, so the same run at the same width takes the same layout in both.
  */
 
 /** How wide a stage tag is at most: its mark, a space and the stage's name, as `● Prove`, or `[>] Prove` in ASCII. */
 //@ pure
 export function tagWidth(ascii: boolean): number {
+  // Note: a stage tag takes 7 columns, 9 in ASCII, whose marks take 3.
+  //@ ensures \result === (ascii ? 9 : 7)
   return ascii ? 9 : 7;
-}
-
-/** The narrowest width at which the chart keeps its return lines: below it, each jump is a branch under its box. */
-//@ pure
-export function wideFrom(ascii: boolean): number {
-  // Note: a call is the width itself, which wideFits's proof uses.
-  //@ ensures \result === (ascii ? 59 : 57)
-  return ascii ? 59 : 57;
 }
 
 /** The column the spine stands at for a width: further right from 70 columns, where the two stops fit side by side. */
 //@ pure
 export function spineBand(width: number, ascii: boolean): number {
+  // Note: the spine stands at column 29 below 70 columns and 33 from 70, two columns further right in ASCII.
+  //@ ensures \result === (width >= 70 ? 33 : 29) + (ascii ? 2 : 0)
   return (width >= 70 ? 33 : 29) + (ascii ? 2 : 0);
 }
 
@@ -30,6 +28,8 @@ export function spineBand(width: number, ascii: boolean): number {
 export function halfOf(len: number): number {
   //@ type len nat
   //@ decreases len
+  // Note: half of the length, rounded down.
+  //@ ensures 2 * \result <= len && len <= 2 * \result + 1
   if (len <= 1) return 0;
   return 1 + halfOf(len - 2);
 }
@@ -37,44 +37,54 @@ export function halfOf(len: number): number {
 /** The column of the return line with rank `rank`, counted from the left: one column apart, right of the stage tags. */
 //@ pure
 export function railColumn(rank: number, ascii: boolean): number {
+  // No two labels or lines overlap
+  //@ ensures rank >= 0 ==> \result >= (ascii ? 9 : 7) + 1
+  // Note: the return lines stand two columns apart, from the column after the stage tags and a space.
+  //@ ensures \result === (ascii ? 9 : 7) + 1 + 2 * rank
   return tagWidth(ascii) + 1 + 2 * rank;
 }
 
 /** The first column right of the stage tags and of `rails` return lines, where the labels of the jumps start. */
 //@ pure
 export function freeColumn(rails: number, ascii: boolean): number {
+  // No two labels or lines overlap
+  //@ ensures forall(r: nat, r < rails ==> railColumn(r, ascii) + 2 <= \result)
+  //@ ensures forall(r: nat, r + 1 < rails ==> railColumn(r, ascii) + 2 <= railColumn(r + 1, ascii))
+  //@ ensures rails >= 0 ==> \result >= tagWidth(ascii) + 1
+  // Note: the column after the last return line and a space.
+  //@ ensures \result === tagWidth(ascii) + 1 + 2 * rails
   return tagWidth(ascii) + 1 + 2 * rails;
 }
 
 /**
- * The column of the spine: its column for the width, or further right when the jumps' labels, `labelLen` long at most,
- * or the boxes, `half` wide on each side at most, need the room between the return lines and the spine.
+ * The column of the spine: `band`, its column for the width, or further right when the jumps' labels, `labelLen` long
+ * at most from the column `free`, or the boxes, `half` wide on each side at most, need the room left of the spine.
  */
-export function spineColumn(width: number, ascii: boolean, rails: number, labelLen: number, half: number): number {
+export function spineColumn(band: number, free: number, labelLen: number, half: number): number {
   // No two labels or lines overlap
-  //@ ensures \result >= freeColumn(rails, ascii) + labelLen + 1
-  //@ ensures \result >= freeColumn(rails, ascii) + half
+  //@ ensures \result >= free + labelLen + 1
+  //@ ensures \result >= free + half
   // Note: the spine stays at its column for the width unless the labels or boxes need it further right.
-  //@ ensures \result >= spineBand(width, ascii)
-  //@ ensures \result === spineBand(width, ascii) || \result === freeColumn(rails, ascii) + labelLen + 1 || \result === freeColumn(rails, ascii) + half
-  const free = freeColumn(rails, ascii);
-  const band = spineBand(width, ascii);
+  //@ ensures \result >= band
+  //@ ensures \result === band || \result === free + labelLen + 1 || \result === free + half
   const byLabel = free + labelLen + 1;
   const byBox = free + half;
   const most = byLabel >= byBox ? byLabel : byBox;
   return most >= band ? most : band;
 }
 
-/** The column a box `len` long starts at: centred on the spine at `axis`, and never left of `free`. */
-export function boxLeft(axis: number, len: number, free: number): number {
-  //@ type len nat
+/**
+ * The column a box `len` long starts at: centred on the spine at `axis`, and never left of `free`. `half` is half the
+ * length rounded down, halfOf(len).
+ */
+export function boxLeft(axis: number, len: number, half: number, free: number): number {
+  //@ requires 2 * half <= len && len <= 2 * half + 1
   // No two labels or lines overlap
   //@ ensures \result >= free
-  // Note: each box is centred on the spine when there is room, as `axis - halfOf(len)`.
-  //@ ensures \result === (axis - halfOf(len) >= free ? axis - halfOf(len) : free)
-  //@ ensures \result === free || (2 * (axis - \result) <= len && len <= 2 * (axis - \result) + 1)
-  const left = axis - halfOf(len);
-  return left >= free ? left : free;
+  // Note: each box is centred on the spine when there is room: half its length, rounded down, lies left of the spine.
+  //@ ensures 2 * (axis - \result) <= len
+  //@ ensures \result === free || len <= 2 * (axis - \result) + 1
+  return axis - half >= free ? axis - half : free;
 }
 
 /** How many line characters the arrow from the return line at `rail` into the box starting at `left` has. */
@@ -107,33 +117,82 @@ export function armColumn(axis: number, right: number, repairLen: number): numbe
   return byBox >= byLabel ? byBox : byLabel;
 }
 
-/** Whether blocked and failed stand side by side, the one `leftLen` long left of the spine; else one under the other. */
-export function stopsBeside(width: number, axis: number, free: number, leftLen: number): boolean {
+/**
+ * Whether blocked and failed stand side by side, the one `leftLen` long left of the spine at `axis`, right of the
+ * labels' column `free`; else one under the other. The ASCII chart's spine, column and stop are `asciiAxis`,
+ * `asciiFree` and `asciiLeftLen`.
+ */
+export function stopsBeside(width: number, axis: number, free: number, leftLen: number, asciiAxis: number, asciiFree: number, asciiLeftLen: number): boolean {
   // No two labels or lines overlap
-  //@ ensures \result ==> axis - leftLen >= free + 1
-  // Note: side by side from 70 columns, whenever they clear the return lines.
-  //@ ensures \result <==> (width >= 70 && axis - leftLen >= free + 1)
-  return width >= 70 && axis - leftLen >= free + 1;
+  //@ ensures \result ==> axis - leftLen >= free + 1 && asciiAxis - asciiLeftLen >= asciiFree + 1
+  // The ASCII style changes only the symbols
+  //@ ensures \result <==> (width >= 70 && axis - leftLen >= free + 1 && asciiAxis - asciiLeftLen >= asciiFree + 1)
+  return width >= 70 && axis - leftLen >= free + 1 && asciiAxis - asciiLeftLen >= asciiFree + 1;
 }
 
-/** Whether the chart with its return lines fits, its rows `lengths` long: else each jump is a branch under its box. */
-export function wideFits(width: number, ascii: boolean, lengths: number[]): boolean {
+/**
+ * Whether the chart with its return lines fits, its rows `lengths` long, and `asciiLengths` long in ASCII: else each
+ * jump is a branch under its box.
+ */
+export function wideFits(width: number, lengths: number[], asciiLengths: number[]): boolean {
   //@ type k nat
+  //@ type a nat
   // No row is wider than the width
   //@ ensures \result ==> forall(j: nat, j < lengths.length ==> lengths[j] <= width)
-  // Note: the return lines need the width the chart starts them at, and are kept whenever every row fits.
-  //@ ensures \result ==> width >= wideFrom(ascii)
-  //@ ensures (width >= wideFrom(ascii) && forall(j: nat, j < lengths.length ==> lengths[j] <= width)) ==> \result
-  let fits = width >= wideFrom(ascii);
+  // The ASCII style changes only the symbols
+  //@ ensures \result ==> forall(j: nat, j < asciiLengths.length ==> asciiLengths[j] <= width)
+  // Note: the return lines need 57 columns, and are kept whenever every row fits in both styles.
+  //@ ensures \result ==> width >= 57
+  //@ ensures (width >= 57 && forall(j: nat, j < lengths.length ==> lengths[j] <= width) && forall(j: nat, j < asciiLengths.length ==> asciiLengths[j] <= width)) ==> \result
+  let fits = width >= 57;
   let k = 0;
   while (k < lengths.length) {
     //@ invariant k <= lengths.length
-    //@ invariant fits <==> (width >= wideFrom(ascii) && forall(j: nat, j < k ==> lengths[j] <= width))
+    //@ invariant fits <==> (width >= 57 && forall(j: nat, j < k ==> lengths[j] <= width))
     //@ decreases lengths.length - k
     if (lengths[k]! > width) fits = false;
     k = k + 1;
   }
+  let a = 0;
+  while (a < asciiLengths.length) {
+    //@ invariant a <= asciiLengths.length
+    //@ invariant fits <==> (width >= 57 && forall(j: nat, j < lengths.length ==> lengths[j] <= width) && forall(j: nat, j < a ==> asciiLengths[j] <= width))
+    //@ decreases asciiLengths.length - a
+    if (asciiLengths[a]! > width) fits = false;
+    a = a + 1;
+  }
   return fits;
+}
+
+/**
+ * Which shape a row of the narrow chart takes, from its shapes, fullest first, `lengths` long, and `asciiLengths` long
+ * in ASCII: the first that fits the width in both styles, else the last and barest, which the row then cuts.
+ */
+export function shapeIndex(width: number, lengths: number[], asciiLengths: number[]): number {
+  //@ requires lengths.length >= 1 && asciiLengths.length === lengths.length
+  //@ type k nat
+  //@ type at nat
+  // No row is wider than the width
+  //@ ensures \result >= 0 && \result < lengths.length
+  //@ ensures \result + 1 === lengths.length || (\result < lengths.length && lengths[\result] <= width && asciiLengths[\result] <= width)
+  // The ASCII style changes only the symbols
+  //@ ensures forall(j: nat, j < \result ==> j < lengths.length && (lengths[j] > width || asciiLengths[j] > width))
+  let k = 0;
+  let found = false;
+  let at = 0;
+  while (k < lengths.length) {
+    //@ invariant k <= lengths.length
+    //@ invariant at < lengths.length
+    //@ invariant !found ==> at === 0 && forall(j: nat, j < k ==> lengths[j] > width || asciiLengths[j] > width)
+    //@ invariant found ==> at < k && lengths[at] <= width && asciiLengths[at] <= width && forall(j: nat, j < at ==> lengths[j] > width || asciiLengths[j] > width)
+    //@ decreases lengths.length - k
+    if (!found && lengths[k]! <= width && asciiLengths[k]! <= width) {
+      at = k;
+      found = true;
+    }
+    k = k + 1;
+  }
+  return found ? at : lengths.length - 1;
 }
 
 /** How many characters of a text `len` long a row keeps in `room`: all, or as many as leave room for the ellipsis. */
@@ -142,6 +201,8 @@ export function keptChars(len: number, room: number, ellipsis: number): number {
   // No row is wider than the width
   //@ ensures \result + (len > room && room > ellipsis ? ellipsis : 0) <= room
   //@ ensures \result >= 0
+  // Note: a row cut to one column or more keeps its first character, a step's mark.
+  //@ ensures len >= 1 && room >= 1 ==> \result >= 1
   // Note: the text is cut only when it doesn't fit, and ends in the ellipsis when there is room for one.
   //@ ensures len <= room ==> \result === len
   //@ ensures len > room && room > ellipsis ==> \result === room - ellipsis
@@ -156,6 +217,10 @@ export function keptChars(len: number, room: number, ellipsis: number): number {
 export function rowsBefore(heights: number[], n: number): number {
   //@ type n nat
   //@ decreases n
+  // Note: no rows come before the first box, and each box's part adds its rows.
+  //@ ensures n === 0 ==> \result === 0
+  //@ ensures n >= 1 && n <= heights.length ==> \result === rowsBefore(heights, n - 1) + heights[n - 1]
+  //@ ensures forall(k: nat, k < heights.length ==> heights[k] >= 1) && n <= heights.length ==> \result >= n
   if (n === 0 || n > heights.length) return 0;
   return rowsBefore(heights, n - 1) + heights[n - 1]!;
 }
@@ -164,6 +229,7 @@ export function rowsBefore(heights: number[], n: number): number {
 export function boxRow(heights: number[], i: number, lead: number): number {
   //@ type i nat
   //@ type k nat
+  //@ requires forall(j: nat, j < heights.length ==> heights[j] >= 1)
   //@ requires i < heights.length && lead >= 0 && lead < heights[i]
   // Reading top to bottom visits the boxes in milestone order, none dropped or repeated
   //@ ensures rowsBefore(heights, i) <= \result && \result < rowsBefore(heights, i + 1)
@@ -181,75 +247,8 @@ export function boxRow(heights: number[], i: number, lead: number): number {
   return row + lead;
 }
 
-// The proof tests of these rules live here: their contracts name the helpers above, which lsc carries only within this file.
-
-// pdd_spot: At 84 columns, the spine of a chart with one return line stands at column 33.
-//@ ensures \result === 33
-export function spotSpineAt84(): number {
-  return spineColumn(84, false, 1, 15, 8);
-}
-
-// pdd_spot: Below 70 columns, the spine moves in to column 29.
-//@ ensures \result === 29
-export function spotSpineAt64(): number {
-  return spineColumn(64, false, 1, 13, 8);
-}
-
-// pdd_spot: Four return lines push the spine right of their labels, to column 32 at 64 columns.
-//@ ensures \result === 32
-export function spotSpinePushedByRails(): number {
-  return spineColumn(64, false, 4, 15, 8);
-}
-
-// pdd_spot: In ASCII, the third return line stands at column 14.
-//@ ensures \result === 14
-export function spotThirdRailAscii(): number {
-  return railColumn(2, true);
-}
-
-// pdd_spot: The contracts box, 15 long, starts at column 22 on a spine at column 29.
-//@ ensures \result === 22
-export function spotContractsBox(): number {
-  return boxLeft(29, 15, 10);
-}
-
-// pdd_spot: The arrow from the return line at column 8 into a box at column 22 has 12 line characters.
-//@ ensures \result === 12
-export function spotArrowIntoContracts(): number {
-  return arrowLength(8, 22);
-}
-
-// pdd_spot: The security loop's arm stands at column 47 when it says "2 repairs" on a spine at column 33.
-//@ ensures \result === 47
-export function spotRepairArm(): number {
-  return armColumn(33, 41, 11);
-}
-
-// pdd_spot: At 69 columns, blocked and failed stand one under the other.
-//@ ensures \result === false
-export function spotStopsStackedAt69(): boolean {
-  return stopsBeside(69, 33, 10, 18);
-}
-
-// pdd_spot: At 56 columns, the chart lists each jump as a branch, even when its rows would fit.
-//@ ensures \result === false
-export function spotBranchesAt56(): boolean {
-  const lengths = [56, 40];
-  return wideFits(56, false, lengths);
-}
-
-// pdd_spot: At 57 columns, the chart keeps its return lines when every row fits.
-//@ ensures \result === true
-export function spotReturnLinesAt57(): boolean {
-  const lengths = [56, 57, 12];
-  return wideFits(57, false, lengths);
-}
-
-// pdd_spot: A label 20 long in 10 columns keeps 9 characters and its ellipsis.
-//@ ensures \result === 9
-export function spotCutLabel(): number {
-  return keptChars(20, 10, 1);
-}
+// The proof tests whose contracts name the helpers above live here, since lsc carries those helpers only within this
+// file; the others are in flow-rules.test.ts.
 
 // pdd_spot: The third box, a row into its part, is on row 6 when the parts before it take 3 and 2 rows.
 //@ ensures \result === 6

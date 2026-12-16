@@ -1,6 +1,6 @@
 import type { GraphContent, GraphRows } from "./graph-view.ts";
-import { armColumn, arrowLength, boxLeft, boxRow, freeColumn, halfOf, jumpFill, keptChars, railColumn, spineColumn, stopsBeside, wideFits } from "./flow-rules.ts";
-import { clockOf, milestoneShortNames, statusMark, type ProgressGroup, type ProgressItem, type RenderStyle, type Span, type Tone } from "./render.ts";
+import { armColumn, arrowLength, boxLeft, boxRow, freeColumn, halfOf, jumpFill, keptChars, railColumn, shapeIndex, spineBand, spineColumn, stopsBeside, wideFits } from "./flow-rules.ts";
+import { clockOf, milestoneShortNames, statusMark, type ProgressGroup, type ProgressItem, type RenderStyle, type Span, type StepStatus, type Tone } from "./render.ts";
 
 /**
  * The flow chart of /pdd-graph: the plan's milestones as boxes on one vertical spine, read top to bottom. A step is a
@@ -38,6 +38,9 @@ const ascii: Glyphs = {
   topRight: "+", bottomRight: "+", right: ">", left: "<", back: "<-", dot: "-", times: "x", ellipsis: "...",
 };
 
+/** The ASCII marks that take one column, for a row too narrow for `[x]`. */
+const narrowMarks: Readonly<Record<StepStatus, string>> = { done: "x", now: "*", "to-do": "o", stopped: "!" };
+
 /** A box of the chart: its milestone, the "+N earlier" fold after it, its jumps back, and the stage it starts. */
 interface Box { item: ProgressItem; milestone: number; fold?: ProgressItem; jumps: ProgressItem[]; stage?: ProgressGroup }
 
@@ -73,7 +76,10 @@ function merged(spans: readonly Span[]): Span[] {
 
 const span = (text: string, tone?: Tone): Span => tone === undefined ? { text } : { text, tone };
 
-/** A row cut to `width` columns, ending in an ellipsis when it is cut and there is room for one. */
+/**
+ * A row cut to `width` columns, ending in an ellipsis when it is cut and there is room for one. A cut row keeps its
+ * first character, a step's mark. When the cut leaves nothing of the selected label, what is left shows the selection.
+ */
 function cut(spans: readonly Span[], width: number, glyphs: Glyphs): Span[] {
   const total = len(spans);
   const ellipsis = [...glyphs.ellipsis].length;
@@ -90,7 +96,12 @@ function cut(spans: readonly Span[], width: number, glyphs: Glyphs): Span[] {
     left -= Math.min(left, chars.length);
   }
   if (width > ellipsis) out.push(span(glyphs.ellipsis, tone));
-  return merged(out);
+  const row = merged(out);
+  while (row.length > 0 && row.at(-1)!.text.trimEnd() === "") row.pop();
+  if (row.length > 0 && row.at(-1)!.text !== row.at(-1)!.text.trimEnd()) row[row.length - 1] = { ...row.at(-1)!, text: row.at(-1)!.text.trimEnd() };
+  const lost = spans.some(piece => piece.tone === "selected") && !row.some(piece => piece.tone === "selected");
+  if (lost && row.length > 0) row[row.length - 1] = { text: row.at(-1)!.text, tone: "selected" };
+  return row;
 }
 
 /** The boxes of the chart in milestone order, each with the items progressGroups lists after it. */
@@ -124,8 +135,10 @@ class Painter {
     return item.key !== undefined && item.key === this.selected ? "selected" : tone;
   }
 
-  stage(group: ProgressGroup): Span[] {
-    return [span(statusMark(group.status, this.style), group.status), span(" "), span(group.label, "strong")];
+  /** A stage's tag: its mark and name. With `oneColumn`, the mark takes one column in ASCII too. */
+  stage(group: ProgressGroup, oneColumn = false): Span[] {
+    const mark = oneColumn && this.style.ascii ? narrowMarks[group.status] : statusMark(group.status, this.style);
+    return [span(mark, group.status), span(" "), span(group.label, "strong")];
   }
 
   box(box: Box): Span[] {
@@ -137,6 +150,18 @@ class Painter {
       span(question ? "< " : "[ ", bracket), span(statusMark(item.status, this.style), item.status), span(" "),
       span(`${milestoneShortNames[box.milestone]}${question ? "?" : ""}`, this.tone(item, name)), span(question ? " >" : " ]", bracket),
     ];
+  }
+
+  /**
+   * A box without its brackets, as a narrow row shows it: its mark first, so a cut row keeps it. With `oneColumn`, the
+   * mark takes one column in ASCII too, as on the metro line: x, *, o and !.
+   */
+  bareBox(box: Box, oneColumn: boolean): Span[] {
+    const { item } = box;
+    const question = exits[box.milestone] !== undefined;
+    const name = item.status === "now" ? "strong" : item.status === "to-do" ? "muted" : undefined;
+    const mark = oneColumn && this.style.ascii ? narrowMarks[item.status] : statusMark(item.status, this.style);
+    return [span(mark, item.status), span(" "), span(`${milestoneShortNames[box.milestone]}${question ? "?" : ""}`, this.tone(item, name))];
   }
 
   /** The facts beside a box: its tries, and how often it was redone. */
@@ -162,6 +187,12 @@ class Painter {
     return span(clock === "" ? this.g.back : `${this.g.back} ${clock}`, this.tone(jump, "done"));
   }
 
+  /** A jump's time alone, or its arrow when the record has no time. */
+  clock(jump: ProgressItem): Span {
+    const clock = clockOf(jump.jump!.at);
+    return span(clock === "" ? this.g.back : clock, this.tone(jump, "done"));
+  }
+
   fold(fold: ProgressItem): Span {
     return span(`+${fold.folded} earlier`, this.tone(fold, "muted"));
   }
@@ -182,55 +213,76 @@ class Painter {
   }
 }
 
-/** Whether the run reached the box after `index`: the spine down to it is travelled. */
-const reached = (boxes: readonly Box[], index: number) => boxes[index + 1] !== undefined && boxes[index + 1]!.item.status !== "to-do";
+/** Whether the run reached the box after `box`: the spine down to it is travelled. */
+const reached = (boxes: readonly Box[], box: Box) => {
+  const next = boxes[boxes.indexOf(box) + 1];
+  return next !== undefined && next.item.status !== "to-do";
+};
 
-/** The chart with a return line for each box jumped back to, or undefined when it doesn't fit `width`. */
-function wideRows(boxes: readonly Box[], width: number, paint: Painter): Span[][][] | undefined {
-  const { g } = paint;
-  const isAscii = paint.style.ascii === true;
+/** The answer the spine leads down from a box, after a space, or nothing. */
+const exitWords = (box: Box) => exits[box.milestone] === undefined ? "" : ` ${exits[box.milestone]}`;
+
+/** Where the chart with its return lines puts things in one style: the labels' column, the spine and the left stop. */
+interface Geometry { free: number; axis: number; leftStop: Span[] }
+
+/** The return lines' targets, lowest first, each with its rank and the last jump into it, counted in chart order. */
+function returns(boxes: readonly Box[]) {
   const jumps = boxes.flatMap(box => box.jumps);
   const targets = [...new Set(jumps.map(jump => jump.jump!.to))].sort((a, b) => a - b);
-  const rank = new Map(targets.map((target, index) => [target, index]));
-  const lastInto = new Map(jumps.map((jump, index) => [jump.jump!.to, index]));
+  return { targets, rank: new Map(targets.map((target, index) => [target, index])), lastInto: new Map(jumps.map((jump, index) => [jump.jump!.to, index])) };
+}
+
+const jumpLabel = (paint: Painter, box: Box, jump: ProgressItem): Span[] => [span(` ${paint.word(box)}: `, "done"), paint.stamp(jump), span(" ", "done")];
+const foldLabel = (paint: Painter, fold: ProgressItem): Span[] => [span(" "), paint.fold(fold)];
+
+function geometry(boxes: readonly Box[], width: number, paint: Painter): Geometry {
+  const isAscii = paint.style.ascii === true;
+  const { targets } = returns(boxes);
   const free = freeColumn(targets.length, isAscii);
-  const rail = (target: number) => railColumn(rank.get(target)!, isAscii);
-  const jumpLabel = (box: Box, jump: ProgressItem): Span[] => [span(` ${paint.word(box)}: `, "done"), paint.stamp(jump), span(" ", "done")];
-  const foldLabel = (fold: ProgressItem): Span[] => [span(" "), paint.fold(fold)];
-  const labels = boxes.flatMap(box => [...box.fold === undefined ? [] : [len(foldLabel(box.fold))], ...box.jumps.map(jump => len(jumpLabel(box, jump)))]);
+  const labels = boxes.flatMap(box => [...box.fold === undefined ? [] : [len(foldLabel(paint, box.fold))], ...box.jumps.map(jump => len(jumpLabel(paint, box, jump)))]);
   const half = Math.max(...boxes.map(box => halfOf(len(paint.box(box)))));
-  const axis = spineColumn(width, isAscii, targets.length, Math.max(0, ...labels), half);
-  // The return lines that pass a row of box `index`'s part, `drawn` jumps in: those into a box above, or into this one
-  // below its own row, with a jump still to come.
-  const passing = (index: number, drawn: number, own: boolean) =>
-    targets.filter(target => (target < index || (own && target === index)) && lastInto.get(target)! >= drawn);
+  const axis = spineColumn(spineBand(width, isAscii), free, Math.max(0, ...labels), half);
+  return { free, axis, leftStop: [span(`blocked ${paint.g.dot} stop ${paint.g.left}${paint.g.dotted.repeat(3)}`)] };
+}
+
+/** The chart with a return line for each box jumped back to, its stops side by side when `beside`. */
+function wideRows(boxes: readonly Box[], paint: Painter, { free, axis }: Geometry, beside: boolean): Span[][][] {
+  const { g } = paint;
+  const isAscii = paint.style.ascii === true;
+  const { targets, rank, lastInto } = returns(boxes);
+  const rail = (target: number) => railColumn(rank.get(target)!, isAscii);
+  // The return lines that pass a row of a box's part, `drawn` jumps in: those into a box above, or into this one below
+  // its own row, with a jump still to come.
+  const passing = (milestone: number, drawn: number, own: boolean) =>
+    targets.filter(target => (target < milestone || (own && target === milestone)) && lastInto.get(target)! >= drawn);
   const rails = (targetsShown: readonly number[]): Piece[] => targetsShown.map(target => ({ col: rail(target), spans: [span(g.up, "done")] }));
   let drawn = 0;
-  const sections = boxes.map((box, index): Span[][] => {
+  return boxes.map((box, index): Span[][] => {
     const rows: Piece[][] = [];
+    const m = box.milestone;
     const shape = paint.box(box);
-    const left = boxLeft(axis, len(shape), free);
+    const left = boxLeft(axis, len(shape), halfOf(len(shape)), free);
     const right = left + len(shape);
     const note = paint.note(box);
     const looped = (box.item.repairs ?? 0) > 0;
     const loopTone: Tone = looped ? "done" : "muted";
     const repairWords = ` ${paint.repairs(box)} `;
-    const arm = box.milestone === security ? armColumn(axis, right, Math.max([...repairWords].length, [...widestRepairs].length)) : undefined;
+    const arm = m === security ? armColumn(axis, right, Math.max([...repairWords].length, [...widestRepairs].length)) : undefined;
     const armPiece = (): Piece[] => arm === undefined ? [] : [{ col: arm, spans: [span(looped ? g.up : g.upDotted, loopTone)] }];
-    const head: Piece[] = [...rails(passing(index, drawn, false)), { col: left, spans: shape }];
+    const head: Piece[] = [...rails(passing(m, drawn, false)), { col: left, spans: shape }];
     if (box.stage !== undefined) head.push({ col: 0, spans: paint.stage(box.stage) });
-    if (rank.has(index)) head.push({ col: rail(index), spans: [span(`${g.topLeft}${g.solid.repeat(arrowLength(rail(index), left))}${g.right}`, "done")] });
+    if (rank.has(m)) head.push({ col: rail(m), spans: [span(`${g.topLeft}${g.solid.repeat(arrowLength(rail(m), left))}${g.right}`, "done")] });
     if (arm !== undefined) head.push({ col: right, spans: [span(`${g.left}${paint.line(arm - right - 1, looped)}${g.topRight}`, loopTone)] });
     if (note.length > 0) head.push({ col: (arm ?? right) + 2, spans: note });
     rows.push(head);
-    if (box.fold !== undefined) rows.push([...rails(passing(index, drawn, true)), { col: free, spans: foldLabel(box.fold) }, { col: axis, spans: [span(g.up, "done")] }, ...armPiece()]);
+    if (box.fold !== undefined) rows.push([...rails(passing(m, drawn, true)), { col: free, spans: foldLabel(paint, box.fold) }, { col: axis, spans: [span(g.up, "done")] }, ...armPiece()]);
     box.jumps.forEach((jump, k) => {
       const target = jump.jump!.to;
-      const others = passing(index, drawn, true).filter(other => other !== target);
+      const others = passing(m, drawn, true).filter(other => other !== target);
       const crossing = new Set(others.filter(other => rail(other) > rail(target)).map(rail));
       let across = lastInto.get(target) === drawn ? g.bottomLeft : g.tee;
       for (let col = rail(target) + 1; col < free; col++) across += crossing.has(col) ? g.cross : g.solid;
-      const label = jumpLabel(box, jump);
+      const label = jumpLabel(paint, box, jump);
       const end = index === boxes.length - 1 && k === box.jumps.length - 1 ? g.bottomRight : g.teeLeft;
       rows.push([
         ...rails(others.filter(other => rail(other) < rail(target))),
@@ -241,15 +293,15 @@ function wideRows(boxes: readonly Box[], width: number, paint: Painter): Span[][
       drawn++;
     });
     if (arm !== undefined) {
-      const passed = rails(passing(index, drawn, true));
+      const passed = rails(passing(m, drawn, true));
       rows.push([...passed, { col: axis, spans: [span(`${g.tee}${paint.line(1, looped)}${repairWords}${paint.line(arm - axis - 2 - [...repairWords].length, looped)}${g.bottomRight}`, loopTone)] }]);
       const stop = paint.stopped(box);
       const stopTone = (outcome: string): Tone => stop === outcome ? "stopped" : "muted";
       const stopLine = (outcome: string, count: number) => paint.line(count, stop === outcome);
       const blocked = `blocked ${g.dot} stop`;
       const failed = `failed ${g.dot} stop`;
-      const leftStop = [span(`${blocked} ${g.left}${stopLine("blocked", 3)}`, stopTone("blocked"))];
-      if (stopsBeside(width, axis, free, len(leftStop))) {
+      if (beside) {
+        const leftStop = [span(`${blocked} ${g.left}${stopLine("blocked", 3)}`, stopTone("blocked"))];
         rows.push([...passed, { col: axis - len(leftStop), spans: [...leftStop, span(g.cross, stop === undefined ? "muted" : "stopped"), span(`${stopLine("failed", 3)}${g.right} ${failed}`, stopTone("failed"))] }]);
       } else {
         for (const [outcome, words] of [["blocked", blocked], ["failed", failed]] as const) {
@@ -258,63 +310,98 @@ function wideRows(boxes: readonly Box[], width: number, paint: Painter): Span[][
       }
     }
     if (index < boxes.length - 1) {
-      const travelled = reached(boxes, index);
-      const exit = exits[box.milestone] === undefined ? "" : ` ${exits[box.milestone]}`;
-      rows.push([...rails(passing(index, drawn, true)), { col: axis, spans: [span(`${travelled ? g.up : g.upDotted}${exit}`, travelled ? "done" : "muted")] }]);
+      const travelled = reached(boxes, box);
+      rows.push([...rails(passing(m, drawn, true)), { col: axis, spans: [span(`${travelled ? g.up : g.upDotted}${exitWords(box)}`, travelled ? "done" : "muted")] }]);
     }
     return rows.map(place);
   });
-  return wideFits(width, isAscii, sections.flat().map(len)) ? sections : undefined;
 }
 
-/** The chart without return lines: each jump is a branch under its box that names the box it went back to. */
-function branchRows(boxes: readonly Box[], width: number, paint: Painter): Span[][][] {
+/**
+ * The chart without return lines: each jump is a branch under its box that names the box it went back to. Each row is
+ * its shapes, fullest first: a row too narrow for one drops what it can spare, so a box keeps its mark and a branch
+ * its time and the box it went to, before the row is cut.
+ */
+function branchShapes(boxes: readonly Box[], paint: Painter): Span[][][][] {
   const { g } = paint;
   return boxes.map((box, index) => {
-    const rows: Span[][] = [];
+    const rows: Span[][][] = [];
     const last = index === boxes.length - 1;
-    if (box.stage !== undefined) rows.push(paint.stage(box.stage));
-    rows.push(paint.box(box));
+    if (box.stage !== undefined) rows.push([paint.stage(box.stage), paint.stage(box.stage, true)]);
+    rows.push([paint.box(box), paint.bareBox(box, false), paint.bareBox(box, true)]);
     const note = paint.note(box);
-    if (note.length > 0) rows.push(note);
-    if (box.fold !== undefined) rows.push([span(`${box.jumps.length === 0 && last ? g.bottomLeft : g.tee}${g.solid} `, "done"), paint.fold(box.fold)]);
+    if (note.length > 0) rows.push([note]);
+    if (box.fold !== undefined) rows.push([[span(`${box.jumps.length === 0 && last ? g.bottomLeft : g.tee}${g.solid} `, "done"), paint.fold(box.fold)], [paint.fold(box.fold)]]);
     box.jumps.forEach((jump, k) => {
       const joint = last && k === box.jumps.length - 1 ? g.bottomLeft : g.tee;
-      rows.push([span(`${joint}${g.solid} ${paint.word(box)} ${g.solid}${g.right} `, "done"), paint.stamp(jump), span(` to ${milestoneShortNames[jump.jump!.to]}`, "done")]);
+      const target = milestoneShortNames[jump.jump!.to];
+      rows.push([
+        [span(`${joint}${g.solid} ${paint.word(box)} ${g.solid}${g.right} `, "done"), paint.stamp(jump), span(` to ${target}`, "done")],
+        [span(`${joint}${g.solid} `, "done"), paint.stamp(jump), span(` to ${target}`, "done")],
+        [span(`${joint} `, "done"), paint.stamp(jump), span(` ${target}`, "done")],
+        [paint.stamp(jump), span(` ${target}`, "done")],
+        [paint.clock(jump), span(` ${target}`, "done")],
+      ]);
     });
     if (box.milestone === security) {
       const looped = (box.item.repairs ?? 0) > 0;
-      rows.push([span(`${g.tee}${paint.line(1, looped)} ${paint.repairs(box)} ${paint.line(1, looped)}${g.right} try again`, looped ? "done" : "muted")]);
+      const loopTone: Tone = looped ? "done" : "muted";
+      const repairs = paint.repairs(box);
+      rows.push([
+        [span(`${g.tee}${paint.line(1, looped)} ${repairs} ${paint.line(1, looped)}${g.right} try again`, loopTone)],
+        [span(`${g.tee} ${repairs}: try again`, loopTone)],
+        [span(`${repairs}: try again`, loopTone)],
+        [span(`${repairs}: retry`, loopTone)],
+      ]);
       const stop = paint.stopped(box);
       for (const outcome of ["blocked", "failed"]) {
-        rows.push([span(`${g.tee}${paint.line(1, stop === outcome)} ${outcome} ${paint.line(1, stop === outcome)}${g.right} stop`, stop === outcome ? "stopped" : "muted")]);
+        const tone: Tone = stop === outcome ? "stopped" : "muted";
+        rows.push([
+          [span(`${g.tee}${paint.line(1, stop === outcome)} ${outcome} ${paint.line(1, stop === outcome)}${g.right} stop`, tone)],
+          [span(`${g.tee} ${outcome}: stop`, tone)],
+          [span(`${outcome}: stop`, tone)],
+        ]);
       }
     }
     if (!last) {
-      const travelled = reached(boxes, index);
-      const exit = exits[box.milestone] === undefined ? "" : ` ${exits[box.milestone]}`;
-      rows.push([span(`${travelled ? g.up : g.upDotted}${exit}`, travelled ? "done" : "muted")]);
+      const travelled = reached(boxes, box);
+      rows.push([[span(`${travelled ? g.up : g.upDotted}${exitWords(box)}`, travelled ? "done" : "muted")]]);
     }
-    return rows.map(row => cut(merged(row), width, g));
+    return rows.map(shapes => shapes.map(merged));
   });
 }
 
 /**
  * The flow chart's rows for a plan's groups, each within `width` columns: with a return line on the left for each box
- * jumped back to when the width has room, else with each jump as a named branch under its box.
+ * jumped back to when the width has room, else with each jump as a named branch under its box. Every choice between
+ * layouts weighs the rows in both styles, so ASCII changes only the symbols.
  */
 export const flowRows: GraphRows = (content: GraphContent, width: number, style: RenderStyle): Span[][] => {
   const boxes = boxesOf(content.groups);
   if (boxes.length === 0) return [];
-  const paint = new Painter(style, content.selected);
-  const wide = wideRows(boxes, width, paint);
-  const sections = wide ?? branchRows(boxes, width, paint);
+  const shown = new Painter({ ...style, ascii: false }, content.selected);
+  const plain = new Painter({ ...style, ascii: true }, content.selected);
+  const chosen = style.ascii === true ? plain : shown;
+  const [unicodeAt, asciiAt] = [geometry(boxes, width, shown), geometry(boxes, width, plain)];
+  const beside = stopsBeside(width, unicodeAt.axis, unicodeAt.free, len(unicodeAt.leftStop), asciiAt.axis, asciiAt.free, len(asciiAt.leftStop));
+  const [unicodeWide, asciiWide] = [wideRows(boxes, shown, unicodeAt, beside), wideRows(boxes, plain, asciiAt, beside)];
+  const wide = wideFits(width, unicodeWide.flat().map(len), asciiWide.flat().map(len));
+  let sections: Span[][][];
+  if (wide) sections = style.ascii === true ? asciiWide : unicodeWide;
+  else {
+    const asciiShapes = branchShapes(boxes, plain);
+    const shapes = style.ascii === true ? asciiShapes : branchShapes(boxes, shown);
+    sections = shapes.map((section, b) => section.map((row, r) => {
+      const k = shapeIndex(width, row.map(len), asciiShapes[b]![r]!.map(len));
+      return cut(row[k]!, width, chosen.g);
+    }));
+  }
   // The row each box goes on, from the rows each part of the chart takes: the box leads its part, after its stage tag
   // when the jumps are branches.
   const heights = sections.map(section => section.length);
   const rows: Span[][] = [];
   sections.forEach((section, index) => {
-    const lead = wide === undefined && boxes[index]!.stage !== undefined ? 1 : 0;
+    const lead = !wide && boxes[index]!.stage !== undefined ? 1 : 0;
     const start = boxRow(heights, index, lead) - lead;
     section.forEach((row, k) => { rows[start + k] = row; });
   });
