@@ -502,3 +502,10 @@ test("on a right-to-left row, a station's stub starts past the lines down from t
   }
 });
 
+
+test("a width that isn't a safe integer draws nothing, and the widest safe width draws the map whole", () => {
+  for (const width of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 2.5, -0.5, 2 ** 53, -(2 ** 53)]) {
+    for (const style of styles) assert.deepEqual(metroRows({ groups: planGroups(stateB), selected: securityJump }, width, style), [], `at ${width}`);
+  }
+  assert.deepEqual(draw(stateB, securityJump, Number.MAX_SAFE_INTEGER), draw(stateB, securityJump, 120));
+});
