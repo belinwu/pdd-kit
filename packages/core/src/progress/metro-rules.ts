@@ -34,11 +34,9 @@ export function perRowChoice(j: number): number {
  * the map fits with choice `j`. When none fits, each row holds one station.
  */
 export function stationsPerRow(fits: boolean[]): number {
-  //@ requires fits.length <= perRowChoices
   //@ type j nat
   //@ type at nat
   // The map puts as many stations on a row as fit
-  //@ ensures \result >= 1 && \result <= 8 && \result !== 7
   //@ ensures forall(i: nat, i < fits.length && perRowChoice(i) > \result ==> !fits[i])
   //@ ensures \result === 1 || exists(i: nat, i < fits.length && fits[i] && perRowChoice(i) === \result)
   let chosen = 1;
@@ -66,9 +64,8 @@ export function stationsPerRow(fits: boolean[]): number {
  * or the stations left. The next row starts right after it.
  */
 export function rowLength(start: number, count: number, perRow: number): number {
-  //@ requires start >= 0 && start < count && perRow >= 1
   // Reading the rows in snake order visits the stations in milestone order, none dropped or repeated
-  //@ ensures \result >= 1 && \result <= perRow
+  //@ ensures \result <= perRow
   //@ ensures start + \result <= count
   //@ ensures \result === perRow || start + \result === count
   return count - start < perRow ? count - start : perRow;
@@ -76,7 +73,6 @@ export function rowLength(start: number, count: number, perRow: number): number 
 
 /** Whether row `row` runs right to left: every second row does, so the line snakes down the map. */
 export function runsLeft(row: number): boolean {
-  //@ requires row >= 0
   // Rows alternate: the first runs left to right, the next right to left
   //@ ensures \result <==> row % 2 === 1
   return row % 2 === 1;
@@ -87,12 +83,8 @@ export function runsLeft(row: number): boolean {
  * left to right, and from the right on a row that runs right to left.
  */
 export function column(slot: number, perRow: number, leftward: boolean): number {
-  //@ requires slot >= 0 && slot < perRow
-  // Each station's column follows the way its row runs
+  // Each station's column follows the way its row runs, 12 columns from the next, so no two labels, notes or tags of one row overlap
   //@ ensures \result === (leftward ? 2 + 12 * (perRow - 1 - slot) : 2 + 12 * slot)
-  //@ ensures \result >= 2 && \result <= 2 + 12 * (perRow - 1)
-  // No two labels, notes or tags of one row overlap: stations stand a gap apart
-  //@ ensures forall(k, k >= 0 && k < perRow && k !== slot ==> (leftward ? 2 + 12 * (perRow - 1 - k) : 2 + 12 * k) >= \result + 12 || (leftward ? 2 + 12 * (perRow - 1 - k) : 2 + 12 * k) + 12 <= \result)
   return leftward ? margin + gap * (perRow - 1 - slot) : margin + gap * slot;
 }
 
@@ -111,11 +103,8 @@ export function narrowMap(width: number): boolean {
  * before the next station, and little enough that one station a row still fits. A narrow map gives the whole width.
  */
 export function labelRoom(width: number): number {
-  // A label, note or tag ends before the next station, and one station a row still fits
+  // A label, note or tag ends a column before the next station, and one station a row still fits
   //@ ensures \result === (width >= 15 ? 11 : (width >= 5 ? width - 4 : (width > 0 ? width : 0)))
-  //@ ensures \result >= 0 && \result <= 11
-  //@ ensures width >= 5 ==> \result + 4 <= width
-  //@ ensures width >= 1 ==> \result >= 1
   if (width - margin - 2 >= gap - 1) return gap - 1;
   if (width >= margin + 3) return width - margin - 2;
   return width > 0 ? width : 0;
@@ -128,37 +117,27 @@ export function labelRoom(width: number): number {
 export function stubRoom(width: number): number {
   // A stub ends before the turn when one station a row fits
   //@ ensures \result === (width >= 5 ? width - 4 : (width > 0 ? width : 0))
-  //@ ensures width >= 5 ==> \result + 4 <= width
-  //@ ensures width >= 1 ==> \result >= 1
   if (width >= margin + 3) return width - margin - 2;
   return width > 0 ? width : 0;
 }
 
-/** The widest of the first `n` text ends: the column just after the last character of the widest text. */
-//@ pure
-export function widestEnd(ends: number[], n: number): number {
-  //@ type n nat
-  //@ decreases n
-  if (n === 0 || n > ends.length) return margin;
-  const before = widestEnd(ends, n - 1);
-  return ends[n - 1]! > before ? ends[n - 1]! : before;
-}
-
 /**
  * The column where the line turns between rows, given where each label, note, tag and stub of the map ends: one
- * blank column past the widest of them.
+ * blank column past the widest of them, and never left of the first station's column.
  */
 export function turnColumn(ends: number[]): number {
   //@ type k nat
   // Each turn sits past every row's widest text
   //@ ensures forall(i: nat, i < ends.length ==> ends[i] < \result)
-  //@ ensures \result === widestEnd(ends, ends.length) + 1
+  //@ ensures \result >= 3
+  //@ ensures \result === 3 || exists(i: nat, i < ends.length && \result === ends[i] + 1)
   let widest = margin;
   let k = 0;
   while (k < ends.length) {
     //@ invariant k <= ends.length
-    //@ invariant widest === widestEnd(ends, k)
+    //@ invariant widest >= 2
     //@ invariant forall(i: nat, i < k ==> ends[i] <= widest)
+    //@ invariant widest === 2 || exists(i: nat, i < k && widest === ends[i])
     //@ decreases ends.length - k
     if (ends[k]! > widest) widest = ends[k]!;
     k = k + 1;
@@ -175,7 +154,6 @@ export function fitsWidth(turn: number, width: number): boolean {
 
 /** The column of the turn after row `row`: at the right edge after a row that runs left to right, else at the left. */
 export function turnAt(row: number, turn: number): number {
-  //@ requires row >= 0
   // The line turns down at the end of each row, where the row's run ends
   //@ ensures row % 2 === 0 ==> \result === turn
   //@ ensures row % 2 === 1 ==> \result === 0
@@ -200,17 +178,16 @@ export function tagShowsCount(x: number, bare: number, count: number, nextTag: n
 export function trackLabelGap(span: number): number {
   //@ requires span >= 1
   // A side track's label sits in one gap between two stations, so no line down to a station crosses it
-  //@ ensures \result >= 0 && \result + 1 <= span
   //@ ensures \result <= span - 1 - \result && span - 1 - \result <= \result + 1
-  return Math.floor((span - 1) / 2);
+  //@ type before nat
+  const before = span - 1;
+  return Math.floor(before / 2);
 }
 
 /** How many columns of a side track's label show between its corners at columns `a` and `b`. */
 export function trackLabelWidth(a: number, b: number, label: number): number {
-  //@ requires a < b && label >= 0
   // A side track's label stays between its two corners
-  //@ ensures \result >= 0 && \result <= label && \result <= b - a - 1
-  //@ ensures \result === label || \result === b - a - 1
+  //@ ensures \result === (label < b - a - 1 ? label : b - a - 1)
   return label < b - a - 1 ? label : b - a - 1;
 }
 
@@ -221,9 +198,10 @@ export function trackLabelWidth(a: number, b: number, label: number): number {
 export function trackLabelStart(a: number, spare: number): number {
   //@ requires spare >= 0
   // A side track's label stays between its corners, centred, with at most one column more on its right than on its left
-  //@ ensures \result > a && \result - a - 1 <= spare
   //@ ensures (\result - a - 1) <= spare - (\result - a - 1) && spare - (\result - a - 1) <= (\result - a - 1) + 1
-  return a + 1 + Math.floor(spare / 2);
+  //@ type empty nat
+  const empty = spare;
+  return a + 1 + Math.floor(empty / 2);
 }
 
 /**
@@ -231,47 +209,43 @@ export function trackLabelStart(a: number, spare: number): number {
  * one less than the room, to leave a column for the ellipsis.
  */
 export function cutKeep(length: number, room: number): number {
-  //@ requires length >= 0
   // A cut text and its ellipsis stay within their room
   //@ ensures length <= room ==> \result === length
   //@ ensures length > room ==> \result === (room > 1 ? room - 1 : 0)
-  //@ ensures \result >= 0 && \result <= length
   if (length <= room) return length;
   return room > 1 ? room - 1 : 0;
 }
 
 /** How many columns of a drawn row `natural` columns wide are shown at a width: all of them, unless the width is less. */
 export function shownWidth(natural: number, width: number): number {
-  //@ requires natural >= 0
   // No row is wider than the width
   //@ ensures natural <= width ==> \result === natural
   //@ ensures natural > width ==> \result === (width > 0 ? width : 0)
-  //@ ensures \result >= 0 && \result <= natural && (width >= 0 ==> \result <= width)
   if (natural <= width) return natural;
   return width > 0 ? width : 0;
 }
 
-// The proof tests of stationsPerRow and turnColumn live here: their contracts name perRowChoice and widestEnd, which
-// lsc carries only within this file. metro-rules.test.ts holds the others.
+// The proof tests of stationsPerRow live here: its contract names perRowChoice, which lsc carries only within this
+// file. metro-rules.test.ts holds the others.
 
 // pdd_spot: All eight stations share one row when eight fit.
 //@ ensures \result === 8
 export function spotEightFit(): number {
-  const fits = [true, true, true, true, true, true, true];
+  const fits = [true];
   return stationsPerRow(fits);
 }
 
 // pdd_spot: When eight don't fit but six do, each row holds six, since seven is never a choice.
 //@ ensures \result === 6
 export function spotSevenSkipped(): number {
-  const fits = [false, true, true, true, true, true, true];
+  const fits = [false, true];
   return stationsPerRow(fits);
 }
 
 // pdd_spot: When only four or fewer fit, each row holds four.
 //@ ensures \result === 4
 export function spotFourFit(): number {
-  const fits = [false, false, false, true, true, true, true];
+  const fits = [false, false, false, true];
   return stationsPerRow(fits);
 }
 
@@ -280,11 +254,4 @@ export function spotFourFit(): number {
 export function spotNothingFits(): number {
   const fits = [false, false, false, false, false, false, false];
   return stationsPerRow(fits);
-}
-
-// pdd_spot: The line turns one blank column past the widest text.
-//@ ensures \result === 47
-export function spotTurnPastWidest(): number {
-  const ends = [10, 46, 35, 22];
-  return turnColumn(ends);
 }

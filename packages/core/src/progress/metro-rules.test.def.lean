@@ -21,6 +21,26 @@ method spotShortLastRow  returns (res : Int)
   do
     return Pure.spotShortLastRow
 
+method spotTurnPastWidest  returns (res : Int)
+  ensures ensures_1: (res = 47 : Prop)
+  do
+    return Pure.spotTurnPastWidest
+
+method spotTurnPastFirstStation  returns (res : Int)
+  ensures ensures_1: (res = 3 : Prop)
+  do
+    return Pure.spotTurnPastFirstStation
+
+method spotFullFirstRow  returns (res : Int)
+  ensures ensures_1: (res = 3 : Prop)
+  do
+    return Pure.spotFullFirstRow
+
+method spotSecondRowRunsLeft  returns (res : Bool)
+  ensures ensures_1: (res = true : Prop)
+  do
+    return Pure.spotSecondRowRunsLeft
+
 method spotTurnAtRight  returns (res : Int)
   ensures ensures_1: (res = 47 : Prop)
   do
@@ -30,6 +50,31 @@ method spotTrackLabelCentred  returns (res : Int)
   ensures ensures_1: (res = 16 : Prop)
   do
     return Pure.spotTrackLabelCentred
+
+method spotTrackLabelFillsGap  returns (res : Int)
+  ensures ensures_1: (res = 15 : Prop)
+  do
+    return Pure.spotTrackLabelFillsGap
+
+method spotTrackLabelLeansLeft  returns (res : Int)
+  ensures ensures_1: (res = 15 : Prop)
+  do
+    return Pure.spotTrackLabelLeansLeft
+
+method spotTrackLabelShown  returns (res : Int)
+  ensures ensures_1: (res = 9 : Prop)
+  do
+    return Pure.spotTrackLabelShown
+
+method spotTrackLabelCut  returns (res : Int)
+  ensures ensures_1: (res = 11 : Prop)
+  do
+    return Pure.spotTrackLabelCut
+
+method spotTrackLabelOnlyGap  returns (res : Int)
+  ensures ensures_1: (res = 0 : Prop)
+  do
+    return Pure.spotTrackLabelOnlyGap
 
 method spotTrackLabelMiddleGap  returns (res : Int)
   ensures ensures_1: (res = 2 : Prop)
@@ -55,6 +100,11 @@ method spotCutKeepsAllButOne  returns (res : Int)
   ensures ensures_1: (res = 9 : Prop)
   do
     return Pure.spotCutKeepsAllButOne
+
+method spotCutKeepsWhole  returns (res : Int)
+  ensures ensures_1: (res = 10 : Prop)
+  do
+    return Pure.spotCutKeepsWhole
 
 method spotRowCut  returns (res : Int)
   ensures ensures_1: (res = 12 : Prop)

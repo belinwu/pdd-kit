@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { column, cutKeep, labelRoom, rowLength, shownWidth, spotEightFit, spotFourFit, spotNothingFits, spotSevenSkipped, spotTurnPastWidest, stubRoom, tagShowsCount, trackLabelGap, trackLabelStart, turnAt } from "./metro-rules.ts";
+import { column, cutKeep, labelRoom, rowLength, runsLeft, shownWidth, spotEightFit, spotFourFit, spotNothingFits, spotSevenSkipped, stubRoom, tagShowsCount, trackLabelGap, trackLabelStart, trackLabelWidth, turnAt, turnColumn } from "./metro-rules.ts";
 
 // These rules' contracts name only their parameters, so these spots hold through the contracts alone.
 
@@ -22,16 +22,72 @@ export function spotShortLastRow(): number {
   return rowLength(6, 8, 3);
 }
 
+// pdd_spot: The line turns one blank column past the widest text, even when another text ends a column before it.
+//@ ensures \result === 47
+export function spotTurnPastWidest(): number {
+  const ends = [46, 45, 10];
+  return turnColumn(ends);
+}
+
+// pdd_spot: With every text ending before column 2, the line turns at column 3, past the first station.
+//@ ensures \result === 3
+export function spotTurnPastFirstStation(): number {
+  const ends = [1];
+  return turnColumn(ends);
+}
+
+// pdd_spot: The first row holds a full row of stations.
+//@ ensures \result === 3
+export function spotFullFirstRow(): number {
+  return rowLength(0, 8, 3);
+}
+
+// pdd_spot: The first row runs left to right and the second right to left.
+//@ ensures \result === true
+export function spotSecondRowRunsLeft(): boolean {
+  return !runsLeft(0) && runsLeft(1);
+}
+
 // pdd_spot: A row that runs left to right turns at the right edge, and the next turns at the left edge.
 //@ ensures \result === 47
 export function spotTurnAtRight(): number {
-  return turnAt(2, 47) + turnAt(3, 47);
+  return turnAt(0, 47) + turnAt(1, 47);
 }
 
 // pdd_spot: A side track's label between columns 14 and 26, leaving 2 columns empty, starts at column 16.
 //@ ensures \result === 16
 export function spotTrackLabelCentred(): number {
   return trackLabelStart(14, 2);
+}
+
+// pdd_spot: A label that fills its gap starts right after the left corner.
+//@ ensures \result === 15
+export function spotTrackLabelFillsGap(): number {
+  return trackLabelStart(14, 0);
+}
+
+// pdd_spot: A label that leaves one column of its gap empty puts that column on its right.
+//@ ensures \result === 15
+export function spotTrackLabelLeansLeft(): number {
+  return trackLabelStart(14, 1);
+}
+
+// pdd_spot: A side track's 9-column label shows whole in one gap of 11 columns.
+//@ ensures \result === 9
+export function spotTrackLabelShown(): number {
+  return trackLabelWidth(14, 26, 9);
+}
+
+// pdd_spot: A side track's label longer than its gap shows 11 columns.
+//@ ensures \result === 11
+export function spotTrackLabelCut(): number {
+  return trackLabelWidth(14, 26, 15);
+}
+
+// pdd_spot: A side track one gap long holds its label in that gap.
+//@ ensures \result === 0
+export function spotTrackLabelOnlyGap(): number {
+  return trackLabelGap(1);
 }
 
 // pdd_spot: A side track five gaps long holds its label in its third gap.
@@ -64,6 +120,12 @@ export function spotCutKeepsAllButOne(): number {
   return cutKeep(20, 10);
 }
 
+// pdd_spot: A text exactly as long as its room is kept whole.
+//@ ensures \result === 10
+export function spotCutKeepsWhole(): number {
+  return cutKeep(10, 10);
+}
+
 // pdd_spot: A row 30 columns wide, shown at 12 columns, shows 12.
 //@ ensures \result === 12
 export function spotRowCut(): number {
@@ -81,6 +143,14 @@ test("spotSevenSkipped", () => assert.equal(spotSevenSkipped(), 6));
 test("spotFourFit", () => assert.equal(spotFourFit(), 4));
 test("spotNothingFits", () => assert.equal(spotNothingFits(), 1));
 test("spotTurnPastWidest", () => assert.equal(spotTurnPastWidest(), 47));
+test("spotTurnPastFirstStation", () => assert.equal(spotTurnPastFirstStation(), 3));
+test("spotFullFirstRow", () => assert.equal(spotFullFirstRow(), 3));
+test("spotSecondRowRunsLeft", () => assert.equal(spotSecondRowRunsLeft(), true));
+test("spotTrackLabelFillsGap", () => assert.equal(spotTrackLabelFillsGap(), 15));
+test("spotTrackLabelLeansLeft", () => assert.equal(spotTrackLabelLeansLeft(), 15));
+test("spotTrackLabelShown", () => assert.equal(spotTrackLabelShown(), 9));
+test("spotTrackLabelCut", () => assert.equal(spotTrackLabelCut(), 11));
+test("spotTrackLabelOnlyGap", () => assert.equal(spotTrackLabelOnlyGap(), 0));
 test("spotLeftwardColumn", () => assert.equal(spotLeftwardColumn(), 26));
 test("spotRightwardColumn", () => assert.equal(spotRightwardColumn(), 14));
 test("spotShortLastRow", () => assert.equal(spotShortLastRow(), 2));
@@ -91,6 +161,7 @@ test("spotNarrowLabelRoom", () => assert.equal(spotNarrowLabelRoom(), 6));
 test("spotNarrowMapLabelRoom", () => assert.equal(spotNarrowMapLabelRoom(), 2));
 test("spotStubRoom", () => assert.equal(spotStubRoom(), 56));
 test("spotCutKeepsAllButOne", () => assert.equal(spotCutKeepsAllButOne(), 9));
+test("spotCutKeepsWhole", () => assert.equal(spotCutKeepsWhole(), 10));
 test("spotRowCut", () => assert.equal(spotRowCut(), 12));
 test("spotTagDropsCount", () => assert.equal(spotTagDropsCount(), false));
 

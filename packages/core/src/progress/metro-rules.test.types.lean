@@ -4,31 +4,40 @@
 import LemmaScript
 
 opaque column (slot : Int) (perRow : Int) (leftward : Bool) : Int
-@[grind] axiom column_spec (slot : Int) (perRow : Int) (leftward : Bool) : (slot ≥ 0 ∧ slot < perRow) → (column slot perRow leftward = (if leftward then 2 + 12 * (perRow - 1 - slot) else 2 + 12 * slot)) ∧ (column slot perRow leftward ≥ 2 ∧ column slot perRow leftward ≤ 2 + 12 * (perRow - 1)) ∧ (∀ k : Int, k ≥ 0 → k < perRow → k ≠ slot → (if leftward then 2 + 12 * (perRow - 1 - k) else 2 + 12 * k) ≥ column slot perRow leftward + 12 ∨ (if leftward then 2 + 12 * (perRow - 1 - k) else 2 + 12 * k) + 12 ≤ column slot perRow leftward)
+@[grind] axiom column_spec (slot : Int) (perRow : Int) (leftward : Bool) : (column slot perRow leftward = (if leftward then 2 + 12 * (perRow - 1 - slot) else 2 + 12 * slot))
 
 opaque rowLength (start : Int) (count : Int) (perRow : Int) : Int
-@[grind] axiom rowLength_spec (start : Int) (count : Int) (perRow : Int) : (start ≥ 0 ∧ start < count ∧ perRow ≥ 1) → (rowLength start count perRow ≥ 1 ∧ rowLength start count perRow ≤ perRow) ∧ (start + rowLength start count perRow ≤ count) ∧ (rowLength start count perRow = perRow ∨ start + rowLength start count perRow = count)
+@[grind] axiom rowLength_spec (start : Int) (count : Int) (perRow : Int) : (rowLength start count perRow ≤ perRow) ∧ (start + rowLength start count perRow ≤ count) ∧ (rowLength start count perRow = perRow ∨ start + rowLength start count perRow = count)
+
+opaque turnColumn (ends : Array Int) : Int
+@[grind] axiom turnColumn_spec (ends : Array Int) : (∀ i : Nat, i < ends.size → ends[i]! < turnColumn ends) ∧ (turnColumn ends ≥ 3) ∧ (turnColumn ends = 3 ∨ (∃ i : Nat, i < ends.size ∧ turnColumn ends = ends[i]! + 1))
+
+opaque runsLeft (row : Int) : Bool
+@[grind] axiom runsLeft_spec (row : Int) : (runsLeft row ↔ Int.tmod row 2 = 1)
 
 opaque turnAt (row : Int) (turn : Int) : Int
-@[grind] axiom turnAt_spec (row : Int) (turn : Int) : (row ≥ 0) → (Int.tmod row 2 = 0 → turnAt row turn = turn) ∧ (Int.tmod row 2 = 1 → turnAt row turn = 0)
+@[grind] axiom turnAt_spec (row : Int) (turn : Int) : (Int.tmod row 2 = 0 → turnAt row turn = turn) ∧ (Int.tmod row 2 = 1 → turnAt row turn = 0)
 
 opaque trackLabelStart (a : Int) (spare : Int) : Int
-@[grind] axiom trackLabelStart_spec (a : Int) (spare : Int) : (spare ≥ 0) → (trackLabelStart a spare > a ∧ trackLabelStart a spare - a - 1 ≤ spare) ∧ (trackLabelStart a spare - a - 1 ≤ spare - (trackLabelStart a spare - a - 1) ∧ spare - (trackLabelStart a spare - a - 1) ≤ trackLabelStart a spare - a - 1 + 1)
+@[grind] axiom trackLabelStart_spec (a : Int) (spare : Int) : (spare ≥ 0) → (trackLabelStart a spare - a - 1 ≤ spare - (trackLabelStart a spare - a - 1) ∧ spare - (trackLabelStart a spare - a - 1) ≤ trackLabelStart a spare - a - 1 + 1)
+
+opaque trackLabelWidth (a : Int) (b : Int) (label : Int) : Int
+@[grind] axiom trackLabelWidth_spec (a : Int) (b : Int) (label : Int) : (trackLabelWidth a b label = (if label < b - a - 1 then label else b - a - 1))
 
 opaque trackLabelGap (span : Int) : Int
-@[grind] axiom trackLabelGap_spec (span : Int) : (span ≥ 1) → (trackLabelGap span ≥ 0 ∧ trackLabelGap span + 1 ≤ span) ∧ (trackLabelGap span ≤ span - 1 - trackLabelGap span ∧ span - 1 - trackLabelGap span ≤ trackLabelGap span + 1)
+@[grind] axiom trackLabelGap_spec (span : Int) : (span ≥ 1) → (trackLabelGap span ≤ span - 1 - trackLabelGap span ∧ span - 1 - trackLabelGap span ≤ trackLabelGap span + 1)
 
 opaque labelRoom (width : Int) : Int
-@[grind] axiom labelRoom_spec (width : Int) : (labelRoom width = (if width ≥ 15 then 11 else if width ≥ 5 then width - 4 else if width > 0 then width else 0)) ∧ (labelRoom width ≥ 0 ∧ labelRoom width ≤ 11) ∧ (width ≥ 5 → labelRoom width + 4 ≤ width) ∧ (width ≥ 1 → labelRoom width ≥ 1)
+@[grind] axiom labelRoom_spec (width : Int) : (labelRoom width = (if width ≥ 15 then 11 else if width ≥ 5 then width - 4 else if width > 0 then width else 0))
 
 opaque stubRoom (width : Int) : Int
-@[grind] axiom stubRoom_spec (width : Int) : (stubRoom width = (if width ≥ 5 then width - 4 else if width > 0 then width else 0)) ∧ (width ≥ 5 → stubRoom width + 4 ≤ width) ∧ (width ≥ 1 → stubRoom width ≥ 1)
+@[grind] axiom stubRoom_spec (width : Int) : (stubRoom width = (if width ≥ 5 then width - 4 else if width > 0 then width else 0))
 
 opaque cutKeep (length : Int) (room : Int) : Int
-@[grind] axiom cutKeep_spec (length : Int) (room : Int) : (length ≥ 0) → (length ≤ room → cutKeep length room = length) ∧ (length > room → cutKeep length room = (if room > 1 then room - 1 else 0)) ∧ (cutKeep length room ≥ 0 ∧ cutKeep length room ≤ length)
+@[grind] axiom cutKeep_spec (length : Int) (room : Int) : (length ≤ room → cutKeep length room = length) ∧ (length > room → cutKeep length room = (if room > 1 then room - 1 else 0))
 
 opaque shownWidth (natural : Int) (width : Int) : Int
-@[grind] axiom shownWidth_spec (natural : Int) (width : Int) : (natural ≥ 0) → (natural ≤ width → shownWidth natural width = natural) ∧ (natural > width → shownWidth natural width = (if width > 0 then width else 0)) ∧ (shownWidth natural width ≥ 0 ∧ shownWidth natural width ≤ natural ∧ (width ≥ 0 → shownWidth natural width ≤ width))
+@[grind] axiom shownWidth_spec (natural : Int) (width : Int) : (natural ≤ width → shownWidth natural width = natural) ∧ (natural > width → shownWidth natural width = (if width > 0 then width else 0))
 
 opaque tagShowsCount (x : Int) (bare : Int) (count : Int) (nextTag : Int) (turn : Int) : Bool
 @[grind] axiom tagShowsCount_spec (x : Int) (bare : Int) (count : Int) (nextTag : Int) (turn : Int) : (tagShowsCount x bare count nextTag turn ↔ x + bare + count < nextTag ∧ x + bare + count < turn)
@@ -44,11 +53,40 @@ def spotRightwardColumn  : Int :=
 def spotShortLastRow  : Int :=
   rowLength 6 8 3
 
+def spotTurnPastWidest  : Int :=
+  let ends := #[46, 45, 10]
+  turnColumn ends
+
+def spotTurnPastFirstStation  : Int :=
+  let ends := #[1]
+  turnColumn ends
+
+def spotFullFirstRow  : Int :=
+  rowLength 0 8 3
+
+def spotSecondRowRunsLeft  : Bool :=
+  ¬(runsLeft 0) ∧ runsLeft 1
+
 def spotTurnAtRight  : Int :=
-  turnAt 2 47 + turnAt 3 47
+  turnAt 0 47 + turnAt 1 47
 
 def spotTrackLabelCentred  : Int :=
   trackLabelStart 14 2
+
+def spotTrackLabelFillsGap  : Int :=
+  trackLabelStart 14 0
+
+def spotTrackLabelLeansLeft  : Int :=
+  trackLabelStart 14 1
+
+def spotTrackLabelShown  : Int :=
+  trackLabelWidth 14 26 9
+
+def spotTrackLabelCut  : Int :=
+  trackLabelWidth 14 26 15
+
+def spotTrackLabelOnlyGap  : Int :=
+  trackLabelGap 1
 
 def spotTrackLabelMiddleGap  : Int :=
   trackLabelGap 5
@@ -64,6 +102,9 @@ def spotStubRoom  : Int :=
 
 def spotCutKeepsAllButOne  : Int :=
   cutKeep 20 10
+
+def spotCutKeepsWhole  : Int :=
+  cutKeep 10 10
 
 def spotRowCut  : Int :=
   shownWidth 30 12

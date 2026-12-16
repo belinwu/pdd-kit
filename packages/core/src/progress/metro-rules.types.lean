@@ -59,17 +59,6 @@ def stubRoom (width : Int) : Int :=
     else
       0
 
-def widestEnd (ends : Array Int) (n : Nat) : Int :=
-  if n = 0 ∨ n > ends.size then
-    margin
-  else
-    let before := widestEnd ends (n - 1)
-    if ends[n - 1]! > before then
-      ends[n - 1]!
-    else
-      before
-termination_by n
-
 def fitsWidth (turn : Int) (width : Int) : Bool :=
   turn + 1 ≤ width
 
@@ -83,7 +72,8 @@ def tagShowsCount (x : Int) (bare : Int) (count : Int) (nextTag : Int) (turn : I
   x + bare + count < nextTag ∧ x + bare + count < turn
 
 def trackLabelGap (span : Int) : Int :=
-  (span - 1) / 2
+  let before := span - 1
+  before / 2
 
 def trackLabelWidth (a : Int) (b : Int) (label : Int) : Int :=
   if label < b - a - 1 then
@@ -92,7 +82,8 @@ def trackLabelWidth (a : Int) (b : Int) (label : Int) : Int :=
     b - a - 1
 
 def trackLabelStart (a : Int) (spare : Int) : Int :=
-  a + 1 + spare / 2
+  let empty := spare
+  a + 1 + empty / 2
 
 def cutKeep (length : Int) (room : Int) : Int :=
   if length ≤ room then

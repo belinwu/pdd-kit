@@ -1,15 +1,8 @@
 import «metro-rules.types»
 
-/-! Lemmas for metro-rules.proof.lean: widestEnd unfolded for turnColumn's loop, and the facts of stationsPerRow's loop. -/
+/-! Lemmas for metro-rules.proof.lean: the facts of stationsPerRow's loop. -/
 
 namespace MetroRules
-
-theorem widestEnd_zero (ends : Array Int) : Pure.widestEnd ends 0 = margin := by
-  rw [Pure.widestEnd]; simp
-
-theorem widestEnd_succ (ends : Array Int) (k : Nat) (hk : k < ends.size) :
-    Pure.widestEnd ends (k + 1) = if ends[k]! > Pure.widestEnd ends k then ends[k]! else Pure.widestEnd ends k := by
-  rw [Pure.widestEnd]; simp [show ¬ (k + 1 > ends.size) by omega]
 
 theorem perRowChoice_antitone (i j : Nat) (h : i ≤ j) : Pure.perRowChoice j ≤ Pure.perRowChoice i := by
   unfold Pure.perRowChoice perRowChoices
