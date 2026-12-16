@@ -33,14 +33,18 @@ const link = (agent, row) => `[chat, 12 Dec 09:00 UTC](pdd-chat:${markers[row]}?
 const entry = row => ({ type: "message", message: { role: "toolResult", toolCallId: "r", toolName: "bash", content: [{ type: "text", text: `Chat mark: ${markers[row]}` }] } });
 const bytes = { up: "\x1b[A", down: "\x1b[B", enter: "\r", esc: "\x1b", p: "p", j: "j", k: "k", q: "q", g: "g" };
 const names = { j: "down", k: "up", q: "esc" };
-const labels = { old: "What it should do, and how to check it", plan: "Contracts written and checked", review: "Reviewers agree with the contracts", answer: "Mode", first: "first", second: "second" };
+const labels = { old: "What it should do, and how to check it", plan: "Contracts written and checked", review: "Reviewers agree with the contracts", write: "Plan written for you to read", ready: "You approve the plan", answer: "Mode", first: "first", second: "second" };
 // Move back k goes from the reviewers to the contracts 2k minutes after 09:00. Its row says "back to the contracts" and that time.
 const moves = n => Array.from({ length: n }, (_, k) => `jump${k + 1}`);
 const clock = jump => `09:${String(2 * Number(jump.slice(4))).padStart(2, "0")}`;
 const movesIn = rows => rows.filter(row => row.startsWith("jump")).length && Math.max(...rows.filter(row => row.startsWith("jump")).map(row => Number(row.slice(4))));
+// In two, move back k from the approval to the plan comes 10 + 2k minutes after 09:00. Its row says "back to the plan" and that time.
+const backs = Array.from({ length: 5 }, (_, k) => `back${k + 1}`);
+const backClock = back => `09:${String(10 + 2 * Number(back.slice(4))).padStart(2, "0")}`;
 const nameOf = (line, below = "") => line.includes("back to the contracts")
   ? moves(5).find(jump => line.includes(clock(jump)) || below.includes(`${clock(jump)} UTC`))
-  : line.includes("earlier move") ? "fold" : Object.keys(labels).find(name => line.includes(labels[name]));
+  : line.includes("back to the plan") ? backs.find(back => line.includes(backClock(back)) || below.includes(`${backClock(back)} UTC`))
+  : line.includes("earlier move") ? (/\b2 earlier moves/.test(line) ? "fold2" : "fold") : Object.keys(labels).find(name => line.includes(labels[name]));
 
 async function record(cwd, agent, rows) {
   const folder = join(cwd, ".pdd-kit", "state");
@@ -52,7 +56,8 @@ async function record(cwd, agent, rows) {
   if (rows.includes("review")) {
     data.active = { kind: "plan", slug: "demo" };
     const chat = { at, marker: markers.jump5, sessions: [{ agent, session: "synthetic" }] };
-    const history = ["plan.spec", ...moves(movesIn(rows)).flatMap(() => ["plan.review", "plan.spec"])].map((step, k) => ({ step, at: `2026-12-12T09:${String(k).padStart(2, "0")}:00.000Z`, ...k === 10 ? { chat } : {} }));
+    const approvals = rows.includes("fold2") ? ["plan.review", "plan.write", ...backs.flatMap(() => ["plan.ready", "plan.write"])] : [];
+    const history = ["plan.spec", ...moves(movesIn(rows)).flatMap(() => ["plan.review", "plan.spec"]), ...approvals].map((step, k) => ({ step, at: `2026-12-12T09:${String(k).padStart(2, "0")}:00.000Z`, ...k === 10 && rows.includes("jump5") ? { chat } : {} }));
     data.plans.push({ slug: "demo", step: "plan.spec", tries: { review: 0, attack: 0 }, backends: [], history });
     await writeFile(join(plans, "decisions.md"), "");
   } else if (row === "first" || row === "second") {
@@ -106,8 +111,8 @@ async function trace(agent, rows, script, view) {
   };
   const ready = redraw.promise;
   const opened = handlers[agent][view]("", { cwd, hasUI: true, ui, sessionManager: { getSessionStore: () => store } });
-  // The contracts step of a list with jump5 is its own recording, with jump5's place.
-  const named = row => row === "plan" && current.includes("jump5") ? "contracts" : row;
+  // The contracts step of a list with jump5 is its own recording, with jump5's place. Only two has a second fold, the one that folds two moves.
+  const named = row => row === "plan" && current.includes("jump5") ? "contracts" : row === "fold2" && !current.includes("fold2") ? "fold" : row;
   function observe() {
     assert.ok(closes <= 1 && pastes.length <= 1);
     const pasted = pastes.length ? Object.keys(markers).find(row => link(agent, row) === pastes[0]) : "";
@@ -183,7 +188,7 @@ async function trace(agent, rows, script, view) {
         }
       } else if (action === "enter?" && current.includes("jump5") && ["plan", "jump5"].includes(observe()[0])) {
         // Generated scripts open no linked row of a list with moves back: its read would finish at no chosen time.
-      } else if ((action === "enter" || action === "enter?") && observe()[0] === "fold") {
+      } else if ((action === "enter" || action === "enter?") && ["fold", "fold2"].includes(observe()[0])) {
         // Enter on the fold opens or folds its moves back. The model shows the record the reload it starts reads.
         const next = redraw.promise;
         panel.handleInput(bytes.enter);
@@ -207,6 +212,8 @@ async function trace(agent, rows, script, view) {
 const both = ["old", "plan"];
 const four = ["plan", "review", "fold", "jump2", "jump3", "jump4"];
 const five = ["contracts", "review", "fold", "jump3", "jump4", "jump5"];
+const two = ["plan", "review", "fold", "jump2", "jump3", "jump4", "write", "ready", "fold2", "back3", "back4", "back5"];
+const ups = Array(6).fill("k"), downs = Array(8).fill("j");
 const overlap = ["enter", "start", "esc", "enter", "start"];
 const edges = [
   ["atomic", ["first"], ["enter", "esc", "cancelled", "esc"]],
@@ -229,8 +236,10 @@ const edges = [
   ["atomic", five, ["down", "down", "down", "down", "enter", "start", 1, "p"]],
   ["pi", five, ["j", "j", "j", "j", "enter", "pi-result", "esc", "g", "enter", "p"], "graph"],
   ["atomic", five, ["down", "enter", "j", "j", "j", "j", "j", "enter", "start", 1, "esc", "k", "k", "k", "k", "k", "k", "k", "enter", "esc", "q"]],
+  ["atomic", two, ["down", "enter", ...ups, "enter", ...downs, "q"]],
+  ["pi", two, ["down", "enter", ...ups, "enter", ...downs, "enter", "esc", "up", "q"], "graph"],
 ];
-const generated = Array.from({ length: count }, () => [pick(["atomic", "pi"]), pick([both, four, five]), [
+const generated = Array.from({ length: count }, () => [pick(["atomic", "pi"]), pick([both, four, five, two]), [
   ...Array.from({ length: 10 }, () => pick(["j", "k", "up", "down", "g", "enter?"])), "enter?", "p", "close",
 ], pick(["checklist", "graph"])]);
 const logs = [], opened = [];
@@ -247,7 +256,7 @@ await mkdir(dirname(tlaJar()), { recursive: true });
 await copyFile(tlaJar(pinnedTools), tlaJar());
 await copyFile(join(here, "../StatusPanel.tla"), join(scratch, "StatusPanel.tla"));
 await copyFile(join(here, "TraceStatusPanel.tla"), join(scratch, "TraceStatusPanel.tla"));
-await writeFile(join(scratch, "TraceStatusPanel.cfg"), "SPECIFICATION Replay\nCONSTANT MaxReads = 2\nINVARIANT TraceAgrees\nCHECK_DEADLOCK TRUE\n");
+await writeFile(join(scratch, "TraceStatusPanel.cfg"), "SPECIFICATION Replay\nCONSTANT MaxReads = 2\nCONSTANT Records <- AllRecords\nINVARIANT TraceAgrees\nCHECK_DEADLOCK TRUE\n");
 const tla = value => Array.isArray(value) ? `<<${value.map(tla).join(", ")}>>` : typeof value === "boolean" ? String(value).toUpperCase() : JSON.stringify(value);
 await writeFile(join(scratch, "Recorded.tla"), `---- MODULE Recorded ----\nOpened == ${tla(opened)}\nTraces == <<\n${logs.map(tla).join(",\n")}\n>>\n====\n`);
 const result = spawnProgramSync(thisNode, [join(root, "bin/pdd-kit.mjs"), "tool", "tla", "tlc", join(scratch, "TraceStatusPanel.tla")], { cwd: scratch, encoding: "utf8" });

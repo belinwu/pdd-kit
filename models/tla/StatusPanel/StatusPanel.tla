@@ -12,17 +12,22 @@
  moves back to the contracts, in history order. jump5 has a place and the
  others have none. In a list with jump5, contracts is the contracts step,
  with the key of plan: it holds jump5's entry, so it links to jump5's place.
- With four moves, the contracts step is plan, without a place. The panel
- shows the three most recent moves. The fold row stands for the older ones,
- which a load shows when expanded holds the fold. A load reads expanded
- before its last await. A load event is a load that reads after the latest
- Enter on the fold, as the load that Enter starts does. A stale event is a
- load that read before that Enter and completes after it, so it shows the
- folds as they were. A stale load of a list without a fold shows what a load
- event shows, so only lists with a fold have one. Any number of loads can be
- in flight, so a stale load can follow any Enter on the fold. Tab only starts
- a load of another plan, which the record loads already include, so Tab has
- no event of its own.
+ With four moves, the contracts step is plan, without a place. In Two, ready
+ is a second milestone a plan moved back from, to write, and back1 to back5
+ are its moves back. The panel shows a milestone's three most recent moves.
+ Its fold row, fold or fold2, stands for the older ones, which a load shows
+ when expanded holds that fold. A load reads expanded before its last await.
+ A load event is a load that reads after the latest Enter on a fold, as the
+ load that Enter starts does. A stale event is a load that read earlier and
+ completes later, so it shows the open folds it read. A stale load of a list
+ without a fold shows what a load event shows. Only the lists with one fold
+ have stale loads, so only whether fold was open matters to them, and opened
+ holds fold once Enter has opened it. Any number of loads can be in flight,
+ so a stale load can show fold open or folded once fold has been open. Tab, while
+ a plan is shown, only starts a load of another plan, which the record loads
+ already include, and it does nothing while a quick check is shown. So Tab
+ has no event of its own. Records is a constant: MCStatusPanel reads every
+ record but Two, and MCStatusPanelFolds reads Two with a few others.
 
  Each string names a whole serialized Openable. first and second are two
  recordings of quick, with different notes and places. old and plan are
@@ -36,22 +41,30 @@
 ***************************************************************************)
 EXTENDS Integers, Sequences, FiniteSets                                      \* synth: standard modules
 CONSTANT MaxReads                                                          \* synth: bound on fresh loading previews
+CONSTANT Records                                                           \* synth: what a load reads, named by its rows with every fold closed
 VARIABLE s                                                                 \* synth: one panel and its pending continuations
 
 Folded4 == <<"plan", "review", "fold", "jump2", "jump3", "jump4">>          \* synth: four moves back, the oldest folded
 Open4 == <<"plan", "review", "fold", "jump1", "jump2", "jump3", "jump4">>   \* synth: the same, opened
 Folded5 == <<"contracts", "review", "fold", "jump3", "jump4", "jump5">>          \* synth: a fifth move back folds jump2 too
 Open5 == <<"contracts", "review", "fold", "jump1", "jump2", "jump3", "jump4", "jump5">>  \* synth: the same, opened
-Records == {<<>>, <<"first">>, <<"second">>, <<"answer">>, <<"plan">>,     \* synth: what a load reads, named by its rows with every fold closed
-          <<"old", "plan">>, <<"plan", "answer">>, <<"old", "plan", "answer">>,  \* synth: a step can be added before an existing selection
-          Folded4, Folded5}                                                \* synth: four and five moves back
-Rows(r, x) == IF "fold" \in x /\ r = Folded4 THEN Open4                    \* src: const shown = await progressViewAt(at, undefined, {}, { ...chosenPlan === undefined ? {} : { plan: chosenPlan }, expanded }).catch(() => undefined);
-              ELSE IF "fold" \in x /\ r = Folded5 THEN Open5 ELSE r       \* synth: an open fold shows every move back
-Lists == Records \cup {Open4, Open5}                                       \* synth: every list a load can show
-FoldRecords == {Folded4, Folded5}                                          \* synth: the records whose rows depend on expanded
+Two == <<"plan", "review", "fold", "jump2", "jump3", "jump4",              \* synth: two milestones with folded moves back
+         "write", "ready", "fold2", "back3", "back4", "back5">>            \* synth: the second folds back1 and back2
+Small == {<<>>, <<"first">>, <<"second">>, <<"answer">>, <<"plan">>,       \* synth: records with no move back, including empty and decision-only
+          <<"old", "plan">>, <<"plan", "answer">>, <<"old", "plan", "answer">>}  \* synth: a step can be added before an existing selection
+OneFold == {Folded4, Folded5}                                              \* synth: four and five moves back
+AllRecords == Small \cup OneFold \cup {Two}                                \* synth: every record the stories and the replay read
+Hidden(r, f) == IF f = "fold2" THEN <<"back1", "back2">>                   \* synth: the moves back each fold of a record folds
+                ELSE IF r = Folded5 THEN <<"jump1", "jump2">> ELSE <<"jump1">>  \* synth: the moves back each fold of a record folds
+RECURSIVE Expand(_, _, _)                                                  \* synth: each open fold followed by the moves it folds
+Expand(r, x, i) == IF i > Len(r) THEN <<>>                                 \* synth: each open fold followed by the moves it folds
+                   ELSE <<r[i]>> \o (IF r[i] \in x THEN Hidden(r, r[i]) ELSE <<>>) \o Expand(r, x, i + 1)  \* synth: each open fold followed by the moves it folds
+Rows(r, x) == Expand(r, x, 1)                                              \* src: const shown = await progressViewAt(at, undefined, {}, { ...chosenPlan === undefined ? {} : { plan: chosenPlan }, expanded }).catch(() => undefined);
 Linked == {"first", "second", "answer", "contracts", "jump5"}              \* synth: rows that carry a place
-Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5"}             \* src: const isMove = (key: string) => key.includes(":jump:") || key.includes(":fold:");
-Folds == {"fold"}                                                          \* src: if (target.kind === "step" && target.key.includes(":fold:")) {
+Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5",             \* src: const isMove = (key: string) => key.includes(":jump:") || key.includes(":fold:");
+          "fold2", "back1", "back2", "back3", "back4", "back5"}            \* src: const isMove = (key: string) => key.includes(":jump:") || key.includes(":fold:");
+Folds == {"fold", "fold2"}                                                 \* src: if (target.kind === "step" && target.key.includes(":fold:")) {
+Lists == {Rows(r, x) : r \in Records, x \in SUBSET Folds}                 \* synth: every list a load can show
 Views == {"checklist", "graph"}                                            \* src: export type PanelView = "checklist" | "graph";
 Key(t) == IF t \in {"first", "second"} THEN "quick"                       \* src: const keys = openables().map(entry => entry.key);
           ELSE IF t = "contracts" THEN "plan" ELSE t                       \* synth: the contracts step that holds a linked move back
@@ -64,7 +77,7 @@ Initial == [rows |-> <<>>, selected |-> "", closed |-> FALSE,              \* sr
             target |-> "", visible |-> Empty, pasted |-> "",                \* src: let open: { preview: Preview; scroll: number } | undefined;
             cache |-> [t \in Linked |-> Empty], jobs |-> <<>>,           \* src: const previews = new Map<string, Preview>();
             view |-> "checklist", expanded |-> {},                         \* src: const expanded = new Set<string>();
-            before |-> {}]                                                 \* synth: the open folds before the latest Enter on a fold
+            opened |-> {}]                                                 \* synth: fold, once Enter has opened it
 Init == s \in {[Initial EXCEPT !.view = v] : v \in Views}                  \* src: let view: PanelView = host.view ?? "checklist";
 
 Load(p, ls) ==                                                             \* src: const load = async () => {
@@ -90,8 +103,8 @@ Show(p, t) ==                                                              \* sr
                  !.cache = IF fresh THEN [@ EXCEPT ![t] = initial] ELSE @,  \* src: if (initial.chat.state === "loading") previews.set(key, initial);
                  !.jobs = IF fresh THEN Append(@, job) ELSE @]            \* synth: asynchronous show calls can overlap
 
-Toggle(p) == [p EXCEPT !.expanded = IF p.selected \in @ THEN @ \ {p.selected} ELSE @ \cup {p.selected},  \* src: if (expanded.has(target.key)) expanded.delete(target.key);
-                       !.before = p.expanded]                              \* synth: what a load in flight read
+Toggle(p) == LET x == IF p.selected \in p.expanded THEN p.expanded \ {p.selected} ELSE p.expanded \cup {p.selected}  \* src: if (expanded.has(target.key)) expanded.delete(target.key);
+             IN [p EXCEPT !.expanded = x, !.opened = @ \cup (x \cap {"fold"})]  \* synth: a load in flight may have read fold open
 
 Resume(p, i, outcome) ==                                                   \* synth: one continuation for job i
     LET job == p.jobs[i]                                                   \* synth: the closure retains its own target and initial Preview
@@ -129,12 +142,12 @@ Outcomes(j) == CASE j.stage = "read" -> {"found", "unreachable", "error"}  \* sy
 Events(p) ==                                                               \* synth: each event has a kind and argument
     (IF p.closed THEN {<<"idle", 0>>}                                     \* synth: the panel can remain disposed
      ELSE {<<"load", r>> : r \in Records}                                 \* src: if (!closed) unwatch = watchProgress(at, () => void load());
-        \cup {<<"stale", r>> : r \in FoldRecords}                         \* src: const decisions = shown?.plan === undefined ? [] : await planDecisions(at, shown.plan).catch(() => []);
+        \cup {<<"stale", r, x>> : r \in Records \cap OneFold, x \in SUBSET p.opened \ {p.expanded \cap {"fold"}}}  \* src: const decisions = shown?.plan === undefined ? [] : await planDecisions(at, shown.plan).catch(() => []);
         \cup {<<k, 0>> : k \in {"up", "down", "esc", "p", "g", "dispose"}}  \* synth: host keys and external disposal
         \cup (IF CanEnter(p) THEN {<<"enter", 0>>} ELSE {}))               \* synth: input within the read bound
     \cup UNION {{<<a, i>> : a \in Outcomes(p.jobs[i])} : i \in DOMAIN p.jobs}  \* synth: callbacks may finish after disposal
 Step(p, e) == CASE e[1] = "load" -> Load(p, Rows(e[2], p.expanded))      \* synth: a load that read after the latest Enter on a fold
-                [] e[1] = "stale" -> Load(p, Rows(e[2], p.before))        \* synth: a load that read before it
+                [] e[1] = "stale" -> Load(p, Rows(e[2], e[3]))            \* synth: a load that read earlier
                 [] e[1] \in {"root", "import", "found", "unreachable", "error"} -> Resume(p, e[2], e[1])  \* synth: asynchronous show continuation
                 [] OTHER -> Input(p, e[1])                                \* synth: key, dispose or idle
 Next == \E e \in Events(s) : s' = Step(s, e)                              \* synth: no fairness or ordering assumption between requests

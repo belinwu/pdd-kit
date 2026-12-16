@@ -1,6 +1,7 @@
 ---------------------------- MODULE MCStatusPanel ----------------------------
 EXTENDS StatusPanel
 Intent == INSTANCE StatusPanelSpec
+MainRecords == Small \cup OneFold
 
 TypeOK ==
     /\ s.rows \in Lists /\ s.closed \in BOOLEAN /\ s.pasted \in Linked \cup {""}
@@ -9,7 +10,7 @@ TypeOK ==
     /\ \A t \in Linked : s.cache[t] = Empty \/ s.cache[t].card = t
     /\ \A i \in DOMAIN s.jobs : s.jobs[i].stage \in {"import", "root", "read", "done"}
     /\ s.view \in Views /\ s.expanded \subseteq Folds
-    /\ s.before \subseteq Folds
+    /\ s.opened \subseteq {"fold"} /\ s.expanded \cap {"fold"} \subseteq s.opened
 
 PanelSelection == \A e \in Events(s) : Intent!Selection(s, e, Step(s, e))
 PanelPreview == \A e \in Events(s) : Intent!Preview(s, e, Step(s, e))
@@ -18,4 +19,5 @@ PanelCache == \A e \in Events(s) : Intent!Cache(s, e, Step(s, e))
 PanelView == \A e \in Events(s) : Intent!View(s, e, Step(s, e))
 PanelFold == \A e \in Events(s) : Intent!Fold(s, e, Step(s, e))
 PanelReload == \A e \in Events(s) : Intent!Reload(s, e, Step(s, e))
+PanelOtherFolds == \A e \in Events(s) : Intent!OtherFolds(s, e, Step(s, e))
 =============================================================================

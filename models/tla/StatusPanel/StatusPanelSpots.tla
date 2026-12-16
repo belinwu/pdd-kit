@@ -27,9 +27,10 @@ Stories == [
     view |-> <<<<"load", <<"plan", "answer">>>>, Down, G, G, Enter, G, Back>>,
     fold |-> <<<<"load", Folded4>>, Down, Enter, <<"load", Folded4>>, Down, Up, Enter, <<"load", Folded4>>>>,
     drop |-> <<<<"load", Folded4>>, Down, Down, <<"load", Folded5>>>>,
-    stale |-> <<<<"load", Folded4>>, Down, Enter, <<"stale", Folded4>>, <<"load", Folded4>>>>,
+    stale |-> <<<<"load", Folded4>>, Down, Enter, <<"stale", Folded4, {}>>, <<"load", Folded4>>>>,
+    two |-> <<<<"load", Two>>, Down, Enter, <<"load", Two>>, Up, Up, Up, Up, Up, Up, Enter, <<"load", Two>>>>,
     linked |-> <<<<"load", Folded5>>, Down, Down, Down, Down, Enter, <<"import", 1>>, <<"root", 1>>, <<"found", 1>>, Paste>>]
-Opens == [view |-> "graph", fold |-> "checklist", drop |-> "checklist", stale |-> "checklist", linked |-> "graph"]
+Opens == [view |-> "graph", fold |-> "checklist", drop |-> "checklist", stale |-> "checklist", linked |-> "graph", two |-> "checklist"]
 
 Start == Init /\ story \in DOMAIN Stories /\ n = 0 /\ (story \in DOMAIN Opens => s.view = Opens[story])
 Advance == IF n = Len(Stories[story]) THEN UNCHANGED <<s, story, n>>
@@ -81,6 +82,14 @@ SpotPanelStaleLoad == story = "stale" =>
     /\ (n \in 3..5 => s.expanded = {"fold"} /\ s.selected = "fold")
     /\ (n = 4 => s.rows = Folded4)
     /\ (n = 5 => s.rows = Open4)
+SpotPanelTwoFolds == story = "two" =>
+    /\ (n \in 1..2 => s.rows = Two)
+    /\ (n = 2 => s.selected = "fold2")
+    /\ (n \in 3..10 => s.expanded = {"fold2"}) /\ (n = 11 => s.expanded = {"fold", "fold2"})
+    /\ (n \in 4..11 => "back1" \in Intent!Range(s.rows) /\ "jump1" \notin Intent!Range(s.rows))
+    /\ (n \in 10..12 => s.selected = "fold")
+    /\ (n = 12 => s.expanded = {"fold", "fold2"} /\ {"jump1", "back1", "back2"} \subseteq Intent!Range(s.rows))
+    /\ s.target = "" /\ s.jobs = <<>>
 SpotPanelLinkedJump == story = "linked" =>
     /\ (n = 5 => s.selected = "jump5")
     /\ (n = 6 => s.visible = Card("jump5", "loading", 1))
@@ -114,8 +123,9 @@ RejectWrongSteps ==
     /\ (story = "fold" /\ n = 6 => ~Intent!Fold(s, Enter, [s EXCEPT !.selected = "review", !.expanded = {}]))
     /\ (story = "fold" /\ n = 3 =>
         ~Intent!Selection(s, <<"load", Folded4>>, [s EXCEPT !.rows = Folded4]))
-    /\ (story = "fold" /\ n = 6 => ~Intent!Reload(s, Enter, [Toggle(s) EXCEPT !.before = s.before]))
-    /\ (story = "stale" /\ n = 3 => ~Intent!Selection(s, <<"stale", Folded4>>, [s EXCEPT !.rows = Open4]))
+    /\ (story = "fold" /\ n = 2 => ~Intent!Reload(s, Enter, [Toggle(s) EXCEPT !.opened = s.opened]))
+    /\ (story = "stale" /\ n = 3 => ~Intent!Selection(s, <<"stale", Folded4, {}>>, [s EXCEPT !.rows = Open4]))
+    /\ (story = "two" /\ n = 10 => ~Intent!OtherFolds(s, Enter, [Toggle(s) EXCEPT !.expanded = {"fold"}]))
     /\ (story = "linked" /\ n = 9 => ~Intent!Exit(s, Paste, [s EXCEPT !.closed = TRUE]))
     /\ (story = "drop" /\ n = 3 =>
         ~Intent!Selection(s, Stories[story][4], [s EXCEPT !.rows = Folded5, !.selected = "jump5"]))

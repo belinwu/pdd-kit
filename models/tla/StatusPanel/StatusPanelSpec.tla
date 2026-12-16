@@ -5,19 +5,18 @@ Row(t) == IF t = "first" \/ t = "second" THEN "quick" ELSE IF t = "contracts" TH
 At(ls, k) == {i \in DOMAIN ls : Row(ls[i]) = k}
 Point(ls, k) == CHOOSE i \in At(ls, k) : TRUE
 Places == {"first", "second", "answer", "contracts", "jump5"}
-Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5"}
-Folds == {"fold"}
+Moves == {"fold", "jump1", "jump2", "jump3", "jump4", "jump5", "fold2", "back1", "back2", "back3", "back4", "back5"}
+Folds == {"fold", "fold2"}
 Other(v) == IF v = "checklist" THEN "graph" ELSE "checklist"
-Jumps == <<"jump1", "jump2", "jump3", "jump4", "jump5">>
+Folded(f) == IF f = "fold" THEN <<"jump1", "jump2", "jump3", "jump4", "jump5">> ELSE <<"back1", "back2", "back3", "back4", "back5">>
 Range(ls) == {ls[i] : i \in DOMAIN ls}
-Opened(r) == LET f == CHOOSE i \in DOMAIN r : r[i] = "fold"
-                 n == CHOOSE i \in DOMAIN Jumps : Jumps[i] = r[Len(r)]
-             IN SubSeq(r, 1, f) \o SubSeq(Jumps, 1, n)
-Shows(r, x) == IF "fold" \in Range(r) /\ "fold" \in x THEN Opened(r) ELSE r
+Earlier(f, m) == SubSeq(Folded(f), 1, (CHOOSE i \in DOMAIN Folded(f) : Folded(f)[i] = m) - 1)
+RECURSIVE Shows(_, _)
+Shows(r, x) == IF Len(r) < 2 THEN r ELSE <<r[1]>> \o (IF r[1] \in x THEN Earlier(r[1], r[2]) ELSE <<>>) \o Shows(Tail(r), x)
 
 \* Arrows stop at list ends and reloads keep a surviving key or select the last step that isn't a move back, then the first answer if no step remains.
 Selection(p, e, q) ==
-    /\ q.rows = (IF e[1] = "load" THEN Shows(e[2], p.expanded) ELSE IF e[1] = "stale" THEN Shows(e[2], p.before) ELSE p.rows)
+    /\ q.rows = (IF e[1] = "load" THEN Shows(e[2], p.expanded) ELSE IF e[1] = "stale" THEN Shows(e[2], e[3]) ELSE p.rows)
     /\ IF q.rows = <<>> THEN q.selected = ""
        ELSE LET i == Point(q.rows, q.selected)
                 old == At(q.rows, p.selected)
@@ -81,8 +80,12 @@ Fold(p, e, q) ==
 
 \* A load that reads after the latest Enter on a +N earlier row shows that fold's earlier moves exactly when the fold is open, and an older load shows them as they were.
 Reload(p, e, q) ==
-    LET fold == p.target = "" /\ p.selected \in Folds /\ e[1] = "enter"
-    IN /\ q.before = (IF fold THEN p.expanded ELSE p.before)
-       /\ (e[1] \in {"load", "stale"} /\ ~p.closed /\ "fold" \in Range(q.rows)
-             => ("jump1" \in Range(q.rows) <=> "fold" \in (IF e[1] = "load" THEN q.expanded ELSE p.before)))
+    /\ q.opened = p.opened \cup (q.expanded \cap {"fold"})
+    /\ (e[1] = "stale" => e[3] \subseteq p.opened)
+    /\ (e[1] \in {"load", "stale"} /\ ~p.closed =>
+          \A f \in Folds \cap Range(q.rows) : Folded(f)[1] \in Range(q.rows) <=> f \in (IF e[1] = "load" THEN q.expanded ELSE e[3]))
+
+\* Enter on one +N earlier row leaves every other fold open or folded as it was.
+OtherFolds(p, e, q) ==
+    \A f \in Folds : (f \in q.expanded <=> f \in p.expanded) \/ (p.target = "" /\ p.selected = f /\ e[1] = "enter")
 =============================================================================
