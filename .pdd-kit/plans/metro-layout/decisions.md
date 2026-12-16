@@ -13,9 +13,10 @@ These calls were made while nobody could answer. Each one is an assumption you c
 - **Code and contracts together:** the rules' code was written with its contracts, before anyone approved a plan, because the run had to go on unattended. Two independent reviewers then read the contracts and tried to break them. The contracts changed after their findings, as listed below.
 - **The per-unit gate proves the unit:** `pdd-kit tool lemmascript ready` fails in this repository, because `scripts/tools/lean/smoke` has a lakefile and no `lean-toolchain`. The trust gate for metro-rules.ts with metro-rules.test.ts proves the unit. The ready check's failure is a fault in the repository, not in these rules.
 - **No merge to main:** the work is on the branch `feat/pdd-graph`, in a draft pull request, because of the code freeze.
-- **Tests go through the contracts:** every test of a rule whose contract names only its parameters is in metro-rules.test.ts, where it proves from the imported contract. The four tests of `stationsPerRow` stay in metro-rules.ts, because its contract names `perRowChoice`, which LemmaScript carries only within that file.
+- **Tests go through the contracts:** every test of a rule whose contract names only its parameters is in metro-rules.test.ts, where it proves from the imported contract. The eight tests of `stationsPerRow` stay in metro-rules.ts, because its contract names `perRowChoice`, which LemmaScript carries only within that file.
 - **Numbers in place of constants:** the contracts that metro-rules.test.ts proves through write 12 for the gap and 2 for the margin. LemmaScript carries no constant of metro-rules.ts into another file's proofs. A comment at the top of metro-rules.ts says so.
 - **Halving inside the faithful subset:** LemmaScript translates `Math.floor` faithfully only when the value it halves is a whole number from 0 up in the proof. A `//@ type nat` on a parameter would stop other files from importing the rule. So `trackLabelGap` and `trackLabelStart` halve a local constant typed `nat`, and they require `span >= 1` and `spare >= 0`. metro.ts always meets both.
+- **The choices are a table:** `perRowChoice` lists 8, 6, 5, 4, 3, 2 and 1, then returns 0, and metro.ts tries choices until it gets 0. No constant counts the choices, so no constant can drop one.
 - **No division by a variable:** the rows come from `rowLength`, a full row or the stations left, in place of a division and a remainder.
 
 ## What the map draws
@@ -30,6 +31,9 @@ These calls were made while nobody could answer. Each one is an assumption you c
 - **A side track's label sits in its middle gap:** `trackLabelGap` puts it in one gap between stations, so no line down to a station crosses it.
 - **On a right-to-left row a line can pass behind a stub's text:** the line reaches the text, passes behind it and goes on below. It isn't broken. This case is rare.
 - **The fold is a line of text:** "+N earlier" stands above its station, with no line down to the station.
+- **Unicode follows ASCII where the layout is shared:** every text reserves the wider of its Unicode and ASCII forms, through `sharedEnd`. So Unicode gives up a column or a tag's count wherever ASCII needs it. The other choice was to let each style fit its own widths, which gives the two styles different layouts.
+- **A stub clears the lines down above it:** `clearOfLeg` starts a stub or fold three columns past any line down from a move above it that the text would cover. The stub's own line crosses that line down, drawn `╋`. A line down from a station may still end at the first character of a later stub from the same station.
+- **The drawing throws on a layout fault,** as the flow chart does. Its canvas throws when a character would cover a different one, or a line down would run into text. The panel then shows the checklist in place of the graph, so a fault in the rules is an error and never a corrupted map.
 
 ## Panel decisions the map follows
 
@@ -54,7 +58,7 @@ Two independent reviewers read the contracts and tried to break the map. The tru
 - **Below 5 columns the marks and the selection disappeared.** At 1 and 2 columns the margin pushed every mark out of view. Fix: `narrowMap` stands every station at column 0. A test counts 8 marks at every width from 1 to 5. The selection test now covers every width from 1 to 120.
 - **The printed frame overflowed narrow widths.** `Now:  Security` took 14 columns at a width of 13 or less. This is in render.ts, outside this unit, and the shared rules' later work changed it. I drew the printed graph with one plan at every width from 1 to 40, in both styles, and no line overflowed. I didn't check the panel's plans row with three plans.
 
-## Checks after the fixes
+## Checks after the second review's fixes
 
 - **Trust gate:** `node bin/pdd-kit.mjs tool lemmascript trust packages/core/src/progress/metro-rules.ts packages/core/src/progress/metro-rules.test.ts` exits 0, with 56 functions proven and all 9 refuted tests refused.
 - **Node tests:** the map's drawing and rules tests passed 42 of 42. On the merged branch I ran them with the flow chart's: 81 of 81 passed.
@@ -69,10 +73,38 @@ Two independent reviewers read the contracts and tried to break the map. The tru
 
 ## Third review
 
-A third review round is under way. Its findings aren't in this plan yet.
+Two independent reviewers read the contracts and tried to break the map again. The trust gate passed for both, and both broke the map. Each finding below is followed by its fix.
+
+- **Unicode and ASCII laid out the map differently.** The first reviewer drew a run that returns from Ship at 35 columns: four station rows in Unicode and eight in ASCII. The second reviewer found state A at 37 columns drawn in 16 lines in Unicode and 32 in ASCII. A run with moves back from four stations differed at 62 and at 38 columns too. metro.ts measured its texts in the drawn style only, and ASCII's notes, stubs and dots are wider. Fix: every text reserves the wider of its two forms through the new rule `sharedEnd`, and a tag's count needs both forms whole. A test draws eleven review runs at every width from 1 to 120. Both styles must draw the same number of lines and put each item in the same place. Exact checks cover the Ship return at 35 columns, state A at 37, and the four-station run at 62 and 38.
+- **Stubs covered lines down.** The first reviewer found a later stub across an earlier side track's line down at a panel width of 60. The second reviewer found lines down running into stub text on a right-to-left row. At 63 columns in ASCII one row read `<- to plan -|00:38`. Fix: the new rule `clearOfLeg` starts a stub or fold three columns past any line down that its text would cover. Exact drawings of the mixed run at 56 columns in Unicode and of the four-station run at 63 in ASCII are tests.
+- **A changed count of choices survived.** Changing `perRowChoices` from 7 to 5 still passed the proofs and the Node tests, and made `stationsPerRow` return 1 where 2 fit. Fix: `perRowChoice` is a table, and the `perRowChoices` constant is gone. Each choice has a test in which it is the first that fits, and the refuted test `refuteTwoFit` refuses the mutant's answer of 1.
+- **No test checked that nothing is drawn over another part.** Fix: the canvas throws on a layout fault, as above. A test draws the eleven review runs at every width from 1 to 120, in both styles and with each item selected. The drawing never throws. The panel shows the checklist when a drawing throws, and a test checks that.
+- **Mutants survived in six rules.** A mutant that swapped `turnAt`'s even and odd rows passed, because its test added the two turns together. Mutants of `narrowMap` and `fitsWidth` passed, since neither had a test. `tagShowsCount` had no test that returns true, `labelRoom` none from 15 columns and `stubRoom` none below 5. Fix: `turnAt` has a test for row 0 and one for row 1. New tests and refuted tests cover `narrowMap` at 4 and 5 columns and `fitsWidth` at 48 and 47. Others cover `tagShowsCount` returning true, `labelRoom` at 15 and `stubRoom` at 4.
+- **The panel's frame overflowed at a width of 1:** it drew `╭─…╮` in 4 columns. This is in view.ts, outside this unit. eeec0842 fixed it: below 5 columns the panel drops its frame, and from 5 columns each line is cut to the room inside it. A test checks every width from 1 to 200 in both views and both styles.
+
+The shared layout changed some drawings. In state B at 84 columns and state A at 44, the turn sits one column further right. The ASCII stub or note there is wider. At 64 columns the Prove tag drops its count in both styles, because the ASCII tag has no room for it.
+
+## Checks after the third review's fixes
+
+- **Trust gate:** `node bin/pdd-kit.mjs tool lemmascript trust packages/core/src/progress/metro-rules.ts packages/core/src/progress/metro-rules.test.ts` exits 0, with 79 functions proven and all 19 refuted tests refused.
+- **Node tests:** the map's drawing and rules tests passed 63 of 63. `tsc` is clean. On the pushed branch I ran them with the panel's render tests: 87 of 87 passed.
+- **Faithful subset:** `lemmascript-faithful.test.ts` passed 60, with 1 skipped because it needs the real LemmaScript.
+- **The second reviewer's sweep, run again:** it found no throw, no overflow and no difference in line count between the styles. It ran against the branch before eeec0842, so it also saw the panel frame's overflow at a width of 1, which eeec0842 fixed.
+- **Spec mutation, full run:** 29 of 30 mutants were killed. The survivor is last round's: `room > 1` to `room >= 1` in `cutKeep`'s contract. Both give 0 when the room is 1, so no input tells them apart.
+- **Code mutation, full run:** 55 of 60 mutants were killed. No input tells any of the 5 survivors apart from the code:
+  - `>` to `>=` inside a maximum, in `sharedEnd` and in `turnColumn`: both pick the same value when the two are equal.
+  - `label < b - a - 1` to `label < b - a` in `trackLabelWidth`: both branches give the same value at the boundary.
+  - `width > 0` to `width >= 0`: both give 0 at a width of 0.
+  - `spotOneFits`'s input set to all false: when nothing fits, a row also holds 1 station, by design.
+- The code mutants ran before the second reviewer's tests landed. That change touched only test files, which can only kill more mutants, so the code mutants weren't run again.
+
+## Fourth review
+
+A fourth review round is next. Its findings aren't in this plan yet.
 
 # Where the spec and the code differ
 
 - The spec draws no map below 5 columns. The code then stands every station at column 0 and draws no turns.
-- The spec's fifth promise says no two labels, notes, tags or stubs overlap. The rules state each room and column, and metro.ts puts them together. No test in the repository checks that no character overwrites another. A reviewer's probe over every width from 1 to 200 found none.
+- The spec's fifth promise says no two labels, notes, tags or stubs overlap. The rules state each room and column, and metro.ts puts them together. No proof covers the whole map. The canvas throws when a character would cover another, and a test draws eleven runs at every width from 1 to 120 without a throw.
+- The spec says ASCII changes only the symbols. To share one layout, Unicode reserves ASCII's wider texts. A Unicode map can then turn a column further right, or drop a tag's count, where the spec's drawings don't.
 - The titles of this plan state the spec's promises for the whole map. Each contract states the one number its rule decides. The Glossary's flagged ambiguities say so.

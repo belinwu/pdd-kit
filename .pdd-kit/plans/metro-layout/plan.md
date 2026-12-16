@@ -6,9 +6,9 @@
 
 # Summary
 
-- **What it does:** Decides, on plain numbers, how the metro map of /pdd-graph lays out its stations. It says how many a row holds, which way each row runs and each station's column. It also places the turns, the room each text has and each side track's label. LemmaScript checked each rule for every input.
+- **What it does:** Decides, on plain numbers, how the metro map of /pdd-graph lays out its stations. It says how many a row holds, which way each row runs and each station's column. It also places the turns, the room each text has, each side track's label and each stub clear of the lines down. Each text reserves the wider of its Unicode and ASCII forms, so ASCII changes only the symbols. LemmaScript checked each rule for every input.
 - **Entrypoints:**
-  - `perRowChoice`: Gives choice j of how many stations a row holds, from 8 down to 1, with 7 skipped.
+  - `perRowChoice`: Gives choice j of how many stations a row holds: 8 down to 1 with 7 skipped, then 0.
   - `stationsPerRow`: Picks how many stations each row of the map holds: the first choice, most first, whose rows fit the width.
   - `rowLength`: Says how many stations the row that starts at a given station holds: a full row, or the stations left.
   - `runsLeft`: Says whether a row of the map runs right to left, which every second row does.
@@ -16,6 +16,8 @@
   - `narrowMap`: Says whether the map is too narrow for its margin and turns, so that every station stands at column 0.
   - `labelRoom`: Gives how many columns a station's label, note or stage tag may use at a width.
   - `stubRoom`: Gives how many columns a stub or a "+N earlier" fold may use at a width.
+  - `sharedEnd`: Gives where a text ends for the layout: past the wider of its Unicode and its ASCII form.
+  - `clearOfLeg`: Gives where a stub's or a fold's text starts, so it doesn't cover a line that runs down from a move above it.
   - `turnColumn`: Gives the column where the line turns between rows, one column past the widest text of the map.
   - `fitsWidth`: Says whether a map whose line turns at a given column fits the width.
   - `turnAt`: Gives the column of the turn after a row: the right edge after a left-to-right row, else the left edge.
@@ -28,16 +30,16 @@
 
 # Entrypoints
 
-## 1. [`perRowChoice`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L23-L30)
+## 1. [`perRowChoice`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L20-L32)
 
-- **Description:** Gives choice j of how many stations a row holds, from 8 down to 1, with 7 skipped.
+- **Description:** Gives choice j of how many stations a row holds: 8 down to 1 with 7 skipped, then 0.
 
 ### Formal Spec
 
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:23-26`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L23-L26)
+[`metro-rules.ts:20-23`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L20-L23)
 
 ```typescript
 //@ pure
@@ -48,7 +50,7 @@ export function perRowChoice(j: number): number {
 
 </details>
 
-## 2. [`stationsPerRow`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L36-L60)
+## 2. [`stationsPerRow`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L38-L61)
 
 - **Description:** Picks how many stations each row of the map holds: the first choice, most first, whose rows fit the width.
 
@@ -57,7 +59,7 @@ export function perRowChoice(j: number): number {
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:36-41`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L36-L41)
+[`metro-rules.ts:38-43`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L38-L43)
 
 ```typescript
 export function stationsPerRow(fits: boolean[]): number {
@@ -87,7 +89,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:36-41`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L36-L41)
+[`metro-rules.ts:38-43`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L38-L43)
 
 ```typescript
 export function stationsPerRow(fits: boolean[]): number {
@@ -98,7 +100,7 @@ export function stationsPerRow(fits: boolean[]): number {
   //@ ensures \result === 1 || exists(i: nat, i < fits.length && fits[i] && perRowChoice(i) === \result)
 ```
 
-[`metro-rules.ts:23-30`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L23-L30)
+[`metro-rules.ts:20-32`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L20-L32)
 
 ```typescript
 //@ pure
@@ -106,15 +108,14 @@ export function perRowChoice(j: number): number {
   //@ type j nat
   //@ ensures \result === perRowChoice(j)
   if (j === 0) return 8;
-  if (j < perRowChoices) return 7 - j;
-  return 1;
+  if (j === 1) return 6;
+  if (j === 2) return 5;
+  if (j === 3) return 4;
+  if (j === 4) return 3;
+  if (j === 5) return 2;
+  if (j === 6) return 1;
+  return 0;
 }
-```
-
-[`metro-rules.ts:17`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L17)
-
-```typescript
-export const perRowChoices = 7;
 ```
 
 **Tests**
@@ -159,6 +160,58 @@ Scenario: four a row when only four or fewer fit
 </details>
 
 <details>
+<summary>Scenario: five a row when only five or fewer fit</summary>
+
+```gherkin
+@test @proved @spotFiveFit
+Scenario: five a row when only five or fewer fit
+  Given the map fits with 5 a row and not with 8 or 6, so fits is [false, false, true]
+  When  stationsPerRow chooses
+  Then  it returns 5
+```
+
+</details>
+
+<details>
+<summary>Scenario: three a row when only three or fewer fit</summary>
+
+```gherkin
+@test @proved @spotThreeFit
+Scenario: three a row when only three or fewer fit
+  Given the map fits with 3 a row and not with 8, 6, 5 or 4, so fits is [false, false, false, false, true]
+  When  stationsPerRow chooses
+  Then  it returns 3
+```
+
+</details>
+
+<details>
+<summary>Scenario: two a row when only two or fewer fit</summary>
+
+```gherkin
+@test @proved @spotTwoFit
+Scenario: two a row when only two or fewer fit
+  Given the map fits with 2 a row and with none of the five choices before it
+  When  stationsPerRow chooses
+  Then  it returns 2
+```
+
+</details>
+
+<details>
+<summary>Scenario: one a row when only one fits</summary>
+
+```gherkin
+@test @proved @spotOneFits
+Scenario: one a row when only one fits
+  Given the map fits with 1 a row and with none of the six choices before it
+  When  stationsPerRow chooses
+  Then  it returns 1
+```
+
+</details>
+
+<details>
 <summary>Scenario: one station a row when nothing fits</summary>
 
 ```gherkin
@@ -197,9 +250,22 @@ Scenario: the map can't take the fewest stations that fit
 
 </details>
 
+<details>
+<summary>Scenario: two a row that fit can't fall back to one</summary>
+
+```gherkin
+@test @refuted @refuteTwoFit
+Scenario: two a row that fit can't fall back to one
+  Given the map fits with 2 a row and with none of the five choices before it
+  When  a test claims stationsPerRow returns 1
+  Then  LemmaScript refuses that claim
+```
+
 </details>
 
-## 3. [`rowLength`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L66-L72)
+</details>
+
+## 3. [`rowLength`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L67-L73)
 
 - **Description:** Says how many stations the row that starts at a given station holds: a full row, or the stations left.
 
@@ -208,7 +274,7 @@ Scenario: the map can't take the fewest stations that fit
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:66-70`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L66-L70)
+[`metro-rules.ts:67-71`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L67-L71)
 
 ```typescript
 export function rowLength(start: number, count: number, perRow: number): number {
@@ -234,7 +300,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:66-70`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L66-L70)
+[`metro-rules.ts:67-71`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L67-L71)
 
 ```typescript
 export function rowLength(start: number, count: number, perRow: number): number {
@@ -287,7 +353,7 @@ Scenario: reading the rows in snake order names the stations in milestone order,
 
 </details>
 
-## 4. [`runsLeft`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L75-L79)
+## 4. [`runsLeft`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L76-L80)
 
 - **Description:** Says whether a row of the map runs right to left, which every second row does.
 
@@ -296,7 +362,7 @@ Scenario: reading the rows in snake order names the stations in milestone order,
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:75-77`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L75-L77)
+[`metro-rules.ts:76-78`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L76-L78)
 
 ```typescript
 export function runsLeft(row: number): boolean {
@@ -320,7 +386,7 @@ flowchart TD
 
 **Formal spec**
 
-[`metro-rules.ts:75-77`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L75-L77)
+[`metro-rules.ts:76-78`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L76-L78)
 
 ```typescript
 export function runsLeft(row: number): boolean {
@@ -345,7 +411,7 @@ Scenario: the first row runs left to right and the second right to left
 
 </details>
 
-## 5. [`column`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L85-L89)
+## 5. [`column`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L86-L90)
 
 - **Description:** Gives the column of a station in its row, counted the way the row runs.
 
@@ -354,7 +420,7 @@ Scenario: the first row runs left to right and the second right to left
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:85-87`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L85-L87)
+[`metro-rules.ts:86-88`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L86-L88)
 
 ```typescript
 export function column(slot: number, perRow: number, leftward: boolean): number {
@@ -383,7 +449,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:85-87`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L85-L87)
+[`metro-rules.ts:86-88`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L86-L88)
 
 ```typescript
 export function column(slot: number, perRow: number, leftward: boolean): number {
@@ -432,9 +498,22 @@ Scenario: a right-to-left row can't count its stations from the left
 
 </details>
 
+<details>
+<summary>Scenario: no label, note, tag, stub or line is drawn over another, and no line runs into text, at any width in either style</summary>
+
+```gherkin
+@unit @passed
+Scenario: no label, note, tag, stub or line is drawn over another, and no line runs into text, at any width in either style
+  Given eleven review runs, the design's states A and B among them
+  When  metroRows draws each at every width from 1 to 120 columns, in both styles, with no item and then each item selected
+  Then  metroRows never throws, so no part is drawn over another and no line down runs into text
+```
+
 </details>
 
-## 6. [`narrowMap`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L95-L99)
+</details>
+
+## 6. [`narrowMap`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L96-L100)
 
 - **Description:** Says whether the map is too narrow for its margin and turns, so that every station stands at column 0.
 
@@ -443,7 +522,7 @@ Scenario: a right-to-left row can't count its stations from the left
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:95-97`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L95-L97)
+[`metro-rules.ts:96-98`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L96-L98)
 
 ```typescript
 export function narrowMap(width: number): boolean {
@@ -469,7 +548,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:95-97`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L95-L97)
+[`metro-rules.ts:96-98`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L96-L98)
 
 ```typescript
 export function narrowMap(width: number): boolean {
@@ -478,6 +557,45 @@ export function narrowMap(width: number): boolean {
 ```
 
 **Tests**
+
+<details>
+<summary>Scenario: a map 4 columns wide is narrow</summary>
+
+```gherkin
+@test @proved @spotNarrowMap
+Scenario: a map 4 columns wide is narrow
+  Given a map 4 columns wide
+  When  narrowMap checks it
+  Then  it returns true
+```
+
+</details>
+
+<details>
+<summary>Scenario: a map 5 columns wide fits one station a row with its margin and turns</summary>
+
+```gherkin
+@test @proved @spotWideEnoughMap
+Scenario: a map 5 columns wide fits one station a row with its margin and turns
+  Given a map 5 columns wide
+  When  narrowMap checks it
+  Then  it returns false
+```
+
+</details>
+
+<details>
+<summary>Scenario: a map 4 columns wide can't keep its margin and turns</summary>
+
+```gherkin
+@test @refuted @refuteNarrowMap
+Scenario: a map 4 columns wide can't keep its margin and turns
+  Given a map 4 columns wide
+  When  a test claims narrowMap returns false
+  Then  LemmaScript refuses that claim
+```
+
+</details>
 
 <details>
 <summary>Scenario: at the narrowest widths every station keeps its mark in a column the width shows</summary>
@@ -495,7 +613,7 @@ Scenario: at the narrowest widths every station keeps its mark in a column the w
 
 </details>
 
-## 7. [`labelRoom`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L105-L111)
+## 7. [`labelRoom`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L106-L112)
 
 - **Description:** Gives how many columns a station's label, note or stage tag may use at a width.
 
@@ -504,7 +622,7 @@ Scenario: at the narrowest widths every station keeps its mark in a column the w
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:105-107`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L105-L107)
+[`metro-rules.ts:106-108`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L106-L108)
 
 ```typescript
 export function labelRoom(width: number): number {
@@ -532,7 +650,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:105-107`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L105-L107)
+[`metro-rules.ts:106-108`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L106-L108)
 
 ```typescript
 export function labelRoom(width: number): number {
@@ -541,6 +659,19 @@ export function labelRoom(width: number): number {
 ```
 
 **Tests**
+
+<details>
+<summary>Scenario: from 15 columns of width a label has the whole gap but one column, 11</summary>
+
+```gherkin
+@test @proved @spotWideLabelRoom
+Scenario: from 15 columns of width a label has the whole gap but one column, 11
+  Given a map 15 columns wide
+  When  labelRoom gives a label's room
+  Then  it returns 11
+```
+
+</details>
 
 <details>
 <summary>Scenario: a label at 10 columns of width has 6 columns of room</summary>
@@ -581,9 +712,22 @@ Scenario: a label on a map 2 columns wide can't lose all its room
 
 </details>
 
+<details>
+<summary>Scenario: a label at 15 columns can't have a column less than the gap but one</summary>
+
+```gherkin
+@test @refuted @refuteWideLabelRoom
+Scenario: a label at 15 columns can't have a column less than the gap but one
+  Given a map 15 columns wide
+  When  a test claims labelRoom returns 10
+  Then  LemmaScript refuses that claim
+```
+
 </details>
 
-## 8. [`stubRoom`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L117-L122)
+</details>
+
+## 8. [`stubRoom`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L118-L123)
 
 - **Description:** Gives how many columns a stub or a "+N earlier" fold may use at a width.
 
@@ -592,7 +736,7 @@ Scenario: a label on a map 2 columns wide can't lose all its room
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:117-119`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L117-L119)
+[`metro-rules.ts:118-120`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L118-L120)
 
 ```typescript
 export function stubRoom(width: number): number {
@@ -619,7 +763,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:117-119`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L117-L119)
+[`metro-rules.ts:118-120`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L118-L120)
 
 ```typescript
 export function stubRoom(width: number): number {
@@ -643,6 +787,19 @@ Scenario: a stub at 60 columns of width has 56 columns of room
 </details>
 
 <details>
+<summary>Scenario: on a map 4 columns wide, a stub keeps all 4 columns</summary>
+
+```gherkin
+@test @proved @spotNarrowMapStubRoom
+Scenario: on a map 4 columns wide, a stub keeps all 4 columns
+  Given a map 4 columns wide
+  When  stubRoom gives a stub's room
+  Then  it returns 4
+```
+
+</details>
+
+<details>
 <summary>Scenario: a stub's room can't be a label's room</summary>
 
 ```gherkin
@@ -655,9 +812,267 @@ Scenario: a stub's room can't be a label's room
 
 </details>
 
+<details>
+<summary>Scenario: a stub on a map 4 columns wide can't lose all its room</summary>
+
+```gherkin
+@test @refuted @refuteNarrowMapStubRoom
+Scenario: a stub on a map 4 columns wide can't lose all its room
+  Given a map 4 columns wide
+  When  a test claims stubRoom returns 0
+  Then  LemmaScript refuses that claim
+```
+
 </details>
 
-## 9. [`turnColumn`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L128-L146)
+</details>
+
+## 9. [`sharedEnd`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L129-L133)
+
+- **Description:** Gives where a text ends for the layout: past the wider of its Unicode and its ASCII form.
+
+### Formal Spec
+
+<details>
+<summary>Formal spec</summary>
+
+[`metro-rules.ts:129-131`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L129-L131)
+
+```typescript
+export function sharedEnd(x: number, unicode: number, ascii: number): number {
+  // ASCII changes only the symbols: a text reserves the room of the wider of its two forms
+  //@ ensures \result === x + (unicode > ascii ? unicode : ascii)
+```
+
+</details>
+
+### Invariants
+
+<details>
+<summary>ASCII changes only the symbols: a text reserves the room of the wider of its two forms</summary>
+
+```mermaid
+flowchart LR
+    u["Unicode stub: 22 columns from 14"] --> w{"which form is wider?"}
+    a["ASCII stub: 23 columns from 14"] --> w
+    w -- "ASCII" --> e["both styles reserve up to column 37"]
+```
+
+**Caption:** A stub whose ASCII form is a column wider ends at column 37 for the layout in both styles. Both styles then place the same turn and rows.
+
+**Formal spec**
+
+[`metro-rules.ts:129-131`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L129-L131)
+
+```typescript
+export function sharedEnd(x: number, unicode: number, ascii: number): number {
+  // ASCII changes only the symbols: a text reserves the room of the wider of its two forms
+  //@ ensures \result === x + (unicode > ascii ? unicode : ascii)
+```
+
+**Tests**
+
+<details>
+<summary>Scenario: a stub whose ASCII form is a column wider than its Unicode form reserves the ASCII width in both styles</summary>
+
+```gherkin
+@test @proved @spotSharedEndAscii
+Scenario: a stub whose ASCII form is a column wider than its Unicode form reserves the ASCII width in both styles
+  Given a stub at column 14, 22 columns wide in Unicode and 23 in ASCII
+  When  sharedEnd gives where it ends
+  Then  it returns 37
+```
+
+</details>
+
+<details>
+<summary>Scenario: a note whose Unicode form is wider reserves the Unicode width</summary>
+
+```gherkin
+@test @proved @spotSharedEndUnicode
+Scenario: a note whose Unicode form is wider reserves the Unicode width
+  Given a note at column 26, 10 columns wide in Unicode and 8 in ASCII
+  When  sharedEnd gives where it ends
+  Then  it returns 36
+```
+
+</details>
+
+<details>
+<summary>Scenario: the layout can't ignore the wider ASCII form</summary>
+
+```gherkin
+@test @refuted @refuteSharedEndAscii
+Scenario: the layout can't ignore the wider ASCII form
+  Given a stub at column 14, 22 columns wide in Unicode and 23 in ASCII
+  When  a test claims sharedEnd returns 36
+  Then  LemmaScript refuses that claim
+```
+
+</details>
+
+<details>
+<summary>Scenario: ASCII changes only the symbols: at every width both styles draw the same lines, with each item in the same place</summary>
+
+```gherkin
+@unit @passed
+Scenario: ASCII changes only the symbols: at every width both styles draw the same lines, with each item in the same place
+  Given eleven review runs, the design's states A and B among them
+  When  metroRows draws each at every width from 1 to 120 columns, in Unicode and in ASCII, with each item selected in turn
+  Then  both styles draw the same number of lines
+  And   each selected item stands on the same line and column in both styles
+  And   a run that returns from Ship, drawn at 35 columns, puts its eight labels on the same lines in both styles
+```
+
+</details>
+
+</details>
+
+## 10. [`clearOfLeg`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L140-L144)
+
+- **Description:** Gives where a stub's or a fold's text starts, so it doesn't cover a line that runs down from a move above it.
+
+### Formal Spec
+
+<details>
+<summary>Formal spec</summary>
+
+[`metro-rules.ts:140-142`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L140-L142)
+
+```typescript
+export function clearOfLeg(start: number, width: number, leg: number): number {
+  // No stub or fold covers a line that runs down to a station
+  //@ ensures \result === (start <= leg && leg < start + width ? leg + 3 : start)
+```
+
+</details>
+
+### Invariants
+
+<details>
+<summary>No stub or fold covers a line that runs down to a station</summary>
+
+```mermaid
+flowchart LR
+    s["a stub from column 14, 22 columns wide"] --> c{"a line runs down column 26, inside it?"}
+    c -- yes --> m["the text starts at column 29, and the stub's line crosses the line down"]
+    c -- no --> k["the text starts at column 14"]
+```
+
+**Caption:** A line down column 26 lies inside a stub from column 14 that is 22 wide. The stub's text starts three columns past the line, at 29.
+
+**Formal spec**
+
+[`metro-rules.ts:140-142`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L140-L142)
+
+```typescript
+export function clearOfLeg(start: number, width: number, leg: number): number {
+  // No stub or fold covers a line that runs down to a station
+  //@ ensures \result === (start <= leg && leg < start + width ? leg + 3 : start)
+```
+
+**Tests**
+
+<details>
+<summary>Scenario: a stub that would cover the line down column 26 starts three columns past it</summary>
+
+```gherkin
+@test @proved @spotStubClearsLeg
+Scenario: a stub that would cover the line down column 26 starts three columns past it
+  Given a stub that starts at column 14 and is 22 columns wide
+  And   a line that runs down column 26
+  When  clearOfLeg places the stub's text
+  Then  it returns 29
+```
+
+</details>
+
+<details>
+<summary>Scenario: a stub that ends before the line down column 38 keeps its start</summary>
+
+```gherkin
+@test @proved @spotStubBeforeLeg
+Scenario: a stub that ends before the line down column 38 keeps its start
+  Given a stub that starts at column 14 and is 22 columns wide
+  And   a line that runs down column 38
+  When  clearOfLeg places the stub's text
+  Then  it returns 14
+```
+
+</details>
+
+<details>
+<summary>Scenario: a stub that starts past the line down column 2 keeps its start</summary>
+
+```gherkin
+@test @proved @spotStubAfterLeg
+Scenario: a stub that starts past the line down column 2 keeps its start
+  Given a stub that starts at column 14 and is 22 columns wide
+  And   a line that runs down column 2
+  When  clearOfLeg places the stub's text
+  Then  it returns 14
+```
+
+</details>
+
+<details>
+<summary>Scenario: a stub can't cover the line down</summary>
+
+```gherkin
+@test @refuted @refuteStubClearsLeg
+Scenario: a stub can't cover the line down
+  Given a stub that starts at column 14 and is 22 columns wide
+  And   a line that runs down column 26
+  When  a test claims clearOfLeg returns 14
+  Then  LemmaScript refuses that claim
+```
+
+</details>
+
+<details>
+<summary>Scenario: a stub below a side track starts past the track's lines down, so every line reaches its station unbroken</summary>
+
+```gherkin
+@unit @passed
+Scenario: a stub below a side track starts past the track's lines down, so every line reaches its station unbroken
+  Given a run with a fold, side tracks and stubs from the security station
+  When  metroRows draws it at 56 columns in Unicode
+  Then  the drawing equals the one the test holds
+  And   the stub at 15:26 starts past the line down column 26, its own line crossing it as "╋"
+```
+
+</details>
+
+<details>
+<summary>Scenario: on a right-to-left row, a station's stub starts past the lines down from the stations before it</summary>
+
+```gherkin
+@unit @passed
+Scenario: on a right-to-left row, a station's stub starts past the lines down from the stations before it
+  Given a run with moves back from approval, code+proof, security and ship
+  When  metroRows draws it at 63 columns in ASCII
+  Then  the drawing equals the one the test holds
+  And   state A at 37 columns, and the same run at 62 and at 38 columns, draw the same number of lines in both styles
+```
+
+</details>
+
+<details>
+<summary>Scenario: no label, note, tag, stub or line is drawn over another, and no line runs into text, at any width in either style</summary>
+
+```gherkin
+@unit @passed
+Scenario: no label, note, tag, stub or line is drawn over another, and no line runs into text, at any width in either style
+  Given eleven review runs, the design's states A and B among them
+  When  metroRows draws each at every width from 1 to 120 columns, in both styles, with no item and then each item selected
+  Then  metroRows never throws, so no part is drawn over another and no line down runs into text
+```
+
+</details>
+
+</details>
+
+## 11. [`turnColumn`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L150-L168)
 
 - **Description:** Gives the column where the line turns between rows, one column past the widest text of the map.
 
@@ -666,7 +1081,7 @@ Scenario: a stub's room can't be a label's room
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:128-133`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L128-L133)
+[`metro-rules.ts:150-155`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L150-L155)
 
 ```typescript
 export function turnColumn(ends: number[]): number {
@@ -693,7 +1108,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:128-133`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L128-L133)
+[`metro-rules.ts:150-155`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L150-L155)
 
 ```typescript
 export function turnColumn(ends: number[]): number {
@@ -747,7 +1162,7 @@ Scenario: the turn can't touch the widest text
 
 </details>
 
-## 10. [`fitsWidth`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L149-L153)
+## 12. [`fitsWidth`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L171-L175)
 
 - **Description:** Says whether a map whose line turns at a given column fits the width.
 
@@ -756,7 +1171,7 @@ Scenario: the turn can't touch the widest text
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:149-151`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L149-L151)
+[`metro-rules.ts:171-173`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L171-L173)
 
 ```typescript
 export function fitsWidth(turn: number, width: number): boolean {
@@ -782,7 +1197,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:149-151`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L149-L151)
+[`metro-rules.ts:171-173`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L171-L173)
 
 ```typescript
 export function fitsWidth(turn: number, width: number): boolean {
@@ -791,6 +1206,45 @@ export function fitsWidth(turn: number, width: number): boolean {
 ```
 
 **Tests**
+
+<details>
+<summary>Scenario: a line that turns at column 47 fits 48 columns</summary>
+
+```gherkin
+@test @proved @spotTurnFits
+Scenario: a line that turns at column 47 fits 48 columns
+  Given a line that turns at column 47 and a width of 48
+  When  fitsWidth checks the map
+  Then  it returns true
+```
+
+</details>
+
+<details>
+<summary>Scenario: a line that turns at column 47 doesn't fit 47 columns</summary>
+
+```gherkin
+@test @proved @spotTurnTooWide
+Scenario: a line that turns at column 47 doesn't fit 47 columns
+  Given a line that turns at column 47 and a width of 47
+  When  fitsWidth checks the map
+  Then  it returns false
+```
+
+</details>
+
+<details>
+<summary>Scenario: a turn on the last column can't fail to fit</summary>
+
+```gherkin
+@test @refuted @refuteTurnFits
+Scenario: a turn on the last column can't fail to fit
+  Given a line that turns at column 47 and a width of 48
+  When  a test claims fitsWidth returns false
+  Then  LemmaScript refuses that claim
+```
+
+</details>
 
 <details>
 <summary>Scenario: every line of the map fits its width, at every width from 1 to 120, in Unicode and ASCII</summary>
@@ -807,7 +1261,7 @@ Scenario: every line of the map fits its width, at every width from 1 to 120, in
 
 </details>
 
-## 11. [`turnAt`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L156-L161)
+## 13. [`turnAt`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L178-L183)
 
 - **Description:** Gives the column of the turn after a row: the right edge after a left-to-right row, else the left edge.
 
@@ -816,7 +1270,7 @@ Scenario: every line of the map fits its width, at every width from 1 to 120, in
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:156-159`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L156-L159)
+[`metro-rules.ts:178-181`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L178-L181)
 
 ```typescript
 export function turnAt(row: number, turn: number): number {
@@ -842,7 +1296,7 @@ flowchart TD
 
 **Formal spec**
 
-[`metro-rules.ts:156-159`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L156-L159)
+[`metro-rules.ts:178-181`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L178-L181)
 
 ```typescript
 export function turnAt(row: number, turn: number): number {
@@ -854,21 +1308,60 @@ export function turnAt(row: number, turn: number): number {
 **Tests**
 
 <details>
-<summary>Scenario: a row that runs left to right turns at the right edge, and the next turns at the left edge</summary>
+<summary>Scenario: the first row runs left to right, so the line turns at the right edge after it</summary>
 
 ```gherkin
 @test @proved @spotTurnAtRight
-Scenario: a row that runs left to right turns at the right edge, and the next turns at the left edge
+Scenario: the first row runs left to right, so the line turns at the right edge after it
   Given the turn column 47
-  When  turnAt gives the turns after rows 0 and 1
-  Then  the two turn columns add up to 47
+  When  turnAt gives the turn after row 0
+  Then  it returns 47
+```
+
+</details>
+
+<details>
+<summary>Scenario: the second row runs right to left, so the line turns at the left edge after it</summary>
+
+```gherkin
+@test @proved @spotTurnAtLeft
+Scenario: the second row runs right to left, so the line turns at the left edge after it
+  Given the turn column 47
+  When  turnAt gives the turn after row 1
+  Then  it returns 0
+```
+
+</details>
+
+<details>
+<summary>Scenario: the first row can't turn at the left edge</summary>
+
+```gherkin
+@test @refuted @refuteTurnAtRight
+Scenario: the first row can't turn at the left edge
+  Given the turn column 47
+  When  a test claims turnAt returns 0 after row 0
+  Then  LemmaScript refuses that claim
+```
+
+</details>
+
+<details>
+<summary>Scenario: the second row can't turn at the right edge</summary>
+
+```gherkin
+@test @refuted @refuteTurnAtLeft
+Scenario: the second row can't turn at the right edge
+  Given the turn column 47
+  When  a test claims turnAt returns 47 after row 1
+  Then  LemmaScript refuses that claim
 ```
 
 </details>
 
 </details>
 
-## 12. [`tagShowsCount`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L167-L171)
+## 14. [`tagShowsCount`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L189-L193)
 
 - **Description:** Says whether a stage tag has room to show its count as well as its mark and name.
 
@@ -877,7 +1370,7 @@ Scenario: a row that runs left to right turns at the right edge, and the next tu
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:167-169`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L167-L169)
+[`metro-rules.ts:189-191`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L189-L191)
 
 ```typescript
 export function tagShowsCount(x: number, bare: number, count: number, nextTag: number, turn: number): boolean {
@@ -899,11 +1392,11 @@ flowchart LR
     e -- "no: it ends at 46" --> b["drops its count"]
 ```
 
-**Caption:** A tag at column 26 with its count would end at column 46, the turn's column, so it shows its mark and name alone.
+**Caption:** A tag at column 26 with its count ends at column 46. With the turn at 47 it shows its count, and with the turn at 46 it drops it.
 
 **Formal spec**
 
-[`metro-rules.ts:167-169`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L167-L169)
+[`metro-rules.ts:189-191`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L189-L191)
 
 ```typescript
 export function tagShowsCount(x: number, bare: number, count: number, nextTag: number, turn: number): boolean {
@@ -912,6 +1405,20 @@ export function tagShowsCount(x: number, bare: number, count: number, nextTag: n
 ```
 
 **Tests**
+
+<details>
+<summary>Scenario: a stage tag shows its count when the whole tag ends a column before the turn</summary>
+
+```gherkin
+@test @proved @spotTagShowsCount
+Scenario: a stage tag shows its count when the whole tag ends a column before the turn
+  Given a stage tag at column 26, 7 columns wide, with a count 13 columns wide
+  And   the next tag at column 99 and the turn at column 47
+  When  tagShowsCount checks the tag
+  Then  it returns true
+```
+
+</details>
 
 <details>
 <summary>Scenario: a stage tag drops its count when the count would reach the turn</summary>
@@ -927,9 +1434,22 @@ Scenario: a stage tag drops its count when the count would reach the turn
 
 </details>
 
+<details>
+<summary>Scenario: a tag with room for its count can't drop it</summary>
+
+```gherkin
+@test @refuted @refuteTagShowsCount
+Scenario: a tag with room for its count can't drop it
+  Given a stage tag at column 26, 7 columns wide, a count 13 columns wide and the turn at column 47
+  When  a test claims tagShowsCount returns false
+  Then  LemmaScript refuses that claim
+```
+
 </details>
 
-## 13. [`trackLabelGap`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L178-L185)
+</details>
+
+## 15. [`trackLabelGap`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L200-L207)
 
 - **Description:** Picks the gap between stations that holds a side track's label: the middle one.
 
@@ -938,7 +1458,7 @@ Scenario: a stage tag drops its count when the count would reach the turn
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:178-182`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L178-L182)
+[`metro-rules.ts:200-204`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L200-L204)
 
 ```typescript
 export function trackLabelGap(span: number): number {
@@ -964,7 +1484,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:178-182`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L178-L182)
+[`metro-rules.ts:200-204`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L200-L204)
 
 ```typescript
 export function trackLabelGap(span: number): number {
@@ -1018,7 +1538,7 @@ Scenario: stacked side tracks on one row each run down to the stations they join
 
 </details>
 
-## 14. [`trackLabelWidth`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L188-L192)
+## 16. [`trackLabelWidth`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L210-L214)
 
 - **Description:** Gives how many columns of a side track's label show between its two corners.
 
@@ -1027,7 +1547,7 @@ Scenario: stacked side tracks on one row each run down to the stations they join
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:188-190`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L188-L190)
+[`metro-rules.ts:210-212`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L210-L212)
 
 ```typescript
 export function trackLabelWidth(a: number, b: number, label: number): number {
@@ -1053,7 +1573,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:188-190`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L188-L190)
+[`metro-rules.ts:210-212`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L210-L212)
 
 ```typescript
 export function trackLabelWidth(a: number, b: number, label: number): number {
@@ -1093,7 +1613,7 @@ Scenario: a side track's label longer than its gap shows 11 columns
 
 </details>
 
-## 15. [`trackLabelStart`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L198-L205)
+## 17. [`trackLabelStart`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L220-L227)
 
 - **Description:** Gives the column where a side track's label starts, centred between its corners.
 
@@ -1102,7 +1622,7 @@ Scenario: a side track's label longer than its gap shows 11 columns
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:198-202`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L198-L202)
+[`metro-rules.ts:220-224`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L220-L224)
 
 ```typescript
 export function trackLabelStart(a: number, spare: number): number {
@@ -1128,7 +1648,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:198-202`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L198-L202)
+[`metro-rules.ts:220-224`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L220-L224)
 
 ```typescript
 export function trackLabelStart(a: number, spare: number): number {
@@ -1198,7 +1718,7 @@ Scenario: a label with room to spare can't start at the corner's next column
 
 </details>
 
-## 16. [`cutKeep`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L211-L217)
+## 18. [`cutKeep`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L233-L239)
 
 - **Description:** Gives how many characters of a text a room keeps, leaving a column for the ellipsis when it cuts the text.
 
@@ -1207,7 +1727,7 @@ Scenario: a label with room to spare can't start at the corner's next column
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:211-214`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L211-L214)
+[`metro-rules.ts:233-236`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L233-L236)
 
 ```typescript
 export function cutKeep(length: number, room: number): number {
@@ -1234,7 +1754,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:211-214`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L211-L214)
+[`metro-rules.ts:233-236`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L233-L236)
 
 ```typescript
 export function cutKeep(length: number, room: number): number {
@@ -1286,7 +1806,7 @@ Scenario: a cut text can't keep nothing
 
 </details>
 
-## 17. [`shownWidth`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L220-L226)
+## 19. [`shownWidth`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L242-L248)
 
 - **Description:** Gives how many columns of a drawn row show at a width.
 
@@ -1295,7 +1815,7 @@ Scenario: a cut text can't keep nothing
 <details>
 <summary>Formal spec</summary>
 
-[`metro-rules.ts:220-223`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L220-L223)
+[`metro-rules.ts:242-245`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L242-L245)
 
 ```typescript
 export function shownWidth(natural: number, width: number): number {
@@ -1322,7 +1842,7 @@ flowchart LR
 
 **Formal spec**
 
-[`metro-rules.ts:220-223`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L220-L223)
+[`metro-rules.ts:242-245`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L242-L245)
 
 ```typescript
 export function shownWidth(natural: number, width: number): number {
@@ -1395,12 +1915,8 @@ How many **stations** each **row** holds, such as 3. The last row may hold fewer
 _Avoid_: columns, width
 
 **perRowChoice**:
-Choice `j` of **perRow**, most first. Choice 0 is 8, and choices 1 to 6 are 6, 5, 4, 3, 2 and 1. Any later choice is 1.
+Choice `j` of **perRow**, most first. Choices 0 to 6 are 8, 6, 5, 4, 3, 2 and 1, and any later choice is 0. `perRowChoice(1)` is 6.
 _Avoid_: option
-
-**perRowChoices**:
-How many choices of **perRow** there are: 7.
-_Avoid_: choice count
 
 **fits**:
 For each choice `j`, whether the map fits the width with **perRowChoice** `j` stations a row, such as `[false, true]`. metro.ts works it out with **fitsWidth**.
@@ -1479,6 +1995,26 @@ _Avoid_: padding
 **Stub**:
 A move back between **stations** on different **rows**, drawn above the station it left. It names where it went, such as `↩ to contracts · 16:40`.
 _Avoid_: pointer, branch
+
+**Leg**:
+A line that runs down from a **side track** or a **stub** to its **station**, such as the line down column 26 to code+proof.
+_Avoid_: stem, drop
+
+**leg**:
+The column of a **leg** that a **stub** or **fold** below it must not cover, such as 26.
+_Avoid_: stem column
+
+**unicode**:
+How many columns a text takes in Unicode, such as 22 for `↩ to contracts · 15:16`.
+_Avoid_: width
+
+**ascii**:
+How many columns the same text takes in the **ASCII style**, such as 23 for `<- to contracts - 15:16`.
+_Avoid_: plain width
+
+**ASCII style**:
+The map drawn with ASCII symbols only, when the terminal has no Unicode: `x` marks a done station and `=` a travelled line.
+_Avoid_: plain mode
 
 **Fold**:
 The one `+N earlier` line that holds a **station**'s older moves back, past the three most recent, such as `+2 earlier`.
@@ -1571,6 +2107,8 @@ _Avoid_: mod
 - A move back is a **side track** when its two **stations** share a **row**, and a **stub** when they don't.
 - A **station** has at most one **fold**, above its **side tracks** and **stubs**.
 - metroRows asks **stationsPerRow** for **perRow** and then asks the other rules for each column, turn and **room**.
+- Each text has a Unicode and an ASCII form, and the layout reserves the wider of the two in both styles.
+- A **stub** or **fold** below a **side track** or another **stub** on its **row** starts clear of their **legs**.
 
 ## Flagged ambiguities
 
@@ -1578,20 +2116,21 @@ _Avoid_: mod
 - "Narrow" has two meanings. A **narrow map** is under 5 columns. Between 5 and 14 columns the map keeps its **margin**, and a **label** gets the width less 4.
 - `perRowChoice`'s contract states its own definition, so it promises nothing that its body doesn't say. It is there so that `stationsPerRow`'s contract can name it.
 - `stationsPerRow` trusts **fits** as given. It never checks the width itself.
+- "ASCII changes only the symbols" means one layout in both styles: the same rows, turns and places for every item. Where the two forms differ in width, Unicode gives up the room ASCII needs. A tag then drops its count in both styles, and a turn moves right in both.
 - The contracts write 12 for the **gap** and 2 for the **margin**, because LemmaScript carries no constant of metro-rules.ts into another file's proofs.
 
 ## Trusted Computing Base
 
 **lsc-translation** *(assumed)*:
-LemmaScript's translator writes Lean that means what the TypeScript means. Nothing checks this translation. The Node tests run the same tests on the TypeScript. → [`metro-rules.ts:24-226`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L24-L226)
+LemmaScript's translator writes Lean that means what the TypeScript means. Nothing checks this translation. The Node tests run the same tests on the TypeScript. → [`metro-rules.ts:21-248`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L21-L248)
 
 **Numbers are whole numbers** *(assumed)*:
-The proofs read each `number` as a whole number of any size. metro.ts passes whole numbers of columns, rows and stations, far below 2^53, and rows from 0 up, where JavaScript's `%` and the proof's agree. → [`metro-rules.ts:66-226`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L66-L226)
+The proofs read each `number` as a whole number of any size. metro.ts passes whole numbers of columns, rows and stations, far below 2^53, and rows from 0 up, where JavaScript's `%` and the proof's agree. → [`metro-rules.ts:67-248`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L67-L248)
 
 **Plain data** *(assumed)*:
-The arrays the rules read, **fits** and **ends**, are plain arrays of their declared types, with no getters, setters or proxies. The JavaScript standard library is unchanged. The checker checks this only inside metro-rules.ts. → [`metro-rules.ts:36-146`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro-rules.ts#L36-L146)
+The arrays the rules read, **fits** and **ends**, are plain arrays of their declared types, with no getters, setters or proxies. The JavaScript standard library is unchanged. The checker checks this only inside metro-rules.ts. → [`metro-rules.ts:38-168`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro-rules.ts#L38-L168)
 
 **The caller in metro.ts** *(assumed)*:
-`metroRows` cuts each **label**, **note** and **stage tag** to **labelRoom** and each **stub** and **fold** to **stubRoom**, through **cutKeep**. For each **perRowChoice**, it places the stations with **rowLength**, **runsLeft** and **column**, or at column 0 on a **narrow map**. It collects the **ends**, takes **turnColumn** and **fitsWidth**, and passes the results to **stationsPerRow**. It draws the turns at **turnAt**, the counts by **tagShowsCount**, and each **side track**'s label by **trackLabelGap**, **trackLabelWidth** and **trackLabelStart**. It cuts each line to **shownWidth**. It passes `trackLabelGap` a span of 1 or more and `trackLabelStart` a spare of 0 or more. Tests draw the map at every width from 1 to 120 in both styles. → [`metro.ts:207-326`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro.ts#L207-L326), [`metro.ts:180-198`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro.ts#L180-L198), [`metro.ts:31-36`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro.ts#L31-L36), [`metro.ts:154-173`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/src/progress/metro.ts#L154-L173), [`progress-metro.test.ts:250-258`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/test/progress-metro.test.ts#L250-L258), [`progress-metro.test.ts:260-274`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/test/progress-metro.test.ts#L260-L274), [`progress-metro.test.ts:276-293`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/test/progress-metro.test.ts#L276-L293), [`progress-metro.test.ts:318-327`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/test/progress-metro.test.ts#L318-L327), [`progress-metro.test.ts:329-353`](https://github.com/githubnext/pdd-kit/blob/c57b0749bc7ee07f96fdde83d3f1b362c9faac46/packages/core/test/progress-metro.test.ts#L329-L353)
+`metroRows` cuts each **label**, **note** and **stage tag** to **labelRoom** and each **stub** and **fold** to **stubRoom**, through **cutKeep**. For each **perRowChoice**, it places the stations with **rowLength**, **runsLeft** and **column**, or at column 0 on a **narrow map**. It collects the **ends**, takes **turnColumn** and **fitsWidth**, and passes the results to **stationsPerRow**. It draws the turns at **turnAt**, the counts by **tagShowsCount**, and each **side track**'s label by **trackLabelGap**, **trackLabelWidth** and **trackLabelStart**. It cuts each line to **shownWidth**. It passes `trackLabelGap` a span of 1 or more and `trackLabelStart` a spare of 0 or more. It works out every text in both styles and reserves each one's **sharedEnd**. A tag shows its count only when both forms are whole and **tagShowsCount** allows it. It starts each **stub** and **fold** at **clearOfLeg** past every **leg** above it. It tries each **perRowChoice** until the choice is 0. Its canvas throws when a character would cover a different one, or a **leg** would run into text. `graphPanelRows` then catches the error in `drawnOrNothing` and shows the checklist in place of the graph. Tests draw the map at every width from 1 to 120 in both styles, and one test checks the checklist after a fault. → [`metro.ts:211-382`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro.ts#L211-L382), [`metro.ts:184-202`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro.ts#L184-L202), [`metro.ts:120-148`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro.ts#L120-L148), [`metro.ts:31-36`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/metro.ts#L31-L36), [`view.ts:315-321`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/view.ts#L315-L321), [`view.ts:363-364`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/src/progress/view.ts#L363-L364), [`progress-metro.test.ts:250-258`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/test/progress-metro.test.ts#L250-L258), [`progress-metro.test.ts:260-274`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/test/progress-metro.test.ts#L260-L274), [`progress-metro.test.ts:276-293`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/test/progress-metro.test.ts#L276-L293), [`progress-metro.test.ts:318-327`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/test/progress-metro.test.ts#L318-L327), [`progress-metro.test.ts:329-353`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/test/progress-metro.test.ts#L329-L353), [`progress-metro.test.ts:444-459`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/test/progress-metro.test.ts#L444-L459), [`progress-metro.test.ts:461-472`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/test/progress-metro.test.ts#L461-L472), [`progress-render.test.ts:406-418`](https://github.com/githubnext/pdd-kit/blob/e3e9126b4c5abc66d1ffde2c92c3207d3abafe78/packages/core/test/progress-render.test.ts#L406-L418)
 
 </details>
