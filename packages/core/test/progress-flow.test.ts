@@ -722,6 +722,17 @@ test("colour goes on marks, travelled lines and status words; labels are plain w
   assert.deepEqual(rows[7], [{ text: " ".repeat(28) }, { text: "[ ", tone: "muted" }, { text: "○", tone: "to-do" }, { text: " " }, { text: "plan ]", tone: "muted" }]);
 });
 
+test("a width that isn't a whole number of columns of at least one draws nothing; any safe width from 70 on draws the chart for 70", () => {
+  for (const [styleName, style] of styles) {
+    for (const width of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 2.5, 0, -3, 2 ** 53, -(2 ** 53)]) {
+      assert.deepEqual(draw(stateB, selectedB, width, style), [], `${styleName} ${width}`);
+    }
+    for (const width of [10 ** 15, Number.MAX_SAFE_INTEGER]) {
+      assert.deepEqual(draw(stateB, selectedB, width, style), draw(stateB, selectedB, 120, style), `${styleName} ${width}`);
+    }
+  }
+});
+
 test("a plan with no milestones draws nothing", () => {
   assert.deepEqual(flowRows({ groups: [] }, 80, {}), []);
 });
