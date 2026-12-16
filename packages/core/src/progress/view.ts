@@ -333,6 +333,7 @@ function selectedDecision(decisions: readonly Decision[] | undefined, selected: 
  * setup or quick check row keeps the checklist's pointer at the top instead, and a selected answered question is named below.
  */
 export function graphPanelRows(content: PanelContent, width: number, host: BoxHost, selected: string | undefined, drawing: Drawing): string[] {
+  if (content.groups.length === 0) return panelRows(content, width, host, selected, panelCues.graph);
   const style = styleOf(host);
   const plain = { ...style, paint: undefined } satisfies RenderStyle;
   const planGroups = content.groups.filter(group => group.label === "Plan" || group.label === "Prove" || group.label === "Ship");
