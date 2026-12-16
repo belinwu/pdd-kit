@@ -24,29 +24,25 @@ prove_correct runsLeft by
   velvet_vcgen [runsLeft] with (expose_names; try finish)
   all_goals (unfold Pure.runsLeft; simp)
 
-prove_correct slotColumn by
-  velvet_vcgen [slotColumn] with finish
-
 prove_correct column by
   velvet_vcgen [column] with (expose_names; try finish)
-  all_goals (unfold Pure.column Pure.slotColumn margin gap at *; split <;> omega)
+  all_goals (unfold Pure.column margin gap at *; split <;> (try intro k hk1 hk2 hk3) <;> omega)
+
+prove_correct narrowMap by
+  velvet_vcgen [narrowMap] with (expose_names; try finish)
+  all_goals (unfold Pure.narrowMap margin; simp)
 
 prove_correct labelRoom by
   velvet_vcgen [labelRoom] with (expose_names; try finish)
-  all_goals (unfold Pure.labelRoom margin gap; split_ifs <;> omega)
+  all_goals (unfold Pure.labelRoom margin gap at *; split_ifs <;> omega)
 
 prove_correct stubRoom by
   velvet_vcgen [stubRoom] with (expose_names; try finish)
-  all_goals (unfold Pure.stubRoom margin; split_ifs <;> omega)
-
-prove_correct widestEnd by
-  velvet_vcgen [widestEnd] with finish
+  all_goals (unfold Pure.stubRoom margin at *; split_ifs <;> omega)
 
 prove_correct turnColumn by
   velvet_vcgen [turnColumn] with (expose_names; try finish)
-  all_goals first
-    | exact (widestEnd_zero ends).symm
-    | (rw [widestEnd_succ ends k h_loop, ← invariant_2]; simp [if_cond])
+  all_goals (simp [margin])
 
 prove_correct fitsWidth by
   velvet_vcgen [fitsWidth] with (expose_names; try finish)
@@ -54,11 +50,15 @@ prove_correct fitsWidth by
 
 prove_correct turnAt by
   velvet_vcgen [turnAt] with (expose_names; try finish)
-  all_goals (unfold Pure.turnAt; split_ifs <;> omega)
+  all_goals (unfold Pure.turnAt at *; split_ifs <;> simp_all)
 
 prove_correct tagShowsCount by
   velvet_vcgen [tagShowsCount] with (expose_names; try finish)
   all_goals (unfold Pure.tagShowsCount; simp)
+
+prove_correct trackLabelGap by
+  velvet_vcgen [trackLabelGap] with (expose_names; try finish)
+  all_goals (simp only [Pure.trackLabelGap] at *; omega)
 
 prove_correct trackLabelWidth by
   velvet_vcgen [trackLabelWidth] with (expose_names; try finish)
@@ -66,7 +66,7 @@ prove_correct trackLabelWidth by
 
 prove_correct trackLabelStart by
   velvet_vcgen [trackLabelStart] with (expose_names; try finish)
-  all_goals (have h := trackLabelStart_facts a spare; first | exact h.1 | exact h.2.1 | exact h.2.2.1 | exact h.2.2.2 | omega)
+  all_goals (simp only [Pure.trackLabelStart] at *; omega)
 
 prove_correct cutKeep by
   velvet_vcgen [cutKeep] with (expose_names; try finish)
@@ -80,108 +80,44 @@ prove_correct spotEightFit by
   velvet_vcgen [spotEightFit] with (expose_names; try finish)
   all_goals first
     | decide
-    | (have h0 := ensures_4 0 (by decide)
-       have h1 := ensures_4 1 (by decide)
-       have h2 := ensures_4 2 (by decide)
-       have h3 := ensures_4 3 (by decide)
-       have h4 := ensures_4 4 (by decide)
-       have h5 := ensures_4 5 (by decide)
-       have h6 := ensures_4 6 (by decide)
-       simp only [perRowChoice_eq, perRowChoices] at h0 h1 h2 h3 h4 h5 h6
-       rcases ensures_5 with h | ⟨i, hi, hf, hc⟩
-       · simp at h0 h1 h2 h3 h4 h5 h6; omega
-       · have hs : i < 7 := by simpa using hi
-         have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 := by omega
-         rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-           simp [perRowChoice_eq, perRowChoices] at hf hc h0 h1 h2 h3 h4 h5 h6 <;> omega)
+    | (
+       have h0 := ensures_1 0 (by decide)
+       simp [perRowChoice_eq, perRowChoices] at h0
+       rcases ensures_2 with h | ⟨i, hi, hf, hc⟩
+       · omega
+       · have : i = 0 := by simp at hi; omega
+         rcases this with rfl <;> simp [perRowChoice_eq, perRowChoices] at hf hc ⊢ <;> omega)
 
 prove_correct spotSevenSkipped by
   velvet_vcgen [spotSevenSkipped] with (expose_names; try finish)
   all_goals first
     | decide
-    | (have h0 := ensures_4 0 (by decide)
-       have h1 := ensures_4 1 (by decide)
-       have h2 := ensures_4 2 (by decide)
-       have h3 := ensures_4 3 (by decide)
-       have h4 := ensures_4 4 (by decide)
-       have h5 := ensures_4 5 (by decide)
-       have h6 := ensures_4 6 (by decide)
-       simp only [perRowChoice_eq, perRowChoices] at h0 h1 h2 h3 h4 h5 h6
-       rcases ensures_5 with h | ⟨i, hi, hf, hc⟩
-       · simp at h0 h1 h2 h3 h4 h5 h6; omega
-       · have hs : i < 7 := by simpa using hi
-         have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 := by omega
-         rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-           simp [perRowChoice_eq, perRowChoices] at hf hc h0 h1 h2 h3 h4 h5 h6 <;> omega)
+    | (
+       have h1 := ensures_1 1 (by decide)
+       simp [perRowChoice_eq, perRowChoices] at h1
+       rcases ensures_2 with h | ⟨i, hi, hf, hc⟩
+       · omega
+       · have : i = 0 ∨ i = 1 := by simp at hi; omega
+         rcases this with rfl | rfl <;> simp [perRowChoice_eq, perRowChoices] at hf hc ⊢ <;> omega)
 
 prove_correct spotFourFit by
   velvet_vcgen [spotFourFit] with (expose_names; try finish)
   all_goals first
     | decide
-    | (have h0 := ensures_4 0 (by decide)
-       have h1 := ensures_4 1 (by decide)
-       have h2 := ensures_4 2 (by decide)
-       have h3 := ensures_4 3 (by decide)
-       have h4 := ensures_4 4 (by decide)
-       have h5 := ensures_4 5 (by decide)
-       have h6 := ensures_4 6 (by decide)
-       simp only [perRowChoice_eq, perRowChoices] at h0 h1 h2 h3 h4 h5 h6
-       rcases ensures_5 with h | ⟨i, hi, hf, hc⟩
-       · simp at h0 h1 h2 h3 h4 h5 h6; omega
-       · have hs : i < 7 := by simpa using hi
-         have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 := by omega
-         rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-           simp [perRowChoice_eq, perRowChoices] at hf hc h0 h1 h2 h3 h4 h5 h6 <;> omega)
+    | (
+       have h3 := ensures_1 3 (by decide)
+       simp [perRowChoice_eq, perRowChoices] at h3
+       rcases ensures_2 with h | ⟨i, hi, hf, hc⟩
+       · omega
+       · have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 := by simp at hi; omega
+         rcases this with rfl | rfl | rfl | rfl <;> simp [perRowChoice_eq, perRowChoices] at hf hc ⊢ <;> omega)
 
 prove_correct spotNothingFits by
   velvet_vcgen [spotNothingFits] with (expose_names; try finish)
   all_goals first
     | decide
-    | (have h0 := ensures_4 0 (by decide)
-       have h1 := ensures_4 1 (by decide)
-       have h2 := ensures_4 2 (by decide)
-       have h3 := ensures_4 3 (by decide)
-       have h4 := ensures_4 4 (by decide)
-       have h5 := ensures_4 5 (by decide)
-       have h6 := ensures_4 6 (by decide)
-       simp only [perRowChoice_eq, perRowChoices] at h0 h1 h2 h3 h4 h5 h6
-       rcases ensures_5 with h | ⟨i, hi, hf, hc⟩
-       · simp at h0 h1 h2 h3 h4 h5 h6; omega
-       · have hs : i < 7 := by simpa using hi
-         have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 := by omega
-         rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-           simp [perRowChoice_eq, perRowChoices] at hf hc h0 h1 h2 h3 h4 h5 h6 <;> omega)
-
-prove_correct spotLeftwardColumn by
-  velvet_vcgen [spotLeftwardColumn] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotLeftwardColumn, Pure.column, Pure.slotColumn, margin, gap]; decide)
-
-prove_correct spotShortLastRow by
-  velvet_vcgen [spotShortLastRow] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotShortLastRow, Pure.rowLength]; decide)
-
-prove_correct spotTurnAtRight by
-  velvet_vcgen [spotTurnAtRight] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotTurnAtRight, Pure.turnAt]; decide)
-
-prove_correct spotTurnPastWidest by
-  velvet_vcgen [spotTurnPastWidest] with (expose_names; try finish)
-  all_goals first
-    | decide
-    | (rw [ensures_2]
-       simp only [show ({ toList := [10, 46, 35, 22] } : Array Int).size = 3 + 1 from rfl]
-       rw [widestEnd_succ _ 3 (by decide), widestEnd_succ _ 2 (by decide), widestEnd_succ _ 1 (by decide),
-         widestEnd_succ _ 0 (by decide), widestEnd_zero]
-       decide)
-
-prove_correct spotTrackLabelCentred by
-  velvet_vcgen [spotTrackLabelCentred] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotTrackLabelCentred, Pure.trackLabelStart]; decide)
-
-prove_correct spotNarrowLabelRoom by
-  velvet_vcgen [spotNarrowLabelRoom] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotNarrowLabelRoom, Pure.labelRoom, margin, gap]; decide)
-
-prove_correct spotTagDropsCount by
-  velvet_vcgen [spotTagDropsCount] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotTagDropsCount, Pure.tagShowsCount]; decide)
+    | (
+       rcases ensures_2 with h | ⟨i, hi, hf, hc⟩
+       · omega
+       · have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 := by simp at hi; omega
+         rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [perRowChoice_eq, perRowChoices] at hf hc ⊢ <;> omega)

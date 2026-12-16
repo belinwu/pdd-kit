@@ -1,26 +1,26 @@
 import type { GraphContent, GraphRows } from "./graph-view.ts";
 import { tryCaps } from "./progress-rules.ts";
 import { clockOf, milestoneShortNames, statusMark, type ProgressGroup, type ProgressItem, type RenderStyle, type Span, type StepStatus, type Tone } from "./render.ts";
-import { column, cutKeep, fitsWidth, gap, labelRoom, perRowChoice, perRowChoices, rowLength, runsLeft, shownWidth, stationsPerRow, stubRoom, tagShowsCount, trackLabelStart, trackLabelWidth, turnAt, turnColumn } from "./metro-rules.ts";
+import { column, cutKeep, fitsWidth, gap, labelRoom, narrowMap, perRowChoice, perRowChoices, rowLength, runsLeft, shownWidth, stationsPerRow, stubRoom, tagShowsCount, trackLabelGap, trackLabelStart, trackLabelWidth, turnAt, turnColumn } from "./metro-rules.ts";
 
 /** The characters a map is drawn with, in Unicode or ASCII. Only the symbols differ between the two. */
 interface Glyphs {
   solid: string; dotted: string; up: string; upDotted: string; back: string; forth: string; down: string; ellipsis: string;
-  trackLeft: string; trackRight: string;
+  trackLeft: string; trackRight: string; cross: string; joinLeft: string; joinRight: string;
   turnRight: [string, string]; turnRightDotted: [string, string]; turnLeft: [string, string]; turnLeftDotted: [string, string];
   marks: Record<StepStatus, string>; jump: string; dot: string; times: string; loop: string; repair: string;
 }
 
 const unicode: Glyphs = {
   solid: "━", dotted: "┄", up: "┃", upDotted: "┊", back: "◀", forth: "▶", down: "▼", ellipsis: "…",
-  trackLeft: "┏", trackRight: "┓",
+  trackLeft: "┏", trackRight: "┓", cross: "╋", joinLeft: "┣", joinRight: "┫",
   turnRight: ["┓", "┛"], turnRightDotted: ["╮", "╯"], turnLeft: ["┏", "┗"], turnLeftDotted: ["╭", "╰"],
   marks: { done: "✓", now: "●", "to-do": "○", stopped: "✗" }, jump: "↩ ", dot: " · ", times: "×", loop: "⟲ ", repair: "⇄ ",
 };
 
 const ascii: Glyphs = {
   solid: "=", dotted: "-", up: "|", upDotted: ":", back: "<", forth: ">", down: "v", ellipsis: ".",
-  trackLeft: "+", trackRight: "+",
+  trackLeft: "+", trackRight: "+", cross: "+", joinLeft: "+", joinRight: "+",
   turnRight: ["+", "+"], turnRightDotted: ["+", "+"], turnLeft: ["+", "+"], turnLeftDotted: ["+", "+"],
   marks: { done: "x", now: "*", "to-do": "o", stopped: "!" }, jump: "<- ", dot: " - ", times: "x", loop: "", repair: "",
 };
@@ -56,8 +56,11 @@ const toned = (text: string, tone: Tone | undefined): Span => tone === undefined
 /** A milestone of the plan drawn as a station: its item, its label and the notes under it. */
 interface Station { item: ProgressItem; label: string; notes: Span[] }
 
-/** A move back drawn above the station it left: a side track or a stub, or the "+N earlier" fold of its oldest moves. */
-interface Move { from: number; item: ProgressItem; to?: number; clock?: string; when: number }
+/**
+ * A move back drawn above the station it left: a side track or a stub, or the "+N earlier" fold of its oldest moves.
+ * Moves keep progressGroups' order, which is the history's, so a clock set back never reorders them.
+ */
+interface Move { from: number; item: ProgressItem; to?: number; clock?: string }
 
 /** A stage's tag above its first station: the stage's mark and name, and its count when there's room. */
 interface Tag { station: number; name: string; bare: Span[]; count: Span }
@@ -97,8 +100,8 @@ function readGroups(groups: readonly ProgressGroup[], glyphs: Glyphs, style: Ren
         stations.push({ item, label: milestoneShortNames[item.milestone]!, notes: notesOf(item, glyphs, style) });
       } else if (stations.length > 0 && (item.jump !== undefined || item.folded !== undefined)) {
         const from = stations.length - 1;
-        if (item.jump === undefined) moves.push({ from, item, when: Number.NEGATIVE_INFINITY });
-        else moves.push({ from, item, to: item.jump.to, clock: clockOf(item.jump.at), when: Date.parse(item.jump.at) });
+        if (item.jump === undefined) moves.push({ from, item });
+        else moves.push({ from, item, to: item.jump.to, clock: clockOf(item.jump.at) });
       }
     }
   }
@@ -122,6 +125,22 @@ class Canvas {
     });
     this.lines.set(y, line);
     this.last = Math.max(this.last, y);
+  }
+
+  /**
+   * A line running down column `x` through line `y` to a station: it crosses a side track's line, joins a corner it
+   * meets, and passes behind any text.
+   */
+  down(x: number, y: number, glyphs: Glyphs): void {
+    const char = this.lines.get(y)?.[x]?.char ?? " ";
+    const through: Record<string, string> = { " ": glyphs.up, [glyphs.solid]: glyphs.cross, [glyphs.trackLeft]: glyphs.joinLeft, [glyphs.trackRight]: glyphs.joinRight };
+    const drawn = through[char];
+    if (drawn !== undefined && drawn !== char) {
+      const line = this.lines.get(y) ?? [];
+      while (line.length <= x) line.push({ char: " ", tone: undefined });
+      line[x] = { char: drawn, tone: "done" };
+      this.lines.set(y, line);
+    }
   }
 
   place({ x, y, spans }: Placed): void {
@@ -154,8 +173,11 @@ class Canvas {
   }
 }
 
-/** Where each station stands with `perRow` stations a row: its row and its slot, in the order the run reaches them. */
-function placeStations(count: number, perRow: number) {
+/**
+ * Where each station stands with `perRow` stations a row: its row and its slot, in the order the run reaches them. On
+ * a narrow map every station stands at column 0.
+ */
+function placeStations(count: number, perRow: number, narrow: boolean) {
   const rows: number[][] = [];
   const rowOf: number[] = [];
   const slotOf: number[] = [];
@@ -171,8 +193,8 @@ function placeStations(count: number, perRow: number) {
     rows.push(row);
     start += length;
   }
-  const at = (station: number) => column(slotOf[station]!, perRow, runsLeft(rowOf[station]!));
-  return { rows, rowOf, at };
+  const at = (station: number) => narrow ? 0 : column(slotOf[station]!, perRow, runsLeft(rowOf[station]!));
+  return { rows, rowOf, slotOf, at };
 }
 
 const spanColumns = (spans: readonly Span[]) => spans.reduce((sum, span) => sum + columns(span.text), 0);
@@ -197,8 +219,9 @@ export const metroRows: GraphRows = (content: GraphContent, width: number, style
     : cut(`${glyphs.jump}to ${stations[move.to]!.label}${glyphs.dot}${move.clock}`, longRoom, glyphs);
   const widest = (station: number) => Math.max(1, columns(labels[station]!), ...notes[station]!.map(note => columns(note.text)));
 
+  const narrow = narrowMap(width);
   const layoutFor = (perRow: number) => {
-    const placed = placeStations(stations.length, perRow);
+    const placed = placeStations(stations.length, perRow, narrow);
     const crosses = (move: Move) => move.to === undefined || placed.rowOf[move.from] !== placed.rowOf[move.to];
     const ends = [
       ...stations.map((_, station) => placed.at(station) + widest(station)),
@@ -211,12 +234,11 @@ export const metroRows: GraphRows = (content: GraphContent, width: number, style
   const fits: boolean[] = [];
   for (let j = 0; j < perRowChoices; j++) fits.push(layoutFor(perRowChoice(j)).fits);
   const perRow = stationsPerRow(fits);
-  const { rows, at, crosses, turn } = layoutFor(perRow);
+  const { rows, at, slotOf, crosses, turn } = layoutFor(perRow);
 
   const canvas = new Canvas();
   const reached = (station: number) => stations[station]!.item.status !== "to-do";
   const lineTone = (station: number): Tone => reached(station) ? "done" : "muted";
-  const order = (a: Move, b: Move) => a.when - b.when;
   let y = 0;
   let previousLine = 0;
   rows.forEach((row, r) => {
@@ -233,29 +255,36 @@ export const metroRows: GraphRows = (content: GraphContent, width: number, style
       }
       y++;
     }
-    const rowMoves = moves.filter(move => row.includes(move.from));
-    for (const move of rowMoves.filter(move => move.to === undefined)) {
-      canvas.place({ x: at(move.from), y, spans: [toned(stubText(move), selected(move.item) ? "selected" : "muted")] });
-      y++;
-    }
-    for (const move of rowMoves.filter(move => move.to !== undefined && !crosses(move)).sort(order)) {
-      const a = Math.min(at(move.from), at(move.to!));
-      const b = Math.max(at(move.from), at(move.to!));
+    const downs: { x: number; from: number }[] = [];
+    for (const move of moves.filter(move => row.includes(move.from))) {
+      const tone: Tone = selected(move.item) ? "selected" : "done";
+      if (move.to === undefined) {
+        canvas.place({ x: at(move.from), y, spans: [toned(stubText(move), selected(move.item) ? "selected" : "muted")] });
+        y++;
+        continue;
+      }
+      if (crosses(move)) {
+        canvas.put(at(move.from), y, stubText(move), tone);
+        canvas.put(at(move.from), y + 1, glyphs.up, "done");
+        downs.push({ x: at(move.from), from: y + 2 });
+        y += 2;
+        continue;
+      }
+      const a = Math.min(at(move.from), at(move.to));
+      const b = Math.max(at(move.from), at(move.to));
+      const left = a + gap * trackLabelGap(Math.abs(slotOf[move.from]! - slotOf[move.to]!));
       const label = style.ascii ? ` <-${move.clock} ` : ` ${glyphs.jump}${move.clock} `;
-      const shown = trackLabelWidth(a, b, columns(label));
-      const start = trackLabelStart(a, b - a - 1 - shown);
+      const shown = trackLabelWidth(left, left + gap, columns(label));
+      const start = trackLabelStart(left, gap - 1 - shown);
       canvas.put(a, y, `${glyphs.trackLeft}${glyphs.solid.repeat(start - a - 1)}`, "done");
-      canvas.put(start, y, cut(label, shown, glyphs), selected(move.item) ? "selected" : "done");
+      canvas.put(start, y, cut(label, shown, glyphs), tone);
       canvas.put(start + shown, y, `${glyphs.solid.repeat(b - start - shown)}${glyphs.trackRight}`, "done");
-      canvas.put(at(move.to!), y + 1, glyphs.down, "done");
+      canvas.put(at(move.to), y + 1, glyphs.down, "done");
       canvas.put(at(move.from), y + 1, glyphs.up, "done");
+      downs.push({ x: a, from: y + 2 }, { x: b, from: y + 2 });
       y += 2;
     }
-    for (const move of rowMoves.filter(move => move.to !== undefined && crosses(move)).sort(order)) {
-      canvas.put(at(move.from), y, stubText(move), selected(move.item) ? "selected" : "done");
-      canvas.put(at(move.from), y + 1, glyphs.up, "done");
-      y += 2;
-    }
+    for (const { x, from } of downs) for (let below = from; below < y; below++) canvas.down(x, below, glyphs);
     const line = y;
     row.forEach((station, slot) => {
       const { item } = stations[station]!;
@@ -270,7 +299,7 @@ export const metroRows: GraphRows = (content: GraphContent, width: number, style
       notes[station]!.forEach((note, k) => canvas.put(x, line + 2 + k, note.text, note.tone));
     });
     const bottom = line + 1 + Math.max(...row.map(station => notes[station]!.length));
-    if (r > 0) {
+    if (r > 0 && !narrow) {
       const first = row[0]!;
       const tone = lineTone(first);
       const solid = reached(first);
@@ -281,7 +310,7 @@ export const metroRows: GraphRows = (content: GraphContent, width: number, style
       else canvas.put(at(first) + 1, line, `${leftward ? glyphs.back : along}${along.repeat(edge - at(first) - 2)}${(solid ? glyphs.turnRight : glyphs.turnRightDotted)[1]}`, tone);
       for (let between = previousLine + 1; between < line; between++) canvas.put(edge, between, down, tone);
     }
-    if (r + 1 < rows.length) {
+    if (r + 1 < rows.length && !narrow) {
       const last = row.at(-1)!;
       const next = rows[r + 1]![0]!;
       const tone = lineTone(next);

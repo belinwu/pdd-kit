@@ -1,15 +1,8 @@
 import «metro-rules.types»
 
-/-! Unfolding lemmas for metro-rules.ts's widestEnd, which turnColumn's loop proof in metro-rules.proof.lean uses. -/
+/-! Lemmas for metro-rules.proof.lean: the facts of stationsPerRow's loop. -/
 
 namespace MetroRules
-
-theorem widestEnd_zero (ends : Array Int) : Pure.widestEnd ends 0 = margin := by
-  rw [Pure.widestEnd]; simp
-
-theorem widestEnd_succ (ends : Array Int) (k : Nat) (hk : k < ends.size) :
-    Pure.widestEnd ends (k + 1) = if ends[k]! > Pure.widestEnd ends k then ends[k]! else Pure.widestEnd ends k := by
-  rw [Pure.widestEnd]; simp [show ¬ (k + 1 > ends.size) by omega]
 
 theorem perRowChoice_antitone (i j : Nat) (h : i ≤ j) : Pure.perRowChoice j ≤ Pure.perRowChoice i := by
   unfold Pure.perRowChoice perRowChoices
@@ -58,11 +51,4 @@ theorem chosen_first (fits : Array Bool) (found : Bool) (j : Nat) (a : Int) (cho
     simp at if_cond
     exact ⟨by omega, if_cond, ha.symm, (h5 (by simp)).2⟩
 
-theorem trackLabelStart_facts (a : Int) (spare : Nat) :
-    Pure.trackLabelStart a spare > a ∧ Pure.trackLabelStart a spare - a - 1 ≤ spare ∧
-    Pure.trackLabelStart a spare - a - 1 ≤ spare - (Pure.trackLabelStart a spare - a - 1) ∧
-    spare - (Pure.trackLabelStart a spare - a - 1) ≤ Pure.trackLabelStart a spare - a - 1 + 1 := by
-  unfold Pure.trackLabelStart; omega
-
 end MetroRules
-

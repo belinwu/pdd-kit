@@ -59,16 +59,16 @@ test("at a 104-column terminal the map holds all eight stations on one row", () 
   ]);
 });
 
-test("a jump back across one row is a side track, the most recent nearest the line", () => {
+test("a jump back across one row is a side track, the most recent nearest the line, and each track runs down to its stations", () => {
   assert.deepEqual(draw(stateB, securityJump, 100), [
     "  ✓ Plan  5 of 5 done                                         ● Prove  1 of 2 done    ○ Ship",
     "              ┏━ ↩ 14:02 ━┓",
     "              ▼           ┃",
-    "              ┏━━━━━━━━━━━━━━━━━━━━━━━━━ ↩ 16:40 ━━━━━━━━━━━━━━━━━━━━━━━━━┓",
-    "              ▼                                                           ┃",
+    "              ┣━━━━━━━━━━━╋━━━━━━━━━━━━━ ↩ 16:40 ━━━━━━━━━━━━━━━━━━━━━━━━━┓",
+    "              ▼           ┃                                               ┃",
     "  ✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━●┄┄┄┄┄┄┄┄┄┄┄○",
     "  intent      contracts   reviewers   plan        approval    code+proof  security    ship",
-    "              redone ×2                                                   ⟲ 1 of 10",
+    "              redone ×2   ⟲ 1 try                                         ⟲ 1 of 10",
     "                                                                          may stop",
   ]);
 });
@@ -97,7 +97,7 @@ test("a jump back between rows is a stub above the station it left, naming where
     "              ▼           ┃",
     "  ✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━┓",
     "  intent      contracts   reviewers   plan        approval   ┃",
-    "              redone ×2                                      ┃",
+    "              redone ×2   ⟲ 1 try                            ┃",
     "                                                             ┃",
     "                          ○ Ship  0 of 1 done     ● Prove    ┃",
     "                                      ↩ to contracts · 16:40 ┃",
@@ -130,7 +130,7 @@ test("at 64 columns each row holds four stations", () => {
     "              ▼           ┃",
     "  ✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━┓",
     "  intent      contracts   reviewers   plan     ┃",
-    "              redone ×2                        ┃",
+    "              redone ×2   ⟲ 1 try              ┃",
     "                                               ┃",
     "  ○ Ship  0 of 1 done     ● Prove  1 of 2 done ┃",
     "              ↩ to contracts · 16:40           ┃",
@@ -167,7 +167,7 @@ test("at 44 columns each row holds three stations, and the third row turns at th
     "              ▼           ┃",
     "  ✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━┓",
     "  intent      contracts   reviewers ┃",
-    "              redone ×2             ┃",
+    "              redone ×2   ⟲ 1 try   ┃",
     "                                    ┃",
     "  ● Prove  1 of 2 done              ┃",
     "┏━✓◀━━━━━━━━━━✓◀━━━━━━━━━━✓◀━━━━━━━━┛",
@@ -190,7 +190,7 @@ test("in ASCII only the symbols change, and a running loop says its try in words
     "              v           |",
     "  x===========x===========x===========x========+",
     "  intent      contracts   reviewers   plan     |",
-    "              redone x2                        |",
+    "              redone x2   1 try                |",
     "                                               |",
     "  [ ] Ship  0 of 1 done   [>] Prove            |",
     "              <- to contracts - 16:40          |",
@@ -236,9 +236,9 @@ test("a station's oldest moves back fold into one selectable \"+N earlier\" abov
     "                          +1 earlier",
     "              ┏━ ↩ 16:00 ━┓",
     "              ▼           ┃",
-    "              ┏━ ↩ 17:00 ━┓",
+    "              ┣━ ↩ 17:00 ━┫",
     "              ▼           ┃",
-    "              ┏━ ↩ 18:00 ━┓",
+    "              ┣━ ↩ 18:00 ━┫",
     "              ▼           ┃",
   ]);
   assert.deepEqual(selectedSpans(metroRows({ groups: planGroups(folding), selected: fold }, 100, {})), [{ line: 1, x: 26, text: "+1 earlier" }]);
@@ -261,7 +261,7 @@ test("each selectable item is drawn exactly once, and only the selected one has 
   for (const progress of states) {
     const groups = planGroups(progress);
     for (const style of styles) {
-      for (let width = 5; width <= 120; width++) {
+      for (let width = 1; width <= 120; width++) {
         assert.deepEqual(selectedSpans(metroRows({ groups }, width, style)), []);
         for (const item of keyed(groups)) {
           const shown = selectedSpans(metroRows({ groups, selected: item.key! }, width, style));
@@ -303,4 +303,83 @@ test("colour goes on marks and travelled lines; labels are plain when done, bold
   assert.equal(rows.flat().find(span => span.text.startsWith("┄┄┄"))?.tone, "muted");
   assert.equal(toneOf("redone ×1"), "muted");
   assert.equal(toneOf("⟲ 2 of 5"), "now");
+});
+
+/** A plan whose history is the given steps, a minute apart from 10:00, each loop step on its first try. */
+const steps = (...names: string[]) => {
+  const history = names.map((step, minute) => entry(step, `2026-12-15T10:${String(minute).padStart(2, "0")}:00Z`, step === "plan.review" || step === "prove.attack" ? { try: 1 } : {}));
+  return { ...record(names.at(-1) as "prove.attack", history, { review: 1, attack: 1 }), setup: [] };
+};
+const finished = ["plan.intent", "plan.spec", "plan.review", "plan.write", "plan.ready", "approved", "prove.implement", "prove.attack"];
+/** The reviewers sent the contracts back five times: three side tracks on one row, and "+2 earlier" for the oldest two. */
+const manyReviews = steps(finished[0]!, finished[1]!, ...Array.from({ length: 5 }, () => ["plan.review", "plan.spec"]).flat(), ...finished.slice(2));
+const clocks = (lines: readonly string[]) => lines.join("\n").match(/\d\d:\d\d/g);
+
+test("at the narrowest widths every station keeps its mark in a column the width shows", () => {
+  const marks = new Set(["✓", "●", "○", "✗"]);
+  for (const progress of [stateA, stateB, manyReviews]) {
+    for (let width = 1; width <= 5; width++) {
+      const stationLines = draw(progress, undefined, width).filter(line => !/[A-Za-z…]/.test(line));
+      assert.equal(stationLines.flatMap(line => [...line]).filter(char => marks.has(char)).length, 8, `at ${width}`);
+    }
+  }
+  assert.deepEqual(draw(stateA, "plan:refunds:2", 2).slice(0, 6), ["●…", "✓", "i…", "", "✓", "c…"]);
+});
+
+test("stacked side tracks on one row each run down to the stations they join", () => {
+  assert.deepEqual(draw(manyReviews, undefined, 40), [
+    "  ✓ Plan  5 of 5 done",
+    "                          +2 earlier",
+    "              ┏━ ↩ 10:07 ━┓",
+    "              ▼           ┃",
+    "              ┣━ ↩ 10:09 ━┫",
+    "              ▼           ┃",
+    "              ┣━ ↩ 10:11 ━┫",
+    "              ▼           ┃",
+    "  ✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━┓",
+    "  intent      contracts   reviewers  ┃",
+    "              redone ×5   ⟲ 1 try    ┃",
+    "                                     ┃",
+    "  ● Prove  1 of 2 done               ┃",
+    "┏━✓◀━━━━━━━━━━✓◀━━━━━━━━━━✓◀━━━━━━━━━┛",
+    "┃ code+proof  approval    plan",
+    "┃",
+    "┃             ○ Ship  0 of 1 done",
+    "┗▶●┄┄┄┄┄┄┄┄┄┄┄○",
+    "  security    ship",
+    "  ⟲ 1 of 10",
+    "  may stop",
+  ]);
+});
+
+test("moves back keep the history's order when the clock was set back between them", () => {
+  const rolledBack = structuredClone(manyReviews);
+  const history = rolledBack.plans[0]!.history;
+  history[7]!.at = "2026-12-15T12:50:00Z";
+  history[9]!.at = "2026-12-15T12:40:00Z";
+  history[11]!.at = "2026-12-15T12:30:00Z";
+  const listed = keyed(planGroups(rolledBack)).flatMap(item => item.jump === undefined ? [] : [item.jump.at.slice(11, 16)]);
+  assert.deepEqual(listed, ["12:50", "12:40", "12:30"]);
+  assert.deepEqual(clocks(draw(rolledBack, undefined, 100)), listed);
+});
+
+test("a station's stub and its side track stack in the history's order, both reaching the station", () => {
+  const mixed = steps(...finished, "plan.spec", ...finished.slice(2), "prove.implement", "prove.attack");
+  assert.deepEqual(clocks(draw(mixed, undefined, 52)), ["10:08", "10:15"]);
+  assert.deepEqual(draw(mixed, undefined, 52), [
+    "  ✓ Plan  5 of 5 done",
+    "  ✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━┓",
+    "  intent      contracts   reviewers   plan     ┃",
+    "              redone ×1   ⟲ 1 try              ┃",
+    "                                               ┃",
+    "  ○ Ship  0 of 1 done     ● Prove  1 of 2 done ┃",
+    "              ↩ to contracts · 10:08           ┃",
+    "              ┃                                ┃",
+    "              ┣━ ↩ 10:15 ━┓                    ┃",
+    "              ┃           ▼                    ┃",
+    "  ○◀┄┄┄┄┄┄┄┄┄┄●◀━━━━━━━━━━✓◀━━━━━━━━━━✓◀━━━━━━━┛",
+    "  ship        security    code+proof  approval",
+    "              ⟲ 1 of 10   redone ×1",
+    "              may stop",
+  ]);
 });

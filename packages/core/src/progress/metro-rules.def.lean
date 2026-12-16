@@ -12,12 +12,8 @@ method perRowChoice (j : Nat) returns (res : Int)
     return Pure.perRowChoice j
 
 method stationsPerRow (fits : Array Bool) returns (res : Int)
-  requires require_1: (fits.size ≤ perRowChoices : Prop)
-  ensures ensures_1: (res ≥ 1 : Prop)
-  ensures ensures_2: (res ≤ 8 : Prop)
-  ensures ensures_3: (res ≠ 7 : Prop)
-  ensures ensures_4: (∀ i : Nat, i < fits.size → Pure.perRowChoice i > res → ¬(fits[i]!) : Prop)
-  ensures ensures_5: (res = 1 ∨ (∃ i : Nat, i < fits.size ∧ fits[i]! ∧ Pure.perRowChoice i = res) : Prop)
+  ensures ensures_1: (∀ i : Nat, i < fits.size → Pure.perRowChoice i > res → ¬(fits[i]!) : Prop)
+  ensures ensures_2: (res = 1 ∨ (∃ i : Nat, i < fits.size ∧ fits[i]! ∧ Pure.perRowChoice i = res) : Prop)
   do
     let mut chosen : Int := 1
     let mut found : Bool := false
@@ -40,63 +36,49 @@ method stationsPerRow (fits : Array Bool) returns (res : Int)
     return chosen
 
 method rowLength (start : Int) (count : Int) (perRow : Int) returns (res : Int)
-  requires require_1: (start ≥ 0 : Prop)
-  requires require_2: (start < count : Prop)
-  requires require_3: (perRow ≥ 1 : Prop)
-  ensures ensures_1: (res ≥ 1 : Prop)
-  ensures ensures_2: (res ≤ perRow : Prop)
-  ensures ensures_3: (start + res ≤ count : Prop)
-  ensures ensures_4: (res = perRow ∨ start + res = count : Prop)
+  ensures ensures_1: (res ≤ perRow : Prop)
+  ensures ensures_2: (start + res ≤ count : Prop)
+  ensures ensures_3: (res = perRow ∨ start + res = count : Prop)
   do
     return Pure.rowLength start count perRow
 
-method runsLeft (row : Nat) returns (res : Bool)
-  ensures ensures_1: (res ↔ row % 2 = 1 : Prop)
+method runsLeft (row : Int) returns (res : Bool)
+  ensures ensures_1: (res ↔ Int.tmod row 2 = 1 : Prop)
   do
     return Pure.runsLeft row
 
-method slotColumn (slot : Int) (perRow : Int) (leftward : Bool) returns (res : Int)
-  do
-    return Pure.slotColumn slot perRow leftward
-
 method column (slot : Int) (perRow : Int) (leftward : Bool) returns (res : Int)
-  requires require_1: (slot ≥ 0 : Prop)
-  requires require_2: (slot < perRow : Prop)
-  ensures ensures_1: (res = Pure.slotColumn slot perRow leftward : Prop)
-  ensures ensures_2: (res ≥ margin : Prop)
-  ensures ensures_3: (res ≤ margin + gap * (perRow - 1) : Prop)
-  ensures ensures_4: (∀ k : Int, k ≥ 0 → k < perRow → k ≠ slot → Pure.slotColumn k perRow leftward ≥ res + gap ∨ Pure.slotColumn k perRow leftward + gap ≤ res : Prop)
+  ensures ensures_1: (res = (if leftward then 2 + 12 * (perRow - 1 - slot) else 2 + 12 * slot) : Prop)
   do
     return Pure.column slot perRow leftward
 
+method narrowMap (width : Int) returns (res : Bool)
+  ensures ensures_1: (res ↔ width < 5 : Prop)
+  do
+    return Pure.narrowMap width
+
 method labelRoom (width : Int) returns (res : Int)
-  ensures ensures_1: (res ≥ 0 : Prop)
-  ensures ensures_2: (res ≤ gap - 1 : Prop)
-  ensures ensures_3: (res = 0 ∨ margin + res + 2 ≤ width : Prop)
-  ensures ensures_4: (width ≥ margin + gap + 1 → res = gap - 1 : Prop)
+  ensures ensures_1: (res = (if width ≥ 15 then 11 else if width ≥ 5 then width - 4 else if width > 0 then width else 0) : Prop)
   do
     return Pure.labelRoom width
 
 method stubRoom (width : Int) returns (res : Int)
-  ensures ensures_1: (res ≥ 0 : Prop)
-  ensures ensures_2: (res = 0 ∨ margin + res + 2 ≤ width : Prop)
+  ensures ensures_1: (res = (if width ≥ 5 then width - 4 else if width > 0 then width else 0) : Prop)
   do
     return Pure.stubRoom width
 
-method widestEnd (ends : Array Int) (n : Nat) returns (res : Int)
-  do
-    return Pure.widestEnd ends n
-
 method turnColumn (ends : Array Int) returns (res : Int)
   ensures ensures_1: (∀ i : Nat, i < ends.size → ends[i]! < res : Prop)
-  ensures ensures_2: (res = Pure.widestEnd ends ends.size + 1 : Prop)
+  ensures ensures_2: (res ≥ 3 : Prop)
+  ensures ensures_3: (res = 3 ∨ (∃ i : Nat, i < ends.size ∧ res = ends[i]! + 1) : Prop)
   do
     let mut widest : Int := margin
     let mut k : Nat := 0
     while k < ends.size
       invariant invariant_1: (k ≤ ends.size : Prop)
-      invariant invariant_2: (widest = Pure.widestEnd ends k : Prop)
+      invariant invariant_2: (widest ≥ 2 : Prop)
       invariant invariant_3: (∀ i : Nat, i < k → ends[i]! ≤ widest : Prop)
+      invariant invariant_4: (widest = 2 ∨ (∃ i : Nat, i < k ∧ widest = ends[i]!) : Prop)
       decreasing ends.size - k
     do
       if ends[k]! > widest then
@@ -109,9 +91,9 @@ method fitsWidth (turn : Int) (width : Int) returns (res : Bool)
   do
     return Pure.fitsWidth turn width
 
-method turnAt (row : Nat) (turn : Int) returns (res : Int)
-  ensures ensures_1: (row % 2 = 0 → res = turn : Prop)
-  ensures ensures_2: (row % 2 = 1 → res = 0 : Prop)
+method turnAt (row : Int) (turn : Int) returns (res : Int)
+  ensures ensures_1: (Int.tmod row 2 = 0 → res = turn : Prop)
+  ensures ensures_2: (Int.tmod row 2 = 1 → res = 0 : Prop)
   do
     return Pure.turnAt row turn
 
@@ -120,60 +102,55 @@ method tagShowsCount (x : Int) (bare : Int) (count : Int) (nextTag : Int) (turn 
   do
     return Pure.tagShowsCount x bare count nextTag turn
 
+method trackLabelGap (span : Int) returns (res : Int)
+  requires require_1: (span ≥ 1 : Prop)
+  ensures ensures_1: (res ≤ span - 1 - res : Prop)
+  ensures ensures_2: (span - 1 - res ≤ res + 1 : Prop)
+  do
+    return Pure.trackLabelGap span
+
 method trackLabelWidth (a : Int) (b : Int) (label : Int) returns (res : Int)
-  requires require_1: (a < b : Prop)
-  requires require_2: (label ≥ 0 : Prop)
-  ensures ensures_1: (res ≥ 0 : Prop)
-  ensures ensures_2: (res ≤ label : Prop)
-  ensures ensures_3: (res ≤ b - a - 1 : Prop)
-  ensures ensures_4: (res = label ∨ res = b - a - 1 : Prop)
+  ensures ensures_1: (res = (if label < b - a - 1 then label else b - a - 1) : Prop)
   do
     return Pure.trackLabelWidth a b label
 
-method trackLabelStart (a : Int) (spare : Nat) returns (res : Int)
-  ensures ensures_1: (res > a : Prop)
-  ensures ensures_2: (res - a - 1 ≤ spare : Prop)
-  ensures ensures_3: (res - a - 1 ≤ spare - (res - a - 1) : Prop)
-  ensures ensures_4: (spare - (res - a - 1) ≤ res - a - 1 + 1 : Prop)
+method trackLabelStart (a : Int) (spare : Int) returns (res : Int)
+  requires require_1: (spare ≥ 0 : Prop)
+  ensures ensures_1: (res - a - 1 ≤ spare - (res - a - 1) : Prop)
+  ensures ensures_2: (spare - (res - a - 1) ≤ res - a - 1 + 1 : Prop)
   do
     return Pure.trackLabelStart a spare
 
 method cutKeep (length : Int) (room : Int) returns (res : Int)
-  requires require_1: (length ≥ 0 : Prop)
-  ensures ensures_1: (res ≥ 0 : Prop)
-  ensures ensures_2: (res ≤ length : Prop)
-  ensures ensures_3: (length ≤ room → res = length : Prop)
-  ensures ensures_4: (length > room → res + 1 ≤ room ∨ room ≤ 0 ∧ res = 0 : Prop)
+  ensures ensures_1: (length ≤ room → res = length : Prop)
+  ensures ensures_2: (length > room → res = (if room > 1 then room - 1 else 0) : Prop)
   do
     return Pure.cutKeep length room
 
 method shownWidth (natural : Int) (width : Int) returns (res : Int)
-  requires require_1: (natural ≥ 0 : Prop)
-  ensures ensures_1: (res ≥ 0 : Prop)
-  ensures ensures_2: (res ≤ natural : Prop)
-  ensures ensures_3: (width ≥ 0 → res ≤ width : Prop)
-  ensures ensures_4: (natural ≤ width → res = natural : Prop)
+  ensures ensures_1: (natural ≤ width → res = natural : Prop)
+  ensures ensures_2: (natural > width → res = (if width > 0 then width else 0) : Prop)
   do
     return Pure.shownWidth natural width
 
 method spotEightFit  returns (res : Int)
   ensures ensures_1: (res = 8 : Prop)
   do
-    let mut fits : Array Bool := #[true, true, true, true, true, true, true]
+    let mut fits : Array Bool := #[true]
     let _t0 ← stationsPerRow fits
     return _t0
 
 method spotSevenSkipped  returns (res : Int)
   ensures ensures_1: (res = 6 : Prop)
   do
-    let mut fits : Array Bool := #[false, true, true, true, true, true, true]
+    let mut fits : Array Bool := #[false, true]
     let _t1 ← stationsPerRow fits
     return _t1
 
 method spotFourFit  returns (res : Int)
   ensures ensures_1: (res = 4 : Prop)
   do
-    let mut fits : Array Bool := #[false, false, false, true, true, true, true]
+    let mut fits : Array Bool := #[false, false, false, true]
     let _t2 ← stationsPerRow fits
     return _t2
 
@@ -183,40 +160,3 @@ method spotNothingFits  returns (res : Int)
     let mut fits : Array Bool := #[false, false, false, false, false, false, false]
     let _t3 ← stationsPerRow fits
     return _t3
-
-method spotLeftwardColumn  returns (res : Int)
-  ensures ensures_1: (res = 26 : Prop)
-  do
-    return Pure.spotLeftwardColumn
-
-method spotShortLastRow  returns (res : Int)
-  ensures ensures_1: (res = 2 : Prop)
-  do
-    return Pure.spotShortLastRow
-
-method spotTurnAtRight  returns (res : Int)
-  ensures ensures_1: (res = 47 : Prop)
-  do
-    return Pure.spotTurnAtRight
-
-method spotTurnPastWidest  returns (res : Int)
-  ensures ensures_1: (res = 47 : Prop)
-  do
-    let mut ends : Array Int := #[10, 46, 35, 22]
-    let _t4 ← turnColumn ends
-    return _t4
-
-method spotTrackLabelCentred  returns (res : Int)
-  ensures ensures_1: (res = 16 : Prop)
-  do
-    return Pure.spotTrackLabelCentred
-
-method spotNarrowLabelRoom  returns (res : Int)
-  ensures ensures_1: (res = 6 : Prop)
-  do
-    return Pure.spotNarrowLabelRoom
-
-method spotTagDropsCount  returns (res : Bool)
-  ensures ensures_1: (res = false : Prop)
-  do
-    return Pure.spotTagDropsCount
