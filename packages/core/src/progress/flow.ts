@@ -366,12 +366,17 @@ function branchShapes(boxes: readonly Box[], paint: Painter): Span[][][][] {
         [span(`${repairs}: retry`, loopTone)],
       ]);
       const stop = paint.stopped(box);
+      // The exit the run stopped in is solid where the row has room for its line, and leads with the stopped mark where
+      // it hasn't, so it never rests on colour alone.
       for (const outcome of ["blocked", "failed"]) {
-        const tone: Tone = stop === outcome ? "stopped" : "muted";
+        const taken = stop === outcome;
+        const tone: Tone = taken ? "stopped" : "muted";
+        const mark = (oneColumn: boolean) => taken ? `${oneColumn && paint.style.ascii ? narrowMarks.stopped : statusMark("stopped", paint.style)} ` : "";
         rows.push([
-          [span(`${g.tee}${paint.line(1, stop === outcome)} ${outcome} ${paint.line(1, stop === outcome)}${g.right} stop`, tone)],
-          [span(`${g.tee} ${outcome}: stop`, tone)],
-          [span(`${outcome}: stop`, tone)],
+          [span(`${g.tee}${paint.line(1, taken)} ${outcome} ${paint.line(1, taken)}${g.right} stop`, tone)],
+          [span(`${g.tee} ${mark(false)}${outcome}: stop`, tone)],
+          [span(`${mark(false)}${outcome}: stop`, tone)],
+          [span(`${mark(true)}${outcome}: stop`, tone)],
         ]);
       }
     }

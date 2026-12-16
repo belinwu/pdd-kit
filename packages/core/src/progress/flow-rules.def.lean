@@ -171,6 +171,7 @@ method boxRow (heights : Array Int) (i : Nat) (lead : Int) returns (res : Int)
 
 method spotLabelsClearLastRail  returns (res : Int)
   ensures ensures_1: (res ≥ 2 : Prop)
+  ensures ensures_2: (res = 2 : Prop)
   do
     let _t0 ← freeColumn 3 false
     let mut gap : Int := _t0

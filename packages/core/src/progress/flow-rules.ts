@@ -253,8 +253,9 @@ export function boxRow(heights: number[], i: number, lead: number): number {
 // The proof tests whose contracts name the helpers above live here, since lsc carries those helpers only within this
 // file; the others are in flow-rules.test.ts.
 
-// pdd_spot: The labels of three return lines start at least two columns right of the last line.
+// pdd_spot: The labels of three return lines start two columns right of the last line, as no fewer may.
 //@ ensures \result >= 2
+//@ ensures \result === 2
 export function spotLabelsClearLastRail(): number {
   let gap = freeColumn(3, false);
   gap = gap - railColumn(2, false);

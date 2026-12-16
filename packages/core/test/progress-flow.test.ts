@@ -67,6 +67,12 @@ const sameMinuteSteps: [string, string][] = [
 const sameMinute = record("prove.attack", sameMinuteSteps.map(([step, time]) => entry(step, `2026-12-15T${time}Z`, step === "plan.review" || step === "prove.attack" ? 1 : undefined)));
 const selectedSameMinute = "plan:refunds:jump:15";
 
+// The same run stopped in security as blocked, and as failed.
+const stoppedAs = (outcome: "blocked" | "failed") => {
+  const history = ["plan.intent", "plan.spec", "plan.review", "plan.write", "plan.ready", "approved", "prove.implement", "prove.attack", outcome];
+  return record(outcome, history.map((step, k) => entry(step, `2026-12-15T12:${String(k).padStart(2, "0")}:00Z`, step === "plan.review" || step === "prove.attack" ? 1 : undefined)), { note: "the spec needs a decision" });
+};
+
 const groupsOf = (state: ProgressRecord) => progressGroups(state);
 const text = (rows: Span[][]) => rows.map(row => row.map(span => span.text).join(""));
 const draw = (state: ProgressRecord, selected: string, width: number, style: RenderStyle = {}) => flowRows({ groups: groupsOf(state), selected }, width, style);
@@ -642,6 +648,19 @@ test("branches to different boxes read differently at every width from 3 to 120,
       }
     }
   }
+});
+
+test("without colour, a run blocked in security and one that failed there draw different charts at every width, in both styles", () => {
+  for (const [styleName, style] of styles) {
+    for (let width = 1; width <= 120; width++) {
+      const [blocked, failed] = [text(draw(stoppedAs("blocked"), "", width, style)), text(draw(stoppedAs("failed"), "", width, style))];
+      assert.notDeepEqual(blocked, failed, `${styleName} ${width}`);
+    }
+  }
+  assert.deepEqual(text(draw(stoppedAs("blocked"), "", 16)).slice(-5, -3), ["✗ blocked: stop", "├ failed: stop"]);
+  assert.deepEqual(text(draw(stoppedAs("failed"), "", 16)).slice(-5, -3), ["├ blocked: stop", "✗ failed: stop"]);
+  assert.deepEqual(text(draw(stoppedAs("failed"), "", 16, { ascii: true })).slice(-5, -3), ["+ blocked: stop", "[!] failed: stop"]);
+  assert.deepEqual(text(draw(stoppedAs("blocked"), "", 44)).slice(-5, -3), ["├─ blocked ─▶ stop", "├┄ failed ┄▶ stop"]);
 });
 
 test("two moves back in the same minute name their boxes first when the room is tight", () => {

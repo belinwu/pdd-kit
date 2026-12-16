@@ -98,11 +98,14 @@ prove_correct boxRow by
 
 prove_correct spotLabelsClearLastRail by
   velvet_vcgen [spotLabelsClearLastRail] with (expose_names)
-  all_goals (
-    have h := ensures_1 2 (by decide)
-    simp [Pure.railColumn, Pure.tagWidth] at h
-    simp at ensures_2_1
-    omega)
+  all_goals first
+    | (have h := ensures_1 2 (by decide)
+       simp [Pure.railColumn, Pure.tagWidth] at h
+       simp at ensures_2_1
+       omega)
+    | (simp [Pure.tagWidth] at ensures_3
+       simp at ensures_2_1
+       omega)
 
 prove_correct spotFreeColumnAscii by
   velvet_vcgen [spotFreeColumnAscii] with (expose_names)

@@ -210,7 +210,7 @@ test("spotStopsStackedAt69", () => assert.equal(spotStopsStackedAt69(), false));
 test("spotStopsClearTheRails", () => assert.equal(spotStopsClearTheRails(), false));
 test("spotWideRowTooLong", () => assert.equal(spotWideRowTooLong(), false));
 test("spotBranchNamesItsBoxAt3", () => assert.equal(spotBranchNamesItsBoxAt3(), 6));
-test("spotLabelsClearLastRail", () => assert.ok(spotLabelsClearLastRail() >= 2));
+test("spotLabelsClearLastRail", () => assert.equal(spotLabelsClearLastRail(), 2));
 test("spotBranchesAt56", () => assert.equal(spotBranchesAt56(), false));
 test("spotAsciiRowDecidesAt57", () => assert.equal(spotAsciiRowDecidesAt57(), false));
 test("spotCutLabel", () => assert.equal(spotCutLabel(), 9));
