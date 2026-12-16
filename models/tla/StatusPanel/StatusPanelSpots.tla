@@ -138,6 +138,8 @@ RejectWrongSteps ==
         ~Intent!Selection(s, <<"load", <<"answer", "answer2">>>>, [s EXCEPT !.rows = <<"answer", "answer2">>, !.selected = "answer2"]))
     /\ (story = "closed" /\ n = 2 =>
         ~Intent!Selection(s, <<"load", <<"old", "plan">>>>, [s EXCEPT !.rows = <<"old", "plan">>]))
+    /\ (story = "legacy" /\ n = 1 => ~Intent!Preview(s, Enter, [Show(s, "plan") EXCEPT !.visible.ticket = 1]))
+    /\ (story = "reopen" /\ n = 6 => ~Intent!Cache(s, <<"root", 2>>, [s EXCEPT !.jobs[2].stage = "done"]))
     /\ (story = "drop" /\ n = 3 =>
         ~Intent!Selection(s, Stories[story][4], [s EXCEPT !.rows = Folded5, !.selected = "jump5"]))
 =============================================================================

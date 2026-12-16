@@ -38,11 +38,11 @@ Preview(p, e, q) ==
     /\ IF p.target = "" /\ p.selected # "" /\ p.selected \notin Folds /\ e[1] = "enter" THEN
            LET t == p.rows[Point(p.rows, p.selected)]
            IN /\ q.target = t
-              /\ IF t \notin Places THEN q.visible.chat = "unreachable"
+              /\ IF t \notin Places THEN q.visible.chat = "unreachable" /\ q.visible.ticket = 0
                  ELSE IF p.cache[t].chat \in {"none", "loading"} THEN
                      q.visible.chat = "loading" /\ q.visible.ticket = Len(p.jobs) + 1
                  ELSE q.visible = p.cache[t]
-       ELSE IF e[1] = "esc" THEN q.target = ""
+       ELSE IF e[1] = "esc" THEN q.target = "" /\ q.visible.chat = "none" /\ q.visible.ticket = 0
        ELSE /\ q.target = p.target
             /\ IF ~p.closed /\ e[1] \in {"found", "unreachable"} /\ e[2] = p.visible.ticket THEN
                    q.visible.chat = e[1] /\ q.visible.ticket = 0
@@ -62,6 +62,7 @@ Latest(p, t, i) ==
 \* Only the latest opening that starts a search for a recording can save its result, even while another recording is open.
 Cache(p, e, q) ==
     /\ (e[1] = "import" => (q.jobs[e[2]].stage = "root" <=> ~p.closed /\ p.visible.ticket = e[2]))
+    /\ (e[1] = "root" => q.jobs[e[2]].stage = "read")
     /\ \A t \in Places :
         IF ~p.closed /\ e[1] \in {"found", "unreachable"} /\ Latest(p, t, e[2]) THEN
             q.cache[t] = [card |-> t, chat |-> e[1], ticket |-> 0]
