@@ -52,15 +52,25 @@ prove_correct wideFits by
 
 prove_correct shapeIndex by
   velvet_vcgen [shapeIndex] with (expose_names; try finish)
-  all_goals (
-    cases found
-    · left; simp
-    · right
-      have h4 := invariant_4 rfl
-      simp only [ite_true]
-      refine ⟨by exact_mod_cast invariant_2, ?_, ?_⟩
-      · simpa using h4.2.1
-      · simpa using h4.2.2.1)
+  all_goals first
+    | (intro j hj h1 h2 h3 h4
+       cases found
+       · simp only [Bool.false_eq_true, ite_false]
+         have e : ((lengths.size : Int) - 1).toNat = j := by omega
+         refine ⟨by omega, ?_, ?_⟩ <;> rw [e] <;> assumption
+       · have h := invariant_4 rfl
+         simp only [ite_true]
+         refine ⟨by exact_mod_cast invariant_2, ?_, ?_⟩
+         · simpa using h.2.1
+         · simpa using h.2.2.1)
+    | (cases found
+       · left; simp
+       · right
+         have h4 := invariant_4 rfl
+         simp only [ite_true]
+         refine ⟨by exact_mod_cast invariant_2, ?_, ?_⟩
+         · simpa using h4.2.1
+         · simpa using h4.2.2.1)
 
 prove_correct keptChars by
   velvet_vcgen [keptChars] with (expose_names; try finish)
@@ -85,6 +95,22 @@ prove_correct boxRow by
        subst hk
        rw [rowsBefore_succ heights k require_2]
        omega)
+
+prove_correct spotLabelsClearLastRail by
+  velvet_vcgen [spotLabelsClearLastRail] with (expose_names)
+  all_goals (
+    have h := ensures_1 2 (by decide)
+    simp [Pure.railColumn, Pure.tagWidth] at h
+    simp at ensures_2_1
+    omega)
+
+prove_correct spotFreeColumnAscii by
+  velvet_vcgen [spotFreeColumnAscii] with (expose_names)
+  all_goals (simp [Pure.tagWidth] at *; omega)
+
+prove_correct spotHalfOfOdd by
+  velvet_vcgen [spotHalfOfOdd] with (expose_names)
+  all_goals (norm_num at *; omega)
 
 prove_correct spotThirdBoxRow by
   velvet_vcgen [spotThirdBoxRow] with (expose_names)

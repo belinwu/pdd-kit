@@ -56,6 +56,16 @@ method spotStopsStackedAt69  returns (res : Bool)
   do
     return Pure.spotStopsStackedAt69
 
+method spotStopsClearTheRails  returns (res : Bool)
+  ensures ensures_1: (res = false : Prop)
+  do
+    return Pure.spotStopsClearTheRails
+
+method spotWideRowTooLong  returns (res : Bool)
+  ensures ensures_1: (res = false : Prop)
+  do
+    return Pure.spotWideRowTooLong
+
 method spotBranchesAt56  returns (res : Bool)
   ensures ensures_1: (res = false : Prop)
   do
@@ -81,7 +91,57 @@ method spotMarkAtOneColumn  returns (res : Int)
   do
     return Pure.spotMarkAtOneColumn
 
+method spotBranchNamesItsBoxAt3  returns (res : Int)
+  ensures ensures_1: (res = 6 : Prop)
+  do
+    return Pure.spotBranchNamesItsBoxAt3
+
 method spotBranchShapeAt16  returns (res : Int)
   ensures ensures_1: (res = 4 : Prop)
   do
     return Pure.spotBranchShapeAt16
+
+method spotTagWidthAscii  returns (res : Int)
+  ensures ensures_1: (res = 9 : Prop)
+  do
+    return Pure.spotTagWidthAscii
+
+method spotFirstRail  returns (res : Int)
+  ensures ensures_1: (res = 8 : Prop)
+  do
+    return Pure.spotFirstRail
+
+method spotSpineStaysAtBand  returns (res : Int)
+  ensures ensures_1: (res = 33 : Prop)
+  do
+    return Pure.spotSpineStaysAtBand
+
+method spotSpinePushedByBox  returns (res : Int)
+  ensures ensures_1: (res = 19 : Prop)
+  do
+    return Pure.spotSpinePushedByBox
+
+method spotBoxClampedAtFree  returns (res : Int)
+  ensures ensures_1: (res = 14 : Prop)
+  do
+    return Pure.spotBoxClampedAtFree
+
+method spotJumpFillAt64  returns (res : Int)
+  ensures ensures_1: (res = 6 : Prop)
+  do
+    return Pure.spotJumpFillAt64
+
+method spotStopsBesideAt70  returns (res : Bool)
+  ensures ensures_1: (res = true : Prop)
+  do
+    return Pure.spotStopsBesideAt70
+
+method spotReturnLinesAt57  returns (res : Bool)
+  ensures ensures_1: (res = true : Prop)
+  do
+    return Pure.spotReturnLinesAt57
+
+method spotBranchFallsBackAt2  returns (res : Int)
+  ensures ensures_1: (res = 6 : Prop)
+  do
+    return Pure.spotBranchFallsBackAt2
