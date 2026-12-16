@@ -75,6 +75,16 @@ Two independent reviewers read the contracts and tried to break them, in five ro
 - **One reviewer found that a move back's key reused a history position across reloads.** Deleting the selected 12:04 move back moved the pointer to a different 12:06 move back. Fix: the key is `plan:<slug>:jump:<index>@<at>`, so a replaced entry can't pass its selection to another move. The test "a move back's key names its entry, so a record that replaces that entry never hands its selection to another move" covers it.
 - **No reviewer has checked these two fixes.** They are in render.ts, not in graph-rules.ts. The panel's next review round checks them as fixes.
 
+## After round 5
+
+These changes are in render.ts, the code that calls the rules. graph-rules.ts and its tests are unchanged. The panel's sixth and seventh review rounds checked them as fixes, where those rounds came after them.
+
+- **The four-tries fix from round 5 held.** The sixth-round reviewer checked that a finished loop recorded once at try 4 shows "4 tries".
+- **render.ts hands the rules only safe whole numbers as indices.** It checks each index before the call, and the class guard LF-3 passes. Both seventh-round reviewers checked it: LF-3's three tests passed.
+- **A move back's key names its recorded steps.** The sixth-round reviewer found that the key `plan:<slug>:jump:<index>@<at>` still moved the selection on reload. A move replaced at the same place and time kept the key, and an entry added earlier changed it. The key then became `jump:plan:<slug>:<milestone>:<from step>><to step>@<at>#<n>`, and a fold's key `fold:plan:<slug>:<milestone>`.
+- **The seventh round checked that key in its earlier form.** One reviewer found it held. The other found that a move replaced at the same time still kept its key, and that a recorded time holding ":fold:" made Enter treat a move back as a fold. Fix: the key names the move's steps, and the panel tells folds from moves by the key's start. The test "a move back's key names its steps, so a different move at the same time never takes over its key, and no recorded time can make it a fold's" covers it. No reviewer has checked this last fix.
+- **render.ts measures widths in terminal columns.** The sixth-round reviewer found that a selected title of wide characters lost its chat cue in the checklist, because widths counted characters. A seventh-round reviewer checked every width in render.ts and found that wide titles keep their cue in both views.
+
 # Promises left to the caller
 
 The spec's first promise, that both views show the same items, isn't a rule of graph-rules.ts. Both views read render.ts's `progressGroups`, and tests check that each drawing shows its items once, in that order. The plan lists render.ts in its Trusted Computing Base.

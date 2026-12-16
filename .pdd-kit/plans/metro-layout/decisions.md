@@ -130,6 +130,22 @@ Both independent reviewers approved the unit, and both attacks held. Nothing cha
 - **The second reviewer** ran the trust gate, which ended justified. It checked every nine-flag input, 512 in all, and `perRowChoice` from 0 to 19. Its sweep drew 14 unusual runs at widths 1 to 200, in both styles, painted and plain, in the drawing, the panel and the CLI. It found no throw, overflow, style mismatch or lost selection.
 - **A note that changes no drawing, again:** the second reviewer repeated the fourth round's note on how metro.ts reads a cut stage tag. A stage name longer than 9 columns, such as "Verification", shows the effect. Plan, Prove and Ship never do, so it stays as it is.
 
+## After round 5
+
+The rules files are unchanged since round 5. Their callers changed, and these changes aren't a new review round of this unit:
+
+- **metro.ts hands its proved rules only safe integers:** a width that isn't a safe integer, such as `NaN`, `2.5` or 2^53, draws nothing. Every other number metro.ts hands a rule is checked first. A failed check throws, and the panel then shows the checklist in place of the graph. The class guard LF-3, which finds a number handed to a proved rule unchecked, now passes.
+- **render.ts measures in terminal columns:** it measures and cuts text with columns.ts's `columnsOf` and `fitColumns`, so a wide character or an emoji takes two columns. A title in wide characters keeps its chat cue in both views.
+- **Move-back and fold keys name what they stand for:** a move back's key is `jump:plan:<slug>:<milestone>:<from step>><to step>@<at>#<n>`, where `n` counts identical moves before it. A fold's key is `fold:plan:<slug>:<milestone>`. The panel tells them apart by the key's first word, which no recorded time can forge.
+
+Two reviewers checked the first two changes as fixes in rounds 6 and 7:
+
+- **LF-3 passed:** the class guard's three tests passed, and its allow list has no entry for metro.ts, flow.ts or render.ts.
+- **The drawings didn't change at safe widths:** both drawings matched their output from before the checks in 6,400 comparisons at widths 1 to 200. Unsafe widths drew nothing.
+- **Terminal columns passed:** every display width in render.ts goes through `columnsOf` or `fitColumns`, and wide-character titles keep their chat cue and fit their width.
+
+The key format in its final form came after those reviews. It fixes the round-7 finding that a replaced move at the same time could reuse a key, and a test covers it. No review round checked it. On the final branch I ran the map's and the flow chart's drawing and rules tests with the panel's render tests: 157 of 157 passed.
+
 # Where the spec and the code differ
 
 - The spec draws no map below 5 columns. The code then stands every station at column 0 and draws no turns.

@@ -50,3 +50,10 @@ Two independent reviewers read the contract and tried to break it, in five round
 - **One reviewer approved, and its attack held.** It compared 65,829 complete keys with the code before this feature, and only g and Tab changed. It also checked the application-mode arrows, the newline and keypad Enter through their proof tests.
 - **The other reviewer approved, and its attack held.** The trust gate passed with the test file. It confirmed that the round-4 tests hold through `watchAction`'s imported contract. It checked 17,025 key strings in Node against the contract and watch.ts's `splitKeys` and `panelKeyOf`, and found no difference.
 - **One small fix:** the plan's link to the panel's switch-view and next-plan handling in view.ts named lines that had moved. It now names their lines at the current commit.
+
+## After round 5
+
+`watchAction` and its tests are unchanged since round 5. These changes are in the code that reads keys for the panel. The panel's sixth and seventh review rounds checked them as fixes, where those rounds came after them.
+
+- **Atomic and Pi read the panel's letter keys through `matchesKey`.** At first only g and Tab went through it. A seventh-round reviewer found that q, j, k and p still compared the raw character, so the Kitty keyboard protocol's forms of those keys did nothing. Fix: j, k, p and q go through `matchesKey` too, and p is the PanelKey paste. Tests in apps/atomic-extension/test and apps/pi-extension/test cover the Kitty forms. No reviewer has checked this last fix.
+- **Each Tab moves one plan on.** The sixth-round reviewer found that two Tabs before a load finished moved only one plan. Fix: Tab moves on from the last plan it chose. A seventh-round reviewer then found that Tab stayed put when that plan had left the record. Fix: Tab moves on from the plan shown in that case. No reviewer has checked this last fix.

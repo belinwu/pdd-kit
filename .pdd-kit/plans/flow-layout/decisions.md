@@ -135,6 +135,22 @@ Both independent reviewers found the same gap in the drawing. The rules themselv
 - **Tested:** on the pushed branch I ran the map's and the flow chart's drawing and rules tests with the panel's render tests: 152 of 152 passed.
 - **Not run for the fix:** the trust gate and mutation runs. The fix changes render.ts and flow.ts, outside flow-rules.ts, and its proofs are unchanged.
 
+## After round 5
+
+The rules files are unchanged since round 5. Their callers changed, and these changes aren't a new review round of this unit:
+
+- **flow.ts hands its proved rules only safe integers:** a width that isn't a safe integer, or is below 1, draws nothing. A very large safe width draws as 120 columns does. Every other number flow.ts hands a rule is checked first, and the chart draws nothing when one fails. The class guard LF-3, which finds a number handed to a proved rule unchecked, now passes.
+- **render.ts measures in terminal columns:** it measures and cuts text with columns.ts's `columnsOf` and `fitColumns`, so a wide character or an emoji takes two columns. A title in wide characters keeps its chat cue in both views.
+- **Move-back and fold keys name what they stand for:** a move back's key is `jump:plan:<slug>:<milestone>:<from step>><to step>@<at>#<n>`, where `n` counts identical moves before it. A fold's key is `fold:plan:<slug>:<milestone>`. The panel tells them apart by the key's first word, which no recorded time can forge.
+
+Two reviewers checked the first two changes as fixes in rounds 6 and 7:
+
+- **LF-3 passed:** the class guard's three tests passed, and its allow list has no entry for metro.ts, flow.ts or render.ts.
+- **The drawings didn't change at safe widths:** both drawings matched their output from before the checks in 6,400 comparisons at widths 1 to 200. Unsafe widths drew nothing.
+- **Terminal columns passed:** every display width in render.ts goes through `columnsOf` or `fitColumns`, and wide-character titles keep their chat cue and fit their width.
+
+The key format in its final form came after those reviews. It fixes the round-7 finding that a replaced move at the same time could reuse a key, and a test covers it. No review round checked it. On the final branch I ran the map's and the flow chart's drawing and rules tests with the panel's render tests: 157 of 157 passed.
+
 # Where the spec and the code differ
 
 - The spec's layout rules stand the stops side by side from 70 columns and one under the other from 57 to 69. Below 57 the jumps are named branches. The code also stacks the stops when the blocked stop would reach the labels' column in either style. It lists branches whenever any row is too wide in either style.
