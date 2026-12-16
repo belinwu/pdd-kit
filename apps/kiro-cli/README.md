@@ -20,6 +20,7 @@ Proof-Driven Development Kit (PDD Kit) adds formal verification to Kiro CLI. You
 | `pdd-ship` | Adds the proof to your build and CI. |
 | `pdd-setup` | Installs a proof backend. |
 | `pdd-status` | Shows the checklist of where verification stands, when you run `/pdd-status`. |
+| `pdd-graph` | Shows the run as a graph of its steps, when you run `/pdd-graph`. |
 | `verus`, `lemmascript-typescript`, `pulse-c`, `pulse-csharp`, `tla` | The rules of each proof backend: Rust, TypeScript, C, C#, and protocols and state machines. |
 | `lean4`, `lean-proof`, `lean-mwe` | Help with the Lean proofs that LemmaScript writes. |
 | `fstar-coder`, `fstarverifier`, `krmlextraction`, `pal-proving`, `proofdebugging`, `smtprofiling`, `specreview` | Help with Pulse proofs for C and C#. |

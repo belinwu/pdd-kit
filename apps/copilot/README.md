@@ -8,6 +8,7 @@ Proof-Driven Development Kit (PDD Kit) adds formal verification to Copilot CLI. 
 - **`ast_grep`**: code search by syntax tree, in 62 languages. Copilot uses it to find code. Ask for it, for example: "Use ast_grep to list every function in src/." The `pdd-kit` MCP server serves it. An MCP server is a helper program that gives Copilot tools.
 - **`pldb`**: an MCP server that searches programming-language research papers. The skills use it to find published proof methods, and you can ask for it too.
 - **`/pdd-status`**: the checklist of where verification stands. See [See the checklist](#see-the-checklist).
+- **`/pdd-kit:pdd-graph`**: the same run as a map of its steps and each move back. Add `flow` for a flow chart, or `mermaid` for Mermaid.
 - **The proof tools**, such as Verus: start Copilot from a shell where you ran `eval "$(pdd-kit tool env)"`, and the commands that Copilot runs find them.
 
 <details>
@@ -21,6 +22,7 @@ Proof-Driven Development Kit (PDD Kit) adds formal verification to Copilot CLI. 
 | `pdd-ship` | Adds the proof to your build and CI. |
 | `pdd-setup` | Installs a proof backend. |
 | `pdd-status` | Shows the checklist of where verification stands, only when you run it. |
+| `pdd-graph` | Shows the run as a graph of its steps, only when you run it. |
 | `verus`, `lemmascript-typescript`, `pulse-c`, `pulse-csharp`, `tla` | The rules of each proof backend: Rust, TypeScript, C, C#, and protocols and state machines. |
 | `lean4`, `lean-proof`, `lean-mwe` | Help with the Lean proofs that LemmaScript writes. |
 | `fstar-coder`, `fstarverifier`, `krmlextraction`, `pal-proving`, `proofdebugging`, `smtprofiling`, `specreview` | Help with Pulse proofs for C and C#. |

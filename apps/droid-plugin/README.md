@@ -9,6 +9,7 @@ Proof-Driven Development Kit (PDD Kit) adds formal verification to Droid. You as
 - **`pldb`**: an MCP server that searches programming-language research papers. The skills use it to find published proof methods, and you can ask for it too.
 - **Verification progress in the status line**, if you agree: a line under the prompt, such as `⊢ PDD refunds ▓▓▓▓░░░░░░░░ 31% · Reviewers are checking the contracts (try 2 of 5) · Next: write the plan`. See [Show progress in the status line](#show-progress-in-the-status-line).
 - **`/pdd-status`**: Droid shows the checklist of where verification stands. See [See the checklist](#see-the-checklist).
+- **`/pdd-graph`**: Droid shows the same run as a map of its steps and each move back. Add `flow` for a flow chart, or `mermaid` for Mermaid.
 
 <details>
 <summary>What each skill does</summary>

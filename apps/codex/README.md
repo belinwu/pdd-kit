@@ -8,6 +8,7 @@ Proof-Driven Development Kit (PDD Kit) adds formal verification to Codex. You as
 - **`ast_grep`**: code search by syntax tree, in 62 languages. Codex uses it to find code. Ask for it, for example: "Use ast_grep to list every function in src/." The `pdd-kit` MCP server serves it, in the folder where you run Codex. An MCP server is a helper program that gives Codex tools.
 - **`pldb`**: an MCP server in the plugin that searches programming-language research papers. The skills use it to find published proof methods, and you can ask for it too.
 - **`$pdd-status`**: Codex shows the checklist of where verification stands. See [See the checklist](#see-the-checklist).
+- **`$pdd-graph`**: Codex shows the same run as a map of its steps and each move back. Add `flow` for a flow chart, or `mermaid` for Mermaid.
 
 <details>
 <summary>What each skill does</summary>
@@ -20,6 +21,7 @@ Proof-Driven Development Kit (PDD Kit) adds formal verification to Codex. You as
 | `pdd-ship` | Adds the proof to your build and CI. |
 | `pdd-setup` | Installs a proof backend. |
 | `pdd-status` | Shows the checklist of where verification stands, only when you run it. |
+| `pdd-graph` | Shows the run as a graph of its steps, only when you run it. |
 | `verus`, `lemmascript-typescript`, `pulse-c`, `pulse-csharp`, `tla` | The rules of each proof backend: Rust, TypeScript, C, C#, and protocols and state machines. |
 | `lean4`, `lean-proof`, `lean-mwe` | Help with the Lean proofs that LemmaScript writes. |
 | `fstar-coder`, `fstarverifier`, `krmlextraction`, `pal-proving`, `proofdebugging`, `smtprofiling`, `specreview` | Help with Pulse proofs for C and C#. |

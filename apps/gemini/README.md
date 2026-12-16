@@ -9,6 +9,7 @@ Proof-Driven Development Kit (PDD Kit) adds formal verification to Gemini CLI. Y
 - **`pldb`**: an MCP server that searches programming-language research papers. The skills use it to find published proof methods, and you can ask for it too.
 - **`GEMINI.md`**: a short file that sends verification requests to the skills.
 - **`/pdd-status`**: Gemini shows the checklist of where verification stands. See [See the checklist](#see-the-checklist).
+- **`/pdd-graph`**: Gemini shows the same run as a map of its steps and each move back. Add `flow` for a flow chart, or `mermaid` for Mermaid.
 
 <details>
 <summary>What each skill does</summary>

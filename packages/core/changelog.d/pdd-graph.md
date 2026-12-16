@@ -1,0 +1,13 @@
+### Added
+
+- `pdd-kit tool progress show --format graph` draws a plan as a map of its steps, the path it took and each move back, as a metro map or, with `--drawing flow`, a flow chart. It fits the terminal, or 80 columns when the output isn't one. `--format mermaid` prints the plan as a Mermaid flow chart for a pull request or a plan.
+  ([#TODO-PR](https://github.com/githubnext/pdd-kit/pull/TODO-PR))
+- `pdd-kit tool progress watch --view graph` opens the panel on the graph. In the panel, g switches between the checklist and the graph and keeps the step chosen, and Tab shows the next plan.
+  ([#TODO-PR](https://github.com/githubnext/pdd-kit/pull/TODO-PR))
+
+### Changed
+
+- The checklist shows each move back as a row under the step it left, with its time, and says how often a step was redone, how many tries a finished loop took and the repairs of the current round. The facts both views draw come from rules proven with LemmaScript.
+  ([#TODO-PR](https://github.com/githubnext/pdd-kit/pull/TODO-PR))
+- The step under way is orange: 256-colour orange where the terminal has it, else yellow.
+  ([#TODO-PR](https://github.com/githubnext/pdd-kit/pull/TODO-PR))

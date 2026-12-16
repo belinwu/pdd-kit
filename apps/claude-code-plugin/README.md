@@ -9,6 +9,7 @@ Proof-Driven Development Kit (PDD Kit) adds formal verification to Claude Code. 
 - **`pldb`**: an MCP server that searches programming-language research papers. The skills use it to find published proof methods, and you can ask for it too.
 - **Verification progress in the status line**, if you agree: a line under the prompt, such as `⊢ PDD refunds ▓▓▓▓░░░░░░░░ 31% · Reviewers are checking the contracts (try 2 of 5) · Next: write the plan`. See [Show progress in the status line](#show-progress-in-the-status-line).
 - **`/pdd-status`**: the checklist of where verification stands, in a pane, without asking Claude. See [See the checklist](#see-the-checklist).
+- **`/pdd-graph`**: the same run as a map of its steps and each move back, in the same pane. `/pdd-graph flow` draws it as a flow chart.
 
 <details>
 <summary>What each skill does</summary>
