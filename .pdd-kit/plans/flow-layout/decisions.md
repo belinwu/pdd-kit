@@ -29,7 +29,7 @@ These calls were made while nobody could answer. Each one is an assumption you c
 - **The fold reads " +N earlier"** beside the return lines, and "├─ +N earlier" in the narrow chart.
 - **A jump's answer is "no"** out of the reviewers and the approval, and "edit" out of any other box.
 - **The repair arm leaves room for " 9 repairs ",** so it doesn't move as repairs happen within security's ten tries.
-- **A stopped security draws its exit solid,** in the stopped tone.
+- **A stopped security draws its exit solid,** in the stopped tone. Where a narrow row has no room for the line, the exit leads with the stopped mark. That is ✗ in Unicode, and `[!]`, or `!` at one column, in ASCII. So blocked and failed differ without colour.
 - **"Same layout" means the same choices:** the same choice of return lines or branches, the same arrangement of the stops and the same shape for each row. Columns in ASCII still sit about two further right, because its marks are three columns wide.
 - **The wider ASCII rows decide the layout.** State B now lists branches at 57 and 58 columns in Unicode too. State A's ASCII chart keeps its return lines at 57 and 58 columns, where the design's prototype listed branches.
 - **Narrow rows drop what they can spare before the cut:** each row has shapes, fullest first, and takes the first that fits in both styles. A branch goes from `├─ no ─▶ ↩ 12:07 to contracts` down to `contracts 12:07`, then `con 12:07` and `con`. A box drops its brackets and keeps its mark first.
@@ -99,11 +99,30 @@ Two independent reviewers read the contracts and tried to break the chart again.
 - **Type check:** `tsc` is clean.
 - **Node tests:** the chart's drawing tests, the rules' tests and `lemmascript-faithful.test.ts` pass. The faithful test passed 61 of 61 when run with the real LemmaScript. On the pushed branch I ran the drawing and rules tests with the panel's render tests: 80 of 80 passed.
 - **Spec mutation, full run:** all 30 mutants were killed.
-- **Code mutation, full run:** still running. Its result is pending.
+- **Code mutation, full run:** this run was still going when the fourth review started. Its result is in the fourth review's checks.
 
 ## Fourth review
 
-A fourth review round is under way. Its findings aren't in this plan yet.
+Two independent reviewers read the contracts and tried to break the chart again. The second reviewer approved the unit. Its sweep of widths 1 to 200 and 8,000 random drawings found no throw, overflow, style mismatch or lost selection. The first reviewer found the gap below, and its fix follows. Branches to different boxes in the same minute stayed distinct in both reviews.
+
+- **Blocked and failed drew the same chart without colour.** At 16 columns a run blocked in security and one that failed there drew the same rows in both styles. Only the tone told them apart, because the narrow exits drop the solid line that marks the exit taken. Fix: where its row has no room for the line, the exit a stopped run took leads with the stopped mark. It reads `✗ blocked: stop` against `├ failed: stop`. In ASCII it reads `[!]`, or `!` at one column. The fullest shape keeps its solid line. A test draws both runs with no colour at every width from 1 to 120, in both styles, and checks that they differ. It also pins the rows at 16 and 44 columns. It fails against the flow.ts from before the fix.
+- **A proof test promised less than its answer.** Two code mutants of `spotLabelsClearLastRail`'s body survived, because the test claimed only at least 2. Fix: it also pins exactly 2. Both mutants, applied by hand, now fail the proof.
+
+## Checks after the fourth review's fixes
+
+- **Trust gate:** `node bin/pdd-kit.mjs tool lemmascript trust packages/core/src/progress/flow-rules.ts packages/core/src/progress/flow-rules.test.ts` exits 0, with 61 functions proven and all 19 refuted tests refused.
+- **Type check:** `tsc` is clean.
+- **Node tests:** `progress-flow.test.ts`, `flow-rules.test.ts` and `lemmascript-faithful.test.ts`, with the real LemmaScript, passed 118 of 118. On the pushed branch I ran the map's and the flow chart's drawing and rules tests with the panel's render tests: 147 of 147 passed.
+- **Spec mutation, full run:** 30 of 376 sites were sampled, and all 30 mutants were killed.
+- **Code mutation, full run:** 60 of 169 sites were sampled, and 55 mutants were killed. Of the 5 survivors:
+  - Two mutated the body of `spotLabelsClearLastRail`, which claimed only at least 2. The test now pins exactly 2, and both mutants fail the proof.
+  - `>=` to `>` in `armColumn` is equivalent: when the two values are equal, both branches return the same value.
+  - `halfOf(15)` to `halfOf(14)` in `spotHalfOfOdd` gives 7 either way.
+  - `+ 0` to `- 0` in the same test changes nothing. That line makes LemmaScript prove the test through `halfOf`'s contract.
+
+## Fifth review
+
+A fifth review round, the last one allowed, is under way. Its findings aren't in this plan yet.
 
 # Where the spec and the code differ
 

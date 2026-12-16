@@ -13,10 +13,10 @@ These calls were made while nobody could answer. Each one is an assumption you c
 - **Code and contracts together:** the rules' code was written with its contracts, before anyone approved a plan, because the run had to go on unattended. Two independent reviewers then read the contracts and tried to break them. The contracts changed after their findings, as listed below.
 - **The per-unit gate proves the unit:** `pdd-kit tool lemmascript ready` fails in this repository, because `scripts/tools/lean/smoke` has a lakefile and no `lean-toolchain`. The trust gate for metro-rules.ts with metro-rules.test.ts proves the unit. The ready check's failure is a fault in the repository, not in these rules.
 - **No merge to main:** the work is on the branch `feat/pdd-graph`, in a draft pull request, because of the code freeze.
-- **Tests go through the contracts:** every test of a rule whose contract names only its parameters is in metro-rules.test.ts, where it proves from the imported contract. The eight tests of `stationsPerRow` stay in metro-rules.ts, because its contract names `perRowChoice`, which LemmaScript carries only within that file.
+- **Tests go through the contracts:** every test of a rule whose contract names only its parameters is in metro-rules.test.ts, where it proves from the imported contract. The nine tests of `stationsPerRow` and the one of `perRowChoice` stay in metro-rules.ts, because `stationsPerRow`'s contract names `perRowChoice`. LemmaScript carries `perRowChoice` only within that file.
 - **Numbers in place of constants:** the contracts that metro-rules.test.ts proves through write 12 for the gap and 2 for the margin. LemmaScript carries no constant of metro-rules.ts into another file's proofs. A comment at the top of metro-rules.ts says so.
 - **Halving inside the faithful subset:** LemmaScript translates `Math.floor` faithfully only when the value it halves is a whole number from 0 up in the proof. A `//@ type nat` on a parameter would stop other files from importing the rule. So `trackLabelGap` and `trackLabelStart` halve a local constant typed `nat`, and they require `span >= 1` and `spare >= 0`. metro.ts always meets both.
-- **The choices are a table:** `perRowChoice` lists 8, 6, 5, 4, 3, 2 and 1, then returns 0, and metro.ts tries choices until it gets 0. No constant counts the choices, so no constant can drop one.
+- **The choices are a table:** `perRowChoice` lists 8, 6, 5, 4, 3, 2 and 1, then returns 0, and metro.ts tries choices until it gets 0. Its contract states the whole table, 0 included, for every index. No constant counts the choices, so no constant can drop one.
 - **No division by a variable:** the rows come from `rowLength`, a full row or the stations left, in place of a division and a remainder.
 
 ## What the map draws
@@ -100,7 +100,23 @@ The shared layout changed some drawings. In state B at 84 columns and state A at
 
 ## Fourth review
 
-A fourth review round is next. Its findings aren't in this plan yet.
+Two independent reviewers read the contracts and tried to break the map again. The second reviewer approved the unit. Its sweep of widths 1 to 200 and 8,000 random drawings found no throw, overflow, style mismatch or lost selection. The first reviewer found the gap below, and its fix follows.
+
+- **A flag past the table picked no station.** `stationsPerRow` with seven false flags and then a true one returned 0, though a row should hold at least one station. The contract didn't limit how many flags it takes. A mutant that made `perRowChoice(7)` return 1 in place of 0 also passed the proofs and all 43 Node tests. metro.ts passes only seven flags, so no drawing was affected. Fix:
+  - `perRowChoice`'s contract states its whole table: 8, 6, 5, 4, 3, 2 and 1, then 0 for every later index.
+  - `stationsPerRow` takes a flag only where the table holds a choice, and its contract adds that a row holds at least one station.
+  - New tests: `spotFlagPastTheTable` returns 1 and `spotPastTheTable` returns 0, each with a refuted test.
+- **A note that changes no drawing.** The second reviewer noted that metro.ts reads a stage tag as whole when its cut keeps every span, even when the last span is cut short. For the Plan, Prove and Ship tags, `tagShowsCount` already refuses the count whenever the room is below 9, so no map is affected. It isn't changed.
+
+## Checks after the fourth review's fixes
+
+- **Trust gate:** `node bin/pdd-kit.mjs tool lemmascript trust packages/core/src/progress/metro-rules.ts packages/core/src/progress/metro-rules.test.ts` exits 0, with 81 functions proven and all 21 refuted tests refused.
+- **Node tests:** on the pushed branch I ran the map's and the flow chart's drawing and rules tests with the panel's render tests: 147 of 147 passed.
+- **Mutation, full runs:** pending. A run is under way.
+
+## Fifth review
+
+A fifth review round, the last one allowed, is under way. Its findings aren't in this plan yet.
 
 # Where the spec and the code differ
 
