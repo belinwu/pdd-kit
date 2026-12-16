@@ -28,7 +28,7 @@ opaque wideFits (width : Int) (lengths : Array Int) (asciiLengths : Array Int) :
 @[grind] axiom wideFits_spec (width : Int) (lengths : Array Int) (asciiLengths : Array Int) : (wideFits width lengths asciiLengths → ∀ j : Nat, j < lengths.size → lengths[j]! ≤ width) ∧ (wideFits width lengths asciiLengths → ∀ j : Nat, j < asciiLengths.size → asciiLengths[j]! ≤ width) ∧ (wideFits width lengths asciiLengths → width ≥ 57) ∧ (width ≥ 57 → (∀ j : Nat, j < lengths.size → lengths[j]! ≤ width) → (∀ j : Nat, j < asciiLengths.size → asciiLengths[j]! ≤ width) → wideFits width lengths asciiLengths)
 
 opaque keptChars (len : Int) (room : Int) (ellipsis : Int) : Int
-@[grind] axiom keptChars_spec (len : Int) (room : Int) (ellipsis : Int) : (len ≥ 0 ∧ room ≥ 0 ∧ ellipsis ≥ 1) → (keptChars len room ellipsis + (if len > room ∧ room > ellipsis then ellipsis else 0) ≤ room) ∧ (keptChars len room ellipsis ≥ 0) ∧ (len ≥ 1 → room ≥ 1 → keptChars len room ellipsis ≥ 1) ∧ (len ≤ room → keptChars len room ellipsis = len) ∧ (len > room → room > ellipsis → keptChars len room ellipsis = room - ellipsis) ∧ (len > room → room ≤ ellipsis → keptChars len room ellipsis = room)
+@[grind] axiom keptChars_spec (len : Int) (room : Int) (ellipsis : Int) : (len ≥ 0 ∧ room ≥ 1 ∧ ellipsis ≥ 1) → (keptChars len room ellipsis + (if len > room ∧ room > ellipsis then ellipsis else 0) ≤ room) ∧ (len ≤ room → keptChars len room ellipsis = len) ∧ (len > room → room > ellipsis → keptChars len room ellipsis = room - ellipsis) ∧ (len > room → room ≤ ellipsis → keptChars len room ellipsis = room)
 
 opaque shapeIndex (width : Int) (lengths : Array Int) (asciiLengths : Array Int) : Int
 @[grind] axiom shapeIndex_spec (width : Int) (lengths : Array Int) (asciiLengths : Array Int) : (lengths.size ≥ 1 ∧ asciiLengths.size = lengths.size) → (shapeIndex width lengths asciiLengths ≥ 0 ∧ shapeIndex width lengths asciiLengths < lengths.size) ∧ (shapeIndex width lengths asciiLengths + 1 = lengths.size ∨ shapeIndex width lengths asciiLengths < lengths.size ∧ lengths[(shapeIndex width lengths asciiLengths).toNat]! ≤ width ∧ asciiLengths[(shapeIndex width lengths asciiLengths).toNat]! ≤ width) ∧ (∀ j : Nat, j < shapeIndex width lengths asciiLengths → j < lengths.size ∧ (lengths[j]! > width ∨ asciiLengths[j]! > width))
@@ -50,11 +50,17 @@ def spotThirdRailAscii  : Int :=
 def spotContractsBox  : Int :=
   boxLeft 29 15 7 10
 
+def spotEvenBox  : Int :=
+  boxLeft 29 16 8 10
+
 def spotArrowIntoContracts  : Int :=
   arrowLength 8 22
 
 def spotRepairArm  : Int :=
   armColumn 33 41 11
+
+def spotArmClearsBox  : Int :=
+  armColumn 33 41 7
 
 def spotStopsStackedAt69  : Bool :=
   stopsBeside 69 33 10 18 35 12 19
@@ -71,6 +77,12 @@ def spotAsciiRowDecidesAt57  : Bool :=
 
 def spotCutLabel  : Int :=
   keptChars 20 10 1
+
+def spotWholeLabel  : Int :=
+  keptChars 10 10 1
+
+def spotMarkAtOneColumn  : Int :=
+  keptChars 9 1 1
 
 def spotBranchShapeAt16  : Int :=
   let lengths := #[29, 23, 19, 17, 15]

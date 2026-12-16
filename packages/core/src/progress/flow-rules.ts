@@ -50,7 +50,6 @@ export function freeColumn(rails: number, ascii: boolean): number {
   // No two labels or lines overlap
   //@ ensures forall(r: nat, r < rails ==> railColumn(r, ascii) + 2 <= \result)
   //@ ensures forall(r: nat, r + 1 < rails ==> railColumn(r, ascii) + 2 <= railColumn(r + 1, ascii))
-  //@ ensures rails >= 0 ==> \result >= tagWidth(ascii) + 1
   // Note: the column after the last return line and a space.
   //@ ensures \result === tagWidth(ascii) + 1 + 2 * rails
   return tagWidth(ascii) + 1 + 2 * rails;
@@ -195,14 +194,14 @@ export function shapeIndex(width: number, lengths: number[], asciiLengths: numbe
   return found ? at : lengths.length - 1;
 }
 
-/** How many characters of a text `len` long a row keeps in `room`: all, or as many as leave room for the ellipsis. */
+/**
+ * How many characters of a text `len` long a row keeps in `room`: all, or as many as leave room for the ellipsis. A row
+ * cut to one column or more keeps at least its first character, a step's mark.
+ */
 export function keptChars(len: number, room: number, ellipsis: number): number {
-  //@ requires len >= 0 && room >= 0 && ellipsis >= 1
+  //@ requires len >= 0 && room >= 1 && ellipsis >= 1
   // No row is wider than the width
   //@ ensures \result + (len > room && room > ellipsis ? ellipsis : 0) <= room
-  //@ ensures \result >= 0
-  // Note: a row cut to one column or more keeps its first character, a step's mark.
-  //@ ensures len >= 1 && room >= 1 ==> \result >= 1
   // Note: the text is cut only when it doesn't fit, and ends in the ellipsis when there is room for one.
   //@ ensures len <= room ==> \result === len
   //@ ensures len > room && room > ellipsis ==> \result === room - ellipsis
@@ -250,9 +249,16 @@ export function boxRow(heights: number[], i: number, lead: number): number {
 // The proof tests whose contracts name the helpers above live here, since lsc carries those helpers only within this
 // file; the others are in flow-rules.test.ts.
 
-// pdd_spot: The third box, a row into its part, is on row 6 when the parts before it take 3 and 2 rows.
-//@ ensures \result === 6
+// pdd_spot: The third box, a row into its part, is on row 5 when the parts before it take 3 rows and 1.
+//@ ensures \result === 5
 export function spotThirdBoxRow(): number {
-  const heights = [3, 2, 4];
+  const heights = [3, 1, 4];
   return boxRow(heights, 2, 1);
+}
+
+// pdd_spot: The second box, leading its part, is on row 3 when the first box's part takes 3 rows.
+//@ ensures \result === 3
+export function spotSecondBoxRow(): number {
+  const heights = [3, 1, 4];
+  return boxRow(heights, 1, 0);
 }

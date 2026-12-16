@@ -91,3 +91,9 @@ prove_correct spotThirdBoxRow by
   all_goals first
     | decide
     | (rw [ensures_3]; simp [Pure.rowsBefore])
+
+prove_correct spotSecondBoxRow by
+  velvet_vcgen [spotSecondBoxRow] with (expose_names)
+  all_goals first
+    | decide
+    | (rw [ensures_3]; simp [Pure.rowsBefore])

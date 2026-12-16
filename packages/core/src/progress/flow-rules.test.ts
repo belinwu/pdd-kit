@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { armColumn, arrowLength, boxLeft, keptChars, railColumn, shapeIndex, spineBand, spineColumn, spotThirdBoxRow, stopsBeside, wideFits } from "./flow-rules.ts";
+import { armColumn, arrowLength, boxLeft, keptChars, railColumn, shapeIndex, spineBand, spineColumn, spotSecondBoxRow, spotThirdBoxRow, stopsBeside, wideFits } from "./flow-rules.ts";
 
 // The proof tests of flow-rules.ts whose contracts name only their parameters: each proves from the imported contract.
 
@@ -34,6 +34,12 @@ export function spotContractsBox(): number {
   return boxLeft(29, 15, 7, 10);
 }
 
+// pdd_spot: The code+proof box, 16 long, starts at column 21 on a spine at column 29, its middle on the spine.
+//@ ensures \result === 21
+export function spotEvenBox(): number {
+  return boxLeft(29, 16, 8, 10);
+}
+
 // pdd_spot: The arrow from the return line at column 8 into a box at column 22 has 12 line characters.
 //@ ensures \result === 12
 export function spotArrowIntoContracts(): number {
@@ -44,6 +50,12 @@ export function spotArrowIntoContracts(): number {
 //@ ensures \result === 47
 export function spotRepairArm(): number {
   return armColumn(33, 41, 11);
+}
+
+// pdd_spot: The security loop's arm stands three columns past a box ending before column 41, when its label needs less.
+//@ ensures \result === 44
+export function spotArmClearsBox(): number {
+  return armColumn(33, 41, 7);
 }
 
 // pdd_spot: At 69 columns, blocked and failed stand one under the other.
@@ -74,6 +86,18 @@ export function spotCutLabel(): number {
   return keptChars(20, 10, 1);
 }
 
+// pdd_spot: A label exactly as long as its room is kept whole.
+//@ ensures \result === 10
+export function spotWholeLabel(): number {
+  return keptChars(10, 10, 1);
+}
+
+// pdd_spot: In one column a row keeps its first character, a step's mark.
+//@ ensures \result === 1
+export function spotMarkAtOneColumn(): number {
+  return keptChars(9, 1, 1);
+}
+
 // pdd_spot: At 16 columns a branch takes its fifth shape, the first that fits in both styles.
 //@ ensures \result === 4
 export function spotBranchShapeAt16(): number {
@@ -87,14 +111,19 @@ test("spotSpineBandAt64Ascii", () => assert.equal(spotSpineBandAt64Ascii(), 31))
 test("spotSpinePushedByLabels", () => assert.equal(spotSpinePushedByLabels(), 32));
 test("spotThirdRailAscii", () => assert.equal(spotThirdRailAscii(), 14));
 test("spotContractsBox", () => assert.equal(spotContractsBox(), 22));
+test("spotEvenBox", () => assert.equal(spotEvenBox(), 21));
 test("spotArrowIntoContracts", () => assert.equal(spotArrowIntoContracts(), 12));
 test("spotRepairArm", () => assert.equal(spotRepairArm(), 47));
+test("spotArmClearsBox", () => assert.equal(spotArmClearsBox(), 44));
 test("spotStopsStackedAt69", () => assert.equal(spotStopsStackedAt69(), false));
 test("spotBranchesAt56", () => assert.equal(spotBranchesAt56(), false));
 test("spotAsciiRowDecidesAt57", () => assert.equal(spotAsciiRowDecidesAt57(), false));
 test("spotCutLabel", () => assert.equal(spotCutLabel(), 9));
+test("spotWholeLabel", () => assert.equal(spotWholeLabel(), 10));
+test("spotMarkAtOneColumn", () => assert.equal(spotMarkAtOneColumn(), 1));
 test("spotBranchShapeAt16", () => assert.equal(spotBranchShapeAt16(), 4));
-test("spotThirdBoxRow", () => assert.equal(spotThirdBoxRow(), 6));
+test("spotThirdBoxRow", () => assert.equal(spotThirdBoxRow(), 5));
+test("spotSecondBoxRow", () => assert.equal(spotSecondBoxRow(), 3));
 
 // pdd_refute: spine_ignores_the_labels
 //@ skip
@@ -108,6 +137,13 @@ export function refuteSpinePushedByLabels(): number {
 //@ ensures \result === 29
 export function refuteContractsBox(): number {
   return spotContractsBox();
+}
+
+// pdd_refute: even_box_starts_a_column_right
+//@ skip
+//@ ensures \result === 22
+export function refuteEvenBox(): number {
+  return spotEvenBox();
 }
 
 // pdd_refute: arrow_stops_short_of_the_box
@@ -150,4 +186,18 @@ export function refuteBranchShapeAt16(): number {
 //@ ensures \result === 12
 export function refuteThirdRailAscii(): number {
   return spotThirdRailAscii();
+}
+
+// pdd_refute: one_column_keeps_nothing
+//@ skip
+//@ ensures \result === 0
+export function refuteMarkAtOneColumn(): number {
+  return spotMarkAtOneColumn();
+}
+
+// pdd_refute: box_row_ignores_the_lead
+//@ skip
+//@ ensures \result === 4
+export function refuteThirdBoxRow(): number {
+  return spotThirdBoxRow();
 }

@@ -22,6 +22,10 @@ prove_correct spotContractsBox by
   velvet_vcgen [spotContractsBox] with (expose_names; try finish)
   all_goals (simp only [Pure.spotContractsBox]; have h := boxLeft_spec 29 15 7 10 (by decide); omega)
 
+prove_correct spotEvenBox by
+  velvet_vcgen [spotEvenBox] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotEvenBox]; have h := boxLeft_spec 29 16 8 10 (by decide); omega)
+
 prove_correct spotArrowIntoContracts by
   velvet_vcgen [spotArrowIntoContracts] with (expose_names; try finish)
   all_goals (simp only [Pure.spotArrowIntoContracts]; have h := arrowLength_spec 8 22 (by decide); omega)
@@ -29,6 +33,10 @@ prove_correct spotArrowIntoContracts by
 prove_correct spotRepairArm by
   velvet_vcgen [spotRepairArm] with (expose_names; try finish)
   all_goals (simp only [Pure.spotRepairArm]; have h := armColumn_spec 33 41 11; omega)
+
+prove_correct spotArmClearsBox by
+  velvet_vcgen [spotArmClearsBox] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotArmClearsBox]; have h := armColumn_spec 33 41 7; omega)
 
 prove_correct spotStopsStackedAt69 by
   velvet_vcgen [spotStopsStackedAt69] with (expose_names; try finish)
@@ -57,8 +65,20 @@ prove_correct spotCutLabel by
   velvet_vcgen [spotCutLabel] with (expose_names; try finish)
   all_goals (
     simp only [Pure.spotCutLabel]
-    have h := (keptChars_spec 20 10 1 (by decide)).2.2.2.2.1
+    have h := (keptChars_spec 20 10 1 (by decide)).2.2.1
     exact h (by decide) (by decide))
+
+prove_correct spotWholeLabel by
+  velvet_vcgen [spotWholeLabel] with (expose_names; try finish)
+  all_goals (
+    simp only [Pure.spotWholeLabel]
+    exact (keptChars_spec 10 10 1 (by decide)).2.1 (by decide))
+
+prove_correct spotMarkAtOneColumn by
+  velvet_vcgen [spotMarkAtOneColumn] with (expose_names; try finish)
+  all_goals (
+    simp only [Pure.spotMarkAtOneColumn]
+    exact (keptChars_spec 9 1 1 (by decide)).2.2.2 (by decide) (by decide))
 
 prove_correct spotBranchShapeAt16 by
   velvet_vcgen [spotBranchShapeAt16] with (expose_names; try finish)

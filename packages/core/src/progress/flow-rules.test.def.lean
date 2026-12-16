@@ -31,6 +31,11 @@ method spotContractsBox  returns (res : Int)
   do
     return Pure.spotContractsBox
 
+method spotEvenBox  returns (res : Int)
+  ensures ensures_1: (res = 21 : Prop)
+  do
+    return Pure.spotEvenBox
+
 method spotArrowIntoContracts  returns (res : Int)
   ensures ensures_1: (res = 12 : Prop)
   do
@@ -40,6 +45,11 @@ method spotRepairArm  returns (res : Int)
   ensures ensures_1: (res = 47 : Prop)
   do
     return Pure.spotRepairArm
+
+method spotArmClearsBox  returns (res : Int)
+  ensures ensures_1: (res = 44 : Prop)
+  do
+    return Pure.spotArmClearsBox
 
 method spotStopsStackedAt69  returns (res : Bool)
   ensures ensures_1: (res = false : Prop)
@@ -60,6 +70,16 @@ method spotCutLabel  returns (res : Int)
   ensures ensures_1: (res = 9 : Prop)
   do
     return Pure.spotCutLabel
+
+method spotWholeLabel  returns (res : Int)
+  ensures ensures_1: (res = 10 : Prop)
+  do
+    return Pure.spotWholeLabel
+
+method spotMarkAtOneColumn  returns (res : Int)
+  ensures ensures_1: (res = 1 : Prop)
+  do
+    return Pure.spotMarkAtOneColumn
 
 method spotBranchShapeAt16  returns (res : Int)
   ensures ensures_1: (res = 4 : Prop)

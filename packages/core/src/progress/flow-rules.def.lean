@@ -31,8 +31,7 @@ method railColumn (rank : Int) (ascii : Bool) returns (res : Int)
 method freeColumn (rails : Int) (ascii : Bool) returns (res : Int)
   ensures ensures_1: (∀ r : Nat, r < rails → Pure.railColumn r ascii + 2 ≤ res : Prop)
   ensures ensures_2: (∀ r : Nat, r + 1 < rails → Pure.railColumn r ascii + 2 ≤ Pure.railColumn (r + 1) ascii : Prop)
-  ensures ensures_3: (rails ≥ 0 → res ≥ Pure.tagWidth ascii + 1 : Prop)
-  ensures ensures_4: (res = Pure.tagWidth ascii + 1 + 2 * rails : Prop)
+  ensures ensures_3: (res = Pure.tagWidth ascii + 1 + 2 * rails : Prop)
   do
     return Pure.freeColumn rails ascii
 
@@ -133,14 +132,12 @@ method shapeIndex (width : Int) (lengths : Array Int) (asciiLengths : Array Int)
 
 method keptChars (len : Int) (room : Int) (ellipsis : Int) returns (res : Int)
   requires require_1: (len ≥ 0 : Prop)
-  requires require_2: (room ≥ 0 : Prop)
+  requires require_2: (room ≥ 1 : Prop)
   requires require_3: (ellipsis ≥ 1 : Prop)
   ensures ensures_1: (res + (if len > room ∧ room > ellipsis then ellipsis else 0) ≤ room : Prop)
-  ensures ensures_2: (res ≥ 0 : Prop)
-  ensures ensures_3: (len ≥ 1 → room ≥ 1 → res ≥ 1 : Prop)
-  ensures ensures_4: (len ≤ room → res = len : Prop)
-  ensures ensures_5: (len > room → room > ellipsis → res = room - ellipsis : Prop)
-  ensures ensures_6: (len > room → room ≤ ellipsis → res = room : Prop)
+  ensures ensures_2: (len ≤ room → res = len : Prop)
+  ensures ensures_3: (len > room → room > ellipsis → res = room - ellipsis : Prop)
+  ensures ensures_4: (len > room → room ≤ ellipsis → res = room : Prop)
   do
     return Pure.keptChars len room ellipsis
 
@@ -172,8 +169,15 @@ method boxRow (heights : Array Int) (i : Nat) (lead : Int) returns (res : Int)
     return row + lead
 
 method spotThirdBoxRow  returns (res : Int)
-  ensures ensures_1: (res = 6 : Prop)
+  ensures ensures_1: (res = 5 : Prop)
   do
-    let mut heights : Array Int := #[3, 2, 4]
+    let mut heights : Array Int := #[3, 1, 4]
     let _t0 ← boxRow heights 2 1
     return _t0
+
+method spotSecondBoxRow  returns (res : Int)
+  ensures ensures_1: (res = 3 : Prop)
+  do
+    let mut heights : Array Int := #[3, 1, 4]
+    let _t1 ← boxRow heights 1 0
+    return _t1
