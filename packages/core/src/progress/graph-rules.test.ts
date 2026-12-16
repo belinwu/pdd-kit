@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { milestoneStatus, spotAllowedMoveRedone, spotNoTries, spotRefusedMoveNotRedone, spotTriesAfterRestart, spotEqualMilestonesNotLeft, spotEqualMilestonesNotRedone, spotFirstEntryNotRedone, spotFourJumpsFoldToThirdMostRecent, spotJumpsLandingOnMilestone, spotJumpsLeavingMilestone, spotRepairsAfterLastPlanningEntry, spotRepairsWithoutPlanning, spotSingleEntryNotLeft, spotThreeJumpsDoNotFold, type MilestoneStatus } from "./graph-rules.ts";
+import { milestoneStatus, spotAllowedMoveRedone, spotCodeEntryIsNotPlanning, spotNoTries, spotRefusedMoveNotRedone, spotTriesAfterRestart, spotEqualMilestonesNotLeft, spotEqualMilestonesNotRedone, spotFirstEntryNotRedone, spotFourJumpsFoldToThirdMostRecent, spotJumpsLandingOnMilestone, spotJumpsLeavingMilestone, spotRepairsAfterLastPlanningEntry, spotRepairsWithoutPlanning, spotSingleEntryNotLeft, spotThreeJumpsDoNotFold, type MilestoneStatus } from "./graph-rules.ts";
 
 
 // milestoneStatus's contract names only its parameters, so these spots hold through it alone.
@@ -97,3 +97,4 @@ export function refuteRefusedMoveNotRedone(): number {
 export function refuteTriesAfterRestart(): number {
   return spotTriesAfterRestart();
 }
+test("spotCodeEntryIsNotPlanning", () => assert.equal(spotCodeEntryIsNotPlanning(), 2));

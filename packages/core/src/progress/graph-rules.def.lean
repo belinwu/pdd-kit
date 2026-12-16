@@ -231,34 +231,42 @@ method spotRepairsWithoutPlanning  returns (res : Int)
     let _t10 ← repairCount ms repairs
     return _t10
 
+method spotCodeEntryIsNotPlanning  returns (res : Int)
+  ensures ensures_1: (res = 2 : Prop)
+  do
+    let mut ms : Array Int := #[6, 5, 6]
+    let mut repairs : Array Bool := #[true, false, true]
+    let _t11 ← repairCount ms repairs
+    return _t11
+
 method spotRefusedMoveNotRedone  returns (res : Int)
   ensures ensures_1: (res = 0 : Prop)
   do
     let mut ms : Array Int := #[0, 1, 2, 3, 4, 5, 6, 5]
     let mut legal : Array Bool := #[true, true, true, true, true, true, true, false]
-    let _t11 ← redoneCount ms legal 5
-    return _t11
+    let _t12 ← redoneCount ms legal 5
+    return _t12
 
 method spotAllowedMoveRedone  returns (res : Int)
   ensures ensures_1: (res = 1 : Prop)
   do
     let mut ms : Array Int := #[0, 1, 2, 3, 4, 5, 6, 5]
     let mut legal : Array Bool := #[true, true, true, true, true, true, true, true]
-    let _t12 ← redoneCount ms legal 5
-    return _t12
+    let _t13 ← redoneCount ms legal 5
+    return _t13
 
 method spotTriesAfterRestart  returns (res : Int)
   ensures ensures_1: (res = 2 : Prop)
   do
     let mut flags : Array Bool := #[false, true, true, true, false, true, true]
     let mut tries : Array Int := #[1, 1, 2, 3, 1, 1, 2]
-    let _t13 ← lastTry flags tries
-    return _t13
+    let _t14 ← lastTry flags tries
+    return _t14
 
 method spotNoTries  returns (res : Int)
   ensures ensures_1: (res = 0 : Prop)
   do
     let mut flags : Array Bool := #[false, false]
     let mut tries : Array Int := #[1, 1]
-    let _t14 ← lastTry flags tries
-    return _t14
+    let _t15 ← lastTry flags tries
+    return _t15

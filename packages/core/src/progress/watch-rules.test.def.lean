@@ -51,6 +51,31 @@ method spotInterrupt  returns (res : WatchAction)
   do
     return Pure.spotInterrupt
 
+method spotEsc  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.close : Prop)
+  do
+    return Pure.spotEsc
+
+method spotDown  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.down : Prop)
+  do
+    return Pure.spotDown
+
+method spotEnter  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.open : Prop)
+  do
+    return Pure.spotEnter
+
+method spotPageUp  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.«page-up» : Prop)
+  do
+    return Pure.spotPageUp
+
+method spotPageDown  returns (res : WatchAction)
+  ensures ensures_1: (res = WatchAction.«page-down» : Prop)
+  do
+    return Pure.spotPageDown
+
 method spotBothTerminals  returns (res : String)
   ensures ensures_1: (res = "" : Prop)
   do
@@ -60,6 +85,16 @@ method spotPipedOutput  returns (res : String)
   ensures ensures_1: (res = "output isn't one" : Prop)
   do
     return Pure.spotPipedOutput
+
+method spotPipedInput  returns (res : String)
+  ensures ensures_1: (res = "input isn't one" : Prop)
+  do
+    return Pure.spotPipedInput
+
+method spotNoTerminals  returns (res : String)
+  ensures ensures_1: (res = "input and output aren't terminals" : Prop)
+  do
+    return Pure.spotNoTerminals
 
 method spotEmptyPanel  returns (res : Bool)
   ensures ensures_1: (res = true : Prop)

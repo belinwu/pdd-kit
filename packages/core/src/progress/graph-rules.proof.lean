@@ -156,6 +156,12 @@ prove_correct spotRepairsWithoutPlanning by
     | (simp only [Pure.spotRepairsWithoutPlanning, Pure.milestoneStatus]; decide)
     | (simp_all [Pure.jumpsInto, Pure.jumpsOutOf, Pure.isJump, Pure.roundStart, Pure.repairsBetween, shownJumps])
 
+prove_correct spotCodeEntryIsNotPlanning by
+  velvet_vcgen [spotCodeEntryIsNotPlanning] with (expose_names; try finish)
+  all_goals first
+    | (simp only [Pure.spotCodeEntryIsNotPlanning, Pure.milestoneStatus]; decide)
+    | (simp_all [Pure.jumpsInto, Pure.jumpsOutOf, Pure.isJump, Pure.roundStart, Pure.repairsBetween, shownJumps])
+
 prove_correct spotRefusedMoveNotRedone by
   velvet_vcgen [spotRefusedMoveNotRedone] with (expose_names; try finish)
   all_goals (simp_all [Pure.jumpsInto, Pure.isJump, Pure.lastTryIn])

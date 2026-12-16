@@ -309,6 +309,14 @@ export function spotRepairsWithoutPlanning(): number {
   return repairCount(ms, repairs);
 }
 
+// pdd_spot: Writing the code and its proof is not planning, so a repair before it still counts in the round.
+//@ ensures \result === 2
+export function spotCodeEntryIsNotPlanning(): number {
+  const ms = [6, 5, 6];
+  const repairs = [true, false, true];
+  return repairCount(ms, repairs);
+}
+
 // pdd_spot: A move back that the record's rules refuse, such as from a passing proof back to writing the code, is no move back.
 //@ ensures \result === 0
 export function spotRefusedMoveNotRedone(): number {

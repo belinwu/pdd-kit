@@ -63,11 +63,32 @@ def spotQ  : WatchAction :=
 def spotInterrupt  : WatchAction :=
   watchAction ""
 
+def spotEsc  : WatchAction :=
+  watchAction ""
+
+def spotDown  : WatchAction :=
+  watchAction "[B"
+
+def spotEnter  : WatchAction :=
+  watchAction ""
+
+def spotPageUp  : WatchAction :=
+  watchAction "[5~"
+
+def spotPageDown  : WatchAction :=
+  watchAction "[6~"
+
 def spotBothTerminals  : String :=
   missingTerminal true true
 
 def spotPipedOutput  : String :=
   missingTerminal true false
+
+def spotPipedInput  : String :=
+  missingTerminal false true
+
+def spotNoTerminals  : String :=
+  missingTerminal false false
 
 def spotEmptyPanel  : Bool :=
   let noPointer := -1

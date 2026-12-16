@@ -94,3 +94,44 @@ prove_correct spotInterrupt by
     simp only [Pure.spotInterrupt]
     have h := watchAction_spec "\x03"
     cases hw : watchAction "\x03" <;> simp_all (config := { decide := true }))
+
+prove_correct spotEsc by
+  velvet_vcgen [spotEsc] with (expose_names; try finish)
+  all_goals (
+    simp only [Pure.spotEsc]
+    have h := watchAction_spec "\x1b"
+    cases hw : watchAction "\x1b" <;> simp_all (config := { decide := true }))
+
+prove_correct spotDown by
+  velvet_vcgen [spotDown] with (expose_names; try finish)
+  all_goals (
+    simp only [Pure.spotDown]
+    have h := watchAction_spec "\x1b[B"
+    cases hw : watchAction "\x1b[B" <;> simp_all (config := { decide := true }))
+
+prove_correct spotEnter by
+  velvet_vcgen [spotEnter] with (expose_names; try finish)
+  all_goals (
+    simp only [Pure.spotEnter]
+    have h := watchAction_spec "\r"
+    cases hw : watchAction "\r" <;> simp_all (config := { decide := true }))
+
+prove_correct spotPageUp by
+  velvet_vcgen [spotPageUp] with (expose_names; try finish)
+  all_goals (
+    simp only [Pure.spotPageUp]
+    have h := watchAction_spec "\x1b[5~"
+    cases hw : watchAction "\x1b[5~" <;> simp_all (config := { decide := true }))
+
+prove_correct spotPageDown by
+  velvet_vcgen [spotPageDown] with (expose_names; try finish)
+  all_goals (
+    simp only [Pure.spotPageDown]
+    have h := watchAction_spec "\x1b[6~"
+    cases hw : watchAction "\x1b[6~" <;> simp_all (config := { decide := true }))
+
+prove_correct spotPipedInput by
+  velvet_vcgen [spotPipedInput] with finish [Pure.spotPipedInput]
+
+prove_correct spotNoTerminals by
+  velvet_vcgen [spotNoTerminals] with finish [Pure.spotNoTerminals]

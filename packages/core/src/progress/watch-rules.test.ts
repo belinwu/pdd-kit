@@ -67,6 +67,48 @@ export function spotInterrupt(): WatchAction {
 }
 test("spotInterrupt", () => assert.equal(spotInterrupt(), "interrupt"));
 
+// pdd_spot: Esc on its own closes.
+//@ ensures \result === "close"
+export function spotEsc(): WatchAction {
+  return watchAction("\x1b");
+}
+test("spotEsc", () => assert.equal(spotEsc(), "close"));
+
+// pdd_spot: the Down arrow moves down.
+//@ ensures \result === "down"
+export function spotDown(): WatchAction {
+  return watchAction("\x1b[B");
+}
+test("spotDown", () => assert.equal(spotDown(), "down"));
+
+// pdd_spot: Enter opens the selected row.
+//@ ensures \result === "open"
+export function spotEnter(): WatchAction {
+  return watchAction("\r");
+}
+test("spotEnter", () => assert.equal(spotEnter(), "open"));
+
+// pdd_spot: Page Up moves up a page.
+//@ ensures \result === "page-up"
+export function spotPageUp(): WatchAction {
+  return watchAction("\x1b[5~");
+}
+test("spotPageUp", () => assert.equal(spotPageUp(), "page-up"));
+
+// pdd_spot: Page Down moves down a page.
+//@ ensures \result === "page-down"
+export function spotPageDown(): WatchAction {
+  return watchAction("\x1b[6~");
+}
+test("spotPageDown", () => assert.equal(spotPageDown(), "page-down"));
+
+// pdd_refute: esc_is_ordinary_text
+//@ skip
+//@ ensures \result === "other"
+export function refuteEsc(): WatchAction {
+  return watchAction("\x1b");
+}
+
 // pdd_refute: capital_g_switches_view
 //@ skip
 //@ ensures \result === "switch-view"
@@ -115,6 +157,20 @@ export function spotPipedOutput(): string {
   return missingTerminal(true, false);
 }
 test("spotPipedOutput", () => assert.equal(spotPipedOutput(), "output isn't one"));
+
+// pdd_spot: keys from a pipe refuse watch even when the output is a terminal.
+//@ ensures \result === "input isn't one"
+export function spotPipedInput(): string {
+  return missingTerminal(false, true);
+}
+test("spotPipedInput", () => assert.equal(spotPipedInput(), "input isn't one"));
+
+// pdd_spot: with neither side a terminal, watch names both.
+//@ ensures \result === "input and output aren't terminals"
+export function spotNoTerminals(): string {
+  return missingTerminal(false, false);
+}
+test("spotNoTerminals", () => assert.equal(spotNoTerminals(), "input and output aren't terminals"));
 
 // pdd_refute: accepts_piped_output
 //@ skip
