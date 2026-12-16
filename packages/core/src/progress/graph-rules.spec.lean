@@ -49,6 +49,21 @@ theorem roundStart_le (ms : Array Int) (n : Nat) : Pure.roundStart ms n ≤ n :=
     rw [Pure.roundStart]
     split_ifs <;> simp_all <;> omega
 
+theorem roundStart_le_size (ms : Array Int) (n : Nat) : Pure.roundStart ms n ≤ ms.size := by
+  induction n with
+  | zero => rw [roundStart_zero]; omega
+  | succ k ih =>
+    rw [Pure.roundStart]
+    split_ifs <;> simp_all <;> omega
+
+theorem roundStart_planning (ms : Array Int) (n : Nat) (h : 1 ≤ Pure.roundStart ms n) :
+    ms[Pure.roundStart ms n - 1]! < 5 := by
+  induction n with
+  | zero => rw [roundStart_zero] at h; omega
+  | succ k ih =>
+    rw [Pure.roundStart] at h ⊢
+    split_ifs at h ⊢ with h1 h2 <;> simp_all
+
 theorem repairsBetween_self (repairs : Array Bool) (s : Nat) : Pure.repairsBetween repairs s s = 0 := by
   rw [Pure.repairsBetween]; simp
 

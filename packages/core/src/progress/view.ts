@@ -255,6 +255,7 @@ type BoxHost = Pick<ProgressPanelHost, "measure" | "fit" | "paint" | "ascii">;
 /** `lines` in a box titled `heading`, the cues in its bottom edge, as many of them as fit, the box at most `width` wide. */
 function boxed(heading: string, lines: readonly string[], cues: readonly string[], width: number, natural: number, host: BoxHost): string[] {
   const dot = host.ascii ? " - " : " · ";
+  if (width < 5) return [host.paint?.("strong", heading) ?? heading, ...lines, host.paint?.("muted", cues.join(dot)) ?? cues.join(dot)].map(line => host.fit(line, Math.max(1, width)));
   const title = ` ${host.paint?.("strong", heading) ?? heading} `;
   const inner = Math.max(1, Math.min(Math.max(natural, host.measure(title) + 2, host.measure(` ${cues.join(dot)} `) + 2) + 2, width - 2));
   let shown = [...cues];
@@ -262,7 +263,11 @@ function boxed(heading: string, lines: readonly string[], cues: readonly string[
   const cue = ` ${shown.join(dot)} `;
   const box = host.ascii ? { across: "-", down: "|", top: ["+", "+"], bottom: ["+", "+"] } : { across: "─", down: "│", top: ["╭", "╮"], bottom: ["╰", "╯"] };
   const edge = (left: string, label: string, right: string) => `${left}${box.across}${label}${box.across.repeat(Math.max(0, inner - host.measure(label) - 1))}${right}`;
-  const row = (line: string) => `${box.down} ${line}${" ".repeat(Math.max(0, inner - 2 - host.measure(line)))} ${box.down}`;
+  const room = Math.max(1, inner - 2);
+  const row = (whole: string) => {
+    const line = host.measure(whole) > room ? host.fit(whole, room) : whole;
+    return `${box.down} ${line}${" ".repeat(Math.max(0, room - host.measure(line)))} ${box.down}`;
+  };
   const fittedCue = host.fit(cue, Math.max(1, inner - 1));
   return [edge(box.top[0]!, host.fit(title, Math.max(1, inner - 1)), box.top[1]!), ...lines.map(row), edge(box.bottom[0]!, host.paint?.("muted", fittedCue) ?? fittedCue, box.bottom[1]!)];
 }

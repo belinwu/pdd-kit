@@ -391,3 +391,14 @@ test("a plan with no recorded steps has nothing to choose in the graph view, so 
   assert.ok(empty.some(line => line.includes("No verification in progress")));
   assert.match(empty.at(-1)!, /g checklist · Esc close/);
 });
+
+test("the panel's lines never run past the width, down to one column, in both views and both styles", () => {
+  const content = { ...progressNowNext(reviewing()), heading: "refunds · 31%", groups: progressGroups(reviewing()) };
+  for (const ascii of [false, true]) {
+    const host = { ...plainHost, ascii };
+    for (let width = 1; width <= 200; width++) {
+      const drawn = [panelRows(content, width, host), panelRows({ groups: [] }, width, host), graphPanelRows(content, width, host, undefined, "metro"), graphPanelRows(content, width, host, undefined, "flow"), graphPanelRows({ groups: [] }, width, host, undefined, "flow")];
+      for (const lines of drawn) for (const line of lines) assert.ok([...line].length <= width, `${width} ${ascii}: ${line}`);
+    }
+  }
+});

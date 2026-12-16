@@ -144,7 +144,7 @@ describe("PDD Kit for Pi", () => {
     const opened = loadExtension().commands.get("pdd-status").handler("", { cwd: project, hasUI: true, ui });
     await ready;
     assert.equal(options.overlay, true);
-    const lines: string[] = panel.render(80);
+    const lines: string[] = panel.render(160);
     const plain = lines.map(line => line.replace(/<\/?(?:b|success|warning|muted|error)>/g, ""));
     assert.match(plain[0]!, /^╭─ PDD Kit · refunds · 19% ─+╮$/);
     assert.match(plain[1]!, /^│ Now:  Writing and checking the contracts +│$/);

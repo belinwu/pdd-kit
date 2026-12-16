@@ -94,6 +94,9 @@ method foldStart (ms : Array Int) (legal : Array Bool) (m : Int) returns (res : 
     return start
 
 method roundStart (ms : Array Int) (n : Nat) returns (res : Nat)
+  ensures ensures_1: (res ≤ n : Prop)
+  ensures ensures_2: (res ≤ ms.size : Prop)
+  ensures ensures_3: (res ≥ 1 → ms[res - 1]! < 5 : Prop)
   do
     return Pure.roundStart ms n
 

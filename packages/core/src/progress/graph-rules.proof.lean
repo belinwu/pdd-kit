@@ -60,7 +60,11 @@ prove_correct foldStart by
     | exact foldStart_found ms legal m a seen k found h_loop require_1 if_cond_1 if_cond_2 invariant_5
 
 prove_correct roundStart by
-  velvet_vcgen [roundStart] with finish
+  velvet_vcgen [roundStart] with (expose_names; try finish)
+  all_goals first
+    | exact roundStart_le ms n
+    | exact roundStart_le_size ms n
+    | (intro h; exact roundStart_planning ms n h)
 
 prove_correct repairsBetween by
   velvet_vcgen [repairsBetween] with finish
