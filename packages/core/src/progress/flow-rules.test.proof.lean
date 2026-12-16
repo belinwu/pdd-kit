@@ -45,6 +45,22 @@ prove_correct spotStopsStackedAt69 by
     have h := (stopsBeside_spec 69 33 10 18 35 12 19).2
     cases hb : stopsBeside 69 33 10 18 35 12 19 <;> simp_all)
 
+prove_correct spotStopsClearTheRails by
+  velvet_vcgen [spotStopsClearTheRails] with (expose_names; try finish)
+  all_goals (
+    simp only [Pure.spotStopsClearTheRails]
+    cases hb : stopsBeside 84 30 13 18 32 15 19
+    · rfl
+    · exact absurd ((stopsBeside_spec 84 30 13 18 32 15 19).1 hb) (by decide))
+
+prove_correct spotWideRowTooLong by
+  velvet_vcgen [spotWideRowTooLong] with (expose_names; try finish)
+  all_goals (
+    simp only [Pure.spotWideRowTooLong]
+    cases hb : wideFits 80 #[56, 81] #[56, 80]
+    · rfl
+    · have := (wideFits_spec 80 #[56, 81] #[56, 80]).1 hb 1 (by decide); simp at this)
+
 prove_correct spotBranchesAt56 by
   velvet_vcgen [spotBranchesAt56] with (expose_names; try finish)
   all_goals (
@@ -79,6 +95,21 @@ prove_correct spotMarkAtOneColumn by
   all_goals (
     simp only [Pure.spotMarkAtOneColumn]
     exact (keptChars_spec 9 1 1 (by decide)).2.2.2 (by decide) (by decide))
+
+prove_correct spotBranchNamesItsBoxAt3 by
+  velvet_vcgen [spotBranchNamesItsBoxAt3] with (expose_names; try finish)
+  all_goals (
+    simp only [Pure.spotBranchNamesItsBoxAt3]
+    have h := shapeIndex_spec 3 #[29, 23, 19, 17, 15, 9, 3] #[31, 25, 21, 18, 15, 9, 3] (by decide)
+    generalize shapeIndex 3 #[29, 23, 19, 17, 15, 9, 3] #[31, 25, 21, 18, 15, 9, 3] = s at h ⊢
+    obtain ⟨⟨h0, _⟩, _, _, h5⟩ := h
+    obtain ⟨hlt, hl, _⟩ := h5 6 (by decide) (by decide) (by decide) (by decide) (by decide)
+    have hn : s.toNat < 7 := by simp at hlt; omega
+    have he : s = (s.toNat : Int) := by omega
+    rw [he]
+    generalize s.toNat = n at hn hl ⊢
+    have : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 ∨ n = 5 ∨ n = 6 := by omega
+    rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp at hl ⊢)
 
 prove_correct spotBranchShapeAt16 by
   velvet_vcgen [spotBranchShapeAt16] with (expose_names; try finish)

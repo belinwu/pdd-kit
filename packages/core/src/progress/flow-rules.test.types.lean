@@ -31,7 +31,7 @@ opaque keptChars (len : Int) (room : Int) (ellipsis : Int) : Int
 @[grind] axiom keptChars_spec (len : Int) (room : Int) (ellipsis : Int) : (len ≥ 0 ∧ room ≥ 1 ∧ ellipsis ≥ 1) → (keptChars len room ellipsis + (if len > room ∧ room > ellipsis then ellipsis else 0) ≤ room) ∧ (len ≤ room → keptChars len room ellipsis = len) ∧ (len > room → room > ellipsis → keptChars len room ellipsis = room - ellipsis) ∧ (len > room → room ≤ ellipsis → keptChars len room ellipsis = room)
 
 opaque shapeIndex (width : Int) (lengths : Array Int) (asciiLengths : Array Int) : Int
-@[grind] axiom shapeIndex_spec (width : Int) (lengths : Array Int) (asciiLengths : Array Int) : (lengths.size ≥ 1 ∧ asciiLengths.size = lengths.size) → (shapeIndex width lengths asciiLengths ≥ 0 ∧ shapeIndex width lengths asciiLengths < lengths.size) ∧ (shapeIndex width lengths asciiLengths + 1 = lengths.size ∨ shapeIndex width lengths asciiLengths < lengths.size ∧ lengths[(shapeIndex width lengths asciiLengths).toNat]! ≤ width ∧ asciiLengths[(shapeIndex width lengths asciiLengths).toNat]! ≤ width) ∧ (∀ j : Nat, j < shapeIndex width lengths asciiLengths → j < lengths.size ∧ (lengths[j]! > width ∨ asciiLengths[j]! > width))
+@[grind] axiom shapeIndex_spec (width : Int) (lengths : Array Int) (asciiLengths : Array Int) : (lengths.size ≥ 1 ∧ asciiLengths.size = lengths.size) → (shapeIndex width lengths asciiLengths ≥ 0 ∧ shapeIndex width lengths asciiLengths < lengths.size) ∧ (shapeIndex width lengths asciiLengths + 1 = lengths.size ∨ shapeIndex width lengths asciiLengths < lengths.size ∧ lengths[(shapeIndex width lengths asciiLengths).toNat]! ≤ width ∧ asciiLengths[(shapeIndex width lengths asciiLengths).toNat]! ≤ width) ∧ (∀ j : Nat, j < shapeIndex width lengths asciiLengths → j < lengths.size ∧ (lengths[j]! > width ∨ asciiLengths[j]! > width)) ∧ (∀ j : Nat, j < lengths.size → j + 1 = lengths.size → lengths[j]! ≤ width → j < asciiLengths.size → asciiLengths[j]! ≤ width → shapeIndex width lengths asciiLengths < lengths.size ∧ lengths[(shapeIndex width lengths asciiLengths).toNat]! ≤ width ∧ asciiLengths[(shapeIndex width lengths asciiLengths).toNat]! ≤ width)
 
 namespace Pure
 
@@ -65,6 +65,14 @@ def spotArmClearsBox  : Int :=
 def spotStopsStackedAt69  : Bool :=
   stopsBeside 69 33 10 18 35 12 19
 
+def spotStopsClearTheRails  : Bool :=
+  stopsBeside 84 30 13 18 32 15 19
+
+def spotWideRowTooLong  : Bool :=
+  let lengths := #[56, 81]
+  let asciiLengths := #[56, 80]
+  wideFits 80 lengths asciiLengths
+
 def spotBranchesAt56  : Bool :=
   let lengths := #[56, 40]
   let asciiLengths := #[56, 42]
@@ -83,6 +91,11 @@ def spotWholeLabel  : Int :=
 
 def spotMarkAtOneColumn  : Int :=
   keptChars 9 1 1
+
+def spotBranchNamesItsBoxAt3  : Int :=
+  let lengths := #[29, 23, 19, 17, 15, 9, 3]
+  let asciiLengths := #[31, 25, 21, 18, 15, 9, 3]
+  shapeIndex 3 lengths asciiLengths
 
 def spotBranchShapeAt16  : Int :=
   let lengths := #[29, 23, 19, 17, 15]

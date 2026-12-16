@@ -56,6 +56,16 @@ method spotStopsStackedAt69  returns (res : Bool)
   do
     return Pure.spotStopsStackedAt69
 
+method spotStopsClearTheRails  returns (res : Bool)
+  ensures ensures_1: (res = false : Prop)
+  do
+    return Pure.spotStopsClearTheRails
+
+method spotWideRowTooLong  returns (res : Bool)
+  ensures ensures_1: (res = false : Prop)
+  do
+    return Pure.spotWideRowTooLong
+
 method spotBranchesAt56  returns (res : Bool)
   ensures ensures_1: (res = false : Prop)
   do
@@ -80,6 +90,11 @@ method spotMarkAtOneColumn  returns (res : Int)
   ensures ensures_1: (res = 1 : Prop)
   do
     return Pure.spotMarkAtOneColumn
+
+method spotBranchNamesItsBoxAt3  returns (res : Int)
+  ensures ensures_1: (res = 6 : Prop)
+  do
+    return Pure.spotBranchNamesItsBoxAt3
 
 method spotBranchShapeAt16  returns (res : Int)
   ensures ensures_1: (res = 4 : Prop)

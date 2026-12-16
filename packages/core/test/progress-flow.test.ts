@@ -57,6 +57,16 @@ many.plans.push({ slug: "many", step: "prove.attack", tries: { review: 1, attack
 many.active = { kind: "plan", slug: "many" };
 const selectedMany = "plan:many:jump:9";
 
+// Two moves back out of security in the same minute, one to the contracts and one to the code and its proof.
+const sameMinuteSteps: [string, string][] = [
+  ["plan.intent", "15:00:00"], ["plan.spec", "15:01:00"], ["plan.review", "15:02:00"], ["plan.write", "15:03:00"], ["plan.ready", "15:04:00"],
+  ["approved", "15:05:00"], ["prove.implement", "15:06:00"], ["prove.attack", "15:10:00"], ["plan.spec", "15:16:00"], ["plan.review", "15:16:10"],
+  ["plan.write", "15:16:20"], ["plan.ready", "15:16:25"], ["approved", "15:16:30"], ["prove.implement", "15:16:35"], ["prove.attack", "15:16:40"],
+  ["prove.implement", "15:16:50"], ["prove.attack", "15:17:00"],
+];
+const sameMinute = record("prove.attack", sameMinuteSteps.map(([step, time]) => entry(step, `2026-12-15T${time}Z`, step === "plan.review" || step === "prove.attack" ? 1 : undefined)));
+const selectedSameMinute = "plan:refunds:jump:15";
+
 const groupsOf = (state: ProgressRecord) => progressGroups(state);
 const text = (rows: Span[][]) => rows.map(row => row.map(span => span.text).join(""));
 const draw = (state: ProgressRecord, selected: string, width: number, style: RenderStyle = {}) => flowRows({ groups: groupsOf(state), selected }, width, style);
@@ -401,9 +411,9 @@ const expected: Record<string, string[]> = {
     "✓ reviewers?",
     "1 try",
     "├─ +2 earlier",
-    "12:07 contracts",
-    "12:09 contracts",
-    "12:11 contracts",
+    "contracts 12:07",
+    "contracts 12:09",
+    "contracts 12:11",
     "│ yes",
     "[ ✓ plan ]",
     "│",
@@ -431,9 +441,9 @@ const expected: Record<string, string[]> = {
     "[x] reviewers?",
     "1 try",
     "+= +2 earlier",
-    "12:07 contracts",
-    "12:09 contracts",
-    "12:11 contracts",
+    "contracts 12:07",
+    "contracts 12:09",
+    "contracts 12:11",
     "| yes",
     "[ [x] plan ]",
     "|",
@@ -461,9 +471,9 @@ const expected: Record<string, string[]> = {
     "✓",
     "1",
     "+",
-    "1",
-    "1",
-    "1",
+    "c",
+    "c",
+    "c",
     "│",
     "✓",
     "│",
@@ -491,9 +501,9 @@ const expected: Record<string, string[]> = {
     "x",
     "1",
     "+",
-    "1",
-    "1",
-    "1",
+    "c",
+    "c",
+    "c",
     "|",
     "x",
     "|",
@@ -599,11 +609,11 @@ test("each item that has a key is drawn exactly once, in the order progressGroup
   }
 });
 
-test("a narrow branch keeps its time, and from 16 columns the box it went back to, so no two read alike", () => {
+test("a narrow branch keeps the box it went back to before its time: its whole name from 16 columns, its time from 9", () => {
   for (const [name, state, selected] of states) {
     const jumps = keyed(groupsOf(state)).filter(item => item.jump !== undefined);
     for (const [styleName, style] of styles) {
-      for (let width = 8; width <= 56; width++) {
+      for (let width = 9; width <= 56; width++) {
         const rows = text(draw(state, selected, width, style));
         for (const jump of jumps) {
           const row = rows.filter(shown => shown.includes(clockOf(jump.jump!.at)));
@@ -612,6 +622,34 @@ test("a narrow branch keeps its time, and from 16 columns the box it went back t
         }
       }
     }
+  }
+});
+
+test("branches to different boxes read differently at every width from 3 to 120, in both styles, even in the same minute", () => {
+  for (const [name, state] of [...states, ["same minute", sameMinute, selectedSameMinute]] as const) {
+    const jumps = keyed(groupsOf(state)).filter(item => item.jump !== undefined);
+    for (const [styleName, style] of styles) {
+      for (let width = 1; width <= 120; width++) {
+        const rows = text(draw(state, "", width, style));
+        const rowOf = (jump: ProgressItem) => draw(state, jump.key!, width, style).findIndex(row => row.some(piece => piece.tone === "selected"));
+        const shown = jumps.map(jump => ({ to: jump.jump!.to, row: rows[rowOf(jump)]! }));
+        if (width < 3) continue;
+        for (const one of shown) {
+          for (const other of shown) {
+            if (one.to !== other.to) assert.notEqual(one.row, other.row, `${name} ${styleName} ${width}: ${one.row}`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test("two moves back in the same minute name their boxes first when the room is tight", () => {
+  for (const ascii of [false, true]) {
+    const rows = (width: number) => text(draw(sameMinute, selectedSameMinute, width, { ascii }));
+    assert.deepEqual(rows(9).filter(row => row.includes("15:16")), ["con 15:16", "cod 15:16"]);
+    assert.deepEqual(rows(16).filter(row => row.includes("15:16")), ["contracts 15:16", "code+proof 15:16"]);
+    assert.deepEqual(rows(3).filter(row => row === "con" || row === "cod"), ["con", "cod"]);
   }
 });
 

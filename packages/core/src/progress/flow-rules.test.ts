@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { armColumn, arrowLength, boxLeft, keptChars, railColumn, shapeIndex, spineBand, spineColumn, spotSecondBoxRow, spotThirdBoxRow, stopsBeside, wideFits } from "./flow-rules.ts";
+import { armColumn, arrowLength, boxLeft, keptChars, railColumn, shapeIndex, spineBand, spineColumn, spotLabelsClearLastRail, spotSecondBoxRow, spotThirdBoxRow, stopsBeside, wideFits } from "./flow-rules.ts";
 
 // The proof tests of flow-rules.ts whose contracts name only their parameters: each proves from the imported contract.
 
@@ -64,6 +64,20 @@ export function spotStopsStackedAt69(): boolean {
   return stopsBeside(69, 33, 10, 18, 35, 12, 19);
 }
 
+// pdd_spot: At 84 columns, blocked and failed stand one under the other when the left stop would reach the return lines.
+//@ ensures \result === false
+export function spotStopsClearTheRails(): boolean {
+  return stopsBeside(84, 30, 13, 18, 32, 15, 19);
+}
+
+// pdd_spot: At 80 columns, a row 81 long makes the chart list each jump as a branch.
+//@ ensures \result === false
+export function spotWideRowTooLong(): boolean {
+  const lengths = [56, 81];
+  const asciiLengths = [56, 80];
+  return wideFits(80, lengths, asciiLengths);
+}
+
 // pdd_spot: At 56 columns, the chart lists each jump as a branch, even when its rows would fit.
 //@ ensures \result === false
 export function spotBranchesAt56(): boolean {
@@ -98,6 +112,14 @@ export function spotMarkAtOneColumn(): number {
   return keptChars(9, 1, 1);
 }
 
+// pdd_spot: At 3 columns a branch takes its barest shape, the name of the box it went back to, whole.
+//@ ensures \result === 6
+export function spotBranchNamesItsBoxAt3(): number {
+  const lengths = [29, 23, 19, 17, 15, 9, 3];
+  const asciiLengths = [31, 25, 21, 18, 15, 9, 3];
+  return shapeIndex(3, lengths, asciiLengths);
+}
+
 // pdd_spot: At 16 columns a branch takes its fifth shape, the first that fits in both styles.
 //@ ensures \result === 4
 export function spotBranchShapeAt16(): number {
@@ -116,6 +138,10 @@ test("spotArrowIntoContracts", () => assert.equal(spotArrowIntoContracts(), 12))
 test("spotRepairArm", () => assert.equal(spotRepairArm(), 47));
 test("spotArmClearsBox", () => assert.equal(spotArmClearsBox(), 44));
 test("spotStopsStackedAt69", () => assert.equal(spotStopsStackedAt69(), false));
+test("spotStopsClearTheRails", () => assert.equal(spotStopsClearTheRails(), false));
+test("spotWideRowTooLong", () => assert.equal(spotWideRowTooLong(), false));
+test("spotBranchNamesItsBoxAt3", () => assert.equal(spotBranchNamesItsBoxAt3(), 6));
+test("spotLabelsClearLastRail", () => assert.ok(spotLabelsClearLastRail() >= 2));
 test("spotBranchesAt56", () => assert.equal(spotBranchesAt56(), false));
 test("spotAsciiRowDecidesAt57", () => assert.equal(spotAsciiRowDecidesAt57(), false));
 test("spotCutLabel", () => assert.equal(spotCutLabel(), 9));
@@ -200,4 +226,32 @@ export function refuteMarkAtOneColumn(): number {
 //@ ensures \result === 4
 export function refuteThirdBoxRow(): number {
   return spotThirdBoxRow();
+}
+
+// pdd_refute: stops_beside_over_the_return_lines
+//@ skip
+//@ ensures \result === true
+export function refuteStopsClearTheRails(): boolean {
+  return spotStopsClearTheRails();
+}
+
+// pdd_refute: wide_chart_keeps_a_row_too_long
+//@ skip
+//@ ensures \result === true
+export function refuteWideRowTooLong(): boolean {
+  return spotWideRowTooLong();
+}
+
+// pdd_refute: narrow_branch_cuts_its_box_name
+//@ skip
+//@ ensures \result === 5
+export function refuteBranchNamesItsBoxAt3(): number {
+  return spotBranchNamesItsBoxAt3();
+}
+
+// pdd_refute: labels_touch_the_last_rail
+//@ skip
+//@ ensures \result >= 3
+export function refuteLabelsClearLastRail(): number {
+  return spotLabelsClearLastRail();
 }

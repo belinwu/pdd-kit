@@ -165,7 +165,9 @@ export function wideFits(width: number, lengths: number[], asciiLengths: number[
 
 /**
  * Which shape a row of the narrow chart takes, from its shapes, fullest first, `lengths` long, and `asciiLengths` long
- * in ASCII: the first that fits the width in both styles, else the last and barest, which the row then cuts.
+ * in ASCII: the first that fits the width in both styles, else the last and barest, which the row then cuts. A row
+ * whose barest shape fits is never cut: a branch's barest shape is the shortest distinct name of the box it went back
+ * to, so from that name's length on, branches to different boxes differ.
  */
 export function shapeIndex(width: number, lengths: number[], asciiLengths: number[]): number {
   //@ requires lengths.length >= 1 && asciiLengths.length === lengths.length
@@ -176,6 +178,8 @@ export function shapeIndex(width: number, lengths: number[], asciiLengths: numbe
   //@ ensures \result + 1 === lengths.length || (\result < lengths.length && lengths[\result] <= width && asciiLengths[\result] <= width)
   // The ASCII style changes only the symbols
   //@ ensures forall(j: nat, j < \result ==> j < lengths.length && (lengths[j] > width || asciiLengths[j] > width))
+  // Branches to different boxes read differently whenever the width allows it
+  //@ ensures forall(j: nat, j < lengths.length && j + 1 === lengths.length && lengths[j] <= width && j < asciiLengths.length && asciiLengths[j] <= width ==> \result < lengths.length && lengths[\result] <= width && asciiLengths[\result] <= width)
   let k = 0;
   let found = false;
   let at = 0;
@@ -248,6 +252,14 @@ export function boxRow(heights: number[], i: number, lead: number): number {
 
 // The proof tests whose contracts name the helpers above live here, since lsc carries those helpers only within this
 // file; the others are in flow-rules.test.ts.
+
+// pdd_spot: The labels of three return lines start at least two columns right of the last line.
+//@ ensures \result >= 2
+export function spotLabelsClearLastRail(): number {
+  let gap = freeColumn(3, false);
+  gap = gap - railColumn(2, false);
+  return gap;
+}
 
 // pdd_spot: The third box, a row into its part, is on row 5 when the parts before it take 3 rows and 1.
 //@ ensures \result === 5

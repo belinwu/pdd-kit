@@ -113,6 +113,7 @@ method shapeIndex (width : Int) (lengths : Array Int) (asciiLengths : Array Int)
   ensures ensures_2: (res < lengths.size : Prop)
   ensures ensures_3: (res + 1 = lengths.size ∨ res < lengths.size ∧ lengths[res.toNat]! ≤ width ∧ asciiLengths[res.toNat]! ≤ width : Prop)
   ensures ensures_4: (∀ j : Nat, j < res → j < lengths.size ∧ (lengths[j]! > width ∨ asciiLengths[j]! > width) : Prop)
+  ensures ensures_5: (∀ j : Nat, j < lengths.size → j + 1 = lengths.size → lengths[j]! ≤ width → j < asciiLengths.size → asciiLengths[j]! ≤ width → res < lengths.size ∧ lengths[res.toNat]! ≤ width ∧ asciiLengths[res.toNat]! ≤ width : Prop)
   do
     let mut k : Nat := 0
     let mut found : Bool := false
@@ -168,16 +169,25 @@ method boxRow (heights : Array Int) (i : Nat) (lead : Int) returns (res : Int)
       k := k + 1
     return row + lead
 
+method spotLabelsClearLastRail  returns (res : Int)
+  ensures ensures_1: (res ≥ 2 : Prop)
+  do
+    let _t0 ← freeColumn 3 false
+    let mut gap : Int := _t0
+    let _t1 ← railColumn 2 false
+    gap := gap - _t1
+    return gap
+
 method spotThirdBoxRow  returns (res : Int)
   ensures ensures_1: (res = 5 : Prop)
   do
     let mut heights : Array Int := #[3, 1, 4]
-    let _t0 ← boxRow heights 2 1
-    return _t0
+    let _t2 ← boxRow heights 2 1
+    return _t2
 
 method spotSecondBoxRow  returns (res : Int)
   ensures ensures_1: (res = 3 : Prop)
   do
     let mut heights : Array Int := #[3, 1, 4]
-    let _t1 ← boxRow heights 1 0
-    return _t1
+    let _t3 ← boxRow heights 1 0
+    return _t3

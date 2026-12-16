@@ -38,6 +38,16 @@ const ascii: Glyphs = {
   topRight: "+", bottomRight: "+", right: ">", left: "<", back: "<-", dot: "-", times: "x", ellipsis: "...",
 };
 
+/**
+ * Each milestone's shortest distinct name: the shortest start of its short name that starts no other, as `con` for the
+ * contracts and `cod` for the code and its proof. A narrow branch ends in it, so branches to different boxes differ.
+ */
+const shortest: readonly string[] = milestoneShortNames.map(name => {
+  let length = 1;
+  while (milestoneShortNames.some(other => other !== name && other.startsWith(name.slice(0, length)))) length++;
+  return name.slice(0, length);
+});
+
 /** The ASCII marks that take one column, for a row too narrow for `[x]`. */
 const narrowMarks: Readonly<Record<StepStatus, string>> = { done: "x", now: "*", "to-do": "o", stopped: "!" };
 
@@ -340,7 +350,9 @@ function branchShapes(boxes: readonly Box[], paint: Painter): Span[][][][] {
         [span(`${joint}${g.solid} `, "done"), paint.stamp(jump), span(` to ${target}`, "done")],
         [span(`${joint} `, "done"), paint.stamp(jump), span(` ${target}`, "done")],
         [paint.stamp(jump), span(` ${target}`, "done")],
-        [paint.clock(jump), span(` ${target}`, "done")],
+        [span(`${target} `, "done"), paint.clock(jump)],
+        [span(`${shortest[jump.jump!.to]} `, "done"), paint.clock(jump)],
+        [span(shortest[jump.jump!.to]!, paint.tone(jump, "done"))],
       ]);
     });
     if (box.milestone === security) {
