@@ -247,6 +247,11 @@ lean_lib McpProtocolRules where
   srcDir := "src/mcp"
   roots := #[`«protocol-rules.types», `«protocol-rules.def», `«protocol-rules.spec», `«protocol-rules.proof», `«protocol-rules.test.types», `«protocol-rules.test.def», `«protocol-rules.test.proof»]
 
+-- src/progress/mermaid.ts and its tests
+lean_lib Mermaid where
+  srcDir := "src/progress"
+  roots := #[`«mermaid.types», `«mermaid.def», `«mermaid.spec», `«mermaid.proof», `«mermaid.test.def»]
+
 -- src/progress/metro-rules.ts and its tests
 lean_lib MetroRules where
   srcDir := "src/progress"

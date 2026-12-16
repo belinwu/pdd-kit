@@ -1,0 +1,107 @@
+import «mermaid.types»
+
+/-! Lemmas for mermaid.ts: every character a cleaned label keeps, reading an array of lines that grew by pushes, and the
+line count stepCount gives. -/
+
+namespace Mermaid
+
+/-- A line below the end of an array a line was pushed onto is the line it held before. -/
+theorem push_get_lt {xs : Array String} {x : String} {i : Nat} (h : i < xs.size) : (xs.push x)[i]! = xs[i]! := by
+  have h' : i < (xs.push x).size := by simp; omega
+  rw [getElem!_pos (xs.push x) i h', getElem!_pos xs i h, Array.getElem_push_lt h]
+
+/-- The line at the old end of an array a line was pushed onto is that line. -/
+theorem push_get_at {xs : Array String} {x : String} {i : Nat} (h : i = xs.size) : (xs.push x)[i]! = x := by
+  subst h
+  have h' : xs.size < (xs.push x).size := by simp
+  rw [getElem!_pos (xs.push x) xs.size h', Array.getElem_push_eq]
+
+/-- A line lineAt reads below an array's end is the element there. -/
+theorem lineAt_lt {xs : Array String} {i : Nat} (h : i < xs.size) : Pure.lineAt xs i = xs[i]! := by
+  unfold Pure.lineAt; simp only [h, ↓reduceIte]
+
+/-- How many lines the stations take, as arithmetic omega reads. -/
+theorem stepCount_cases (n : Nat) : (n ≥ 2 → Pure.stepCount n = n - 1) ∧ (n < 2 → Pure.stepCount n = n) := by
+  unfold Pure.stepCount
+  constructor <;> intro h <;> split_ifs <;> omega
+
+/-- A string none of whose characters could end a Mermaid label. -/
+def Clean (s : String) : Prop := ∀ c ∈ s.toList, Pure.isLabelSyntax (String.singleton c) = false
+
+/-- One character of a string, read with slice as lsc writes `text.slice(i, i + 1)`. -/
+theorem slice_one (s : String) (i : Nat) (h : i < s.length) :
+    JSString.slice s i (i + 1) = String.singleton (s.toList[i]'(by rw [String.length_toList]; exact h)) := by
+  have hl : i < s.toList.length := by rw [String.length_toList]; exact h
+  unfold JSString.slice
+  have h1 : ((if (i : Int) < 0 then max 0 ((s.length : Int) + i) else min (s.length : Int) i).toNat) = i := by
+    have : ¬ ((i : Int) < 0) := by omega
+    simp only [this, ↓reduceIte]; omega
+  have h2 : ((if (i : Int) + 1 < 0 then max 0 ((s.length : Int) + (i + 1)) else min (s.length : Int) (i + 1)).toNat) = i + 1 := by
+    have : ¬ ((i : Int) + 1 < 0) := by omega
+    simp only [this, ↓reduceIte]; omega
+  simp only [h1, h2, Nat.add_sub_cancel_left, List.drop_eq_getElem_cons hl, List.take_succ_cons, List.take_zero]
+  apply String.toList_injective
+  simp [String.toList_singleton]
+
+theorem clean_empty : Clean "" := by simp [Clean]
+
+theorem clean_append {a b : String} (ha : Clean a) (hb : Clean b) : Clean (a ++ b) := by
+  intro c hc
+  rw [String.toList_append, List.mem_append] at hc
+  exact hc.elim (ha c) (hb c)
+
+theorem clean_space : Clean " " := by
+  intro c hc
+  have : c = ' ' := by simpa using hc
+  subst this; decide
+
+theorem clean_gap (pending : Bool) : Clean (if pending = true then " " else "") := by
+  split_ifs
+  · exact clean_space
+  · exact clean_empty
+
+/-- Every character of the cleaned label passes isLabelSyntax's test. -/
+theorem labelFrom_clean (text : String) (i : Nat) (started pending : Bool) :
+    Clean (Pure.labelFrom text i started pending) := by
+  induction i, started, pending using Pure.labelFrom.induct text with
+  | case1 i started pending h =>
+    rw [Pure.labelFrom.eq_1]; simp only [h, ↓reduceIte]; exact clean_empty
+  | case2 i started pending h c hc ih =>
+    rw [Pure.labelFrom.eq_1]; simp only [h, ↓reduceIte]; simp only [c] at hc; simp only [hc, ↓reduceIte]; exact ih
+  | case3 i started pending h c hc ih =>
+    rw [Pure.labelFrom.eq_1]; simp only [h, ↓reduceIte]; simp only [c] at hc; simp only [hc, ↓reduceIte]
+    refine clean_append (clean_append (clean_gap pending) ?_) ih
+    have hi : i < text.length := by omega
+    rw [slice_one text i hi] at hc ⊢
+    intro c hm
+    rw [String.toList_singleton, List.mem_singleton] at hm
+    subst hm
+    simp only [not_or] at hc
+    simpa using hc.2
+
+/-- A clean string's characters, read one at a time with slice, each pass isLabelSyntax's test. -/
+theorem clean_slices {s : String} (hs : Clean s) (k : Nat) (hk : k < s.length) :
+    Pure.isLabelSyntax (JSString.slice s k (k + 1)) = false := by
+  rw [slice_one s k hk]
+  exact hs _ (List.getElem_mem _)
+
+/-- Each status's Unicode mark, by marks.ts's contract. -/
+theorem mark_done : statusMarkOf "done" false = "✓" := (statusMarkOf_spec "done" false).1 rfl
+theorem mark_now : statusMarkOf "now" false = "●" := (statusMarkOf_spec "now" false).2.1 rfl
+theorem mark_todo : statusMarkOf "to-do" false = "○" := (statusMarkOf_spec "to-do" false).2.2.1 rfl
+theorem mark_stopped : statusMarkOf "stopped" false = "✗" := (statusMarkOf_spec "stopped" false).2.2.2 rfl
+
+end Mermaid
+
+/-- Computes a cleaned label of a literal text, one character at a time. -/
+macro "label_eval" : tactic =>
+  `(tactic| repeat (rw [Pure.labelFrom.eq_1]; simp (config := { decide := true }) only [JSString.slice, ↓reduceIte]))
+
+/-- Computes a chart's node, arrow or label on literal stations: the proof tests' answers. -/
+macro "chart_eval" : tactic =>
+  `(tactic| (
+    simp only [Pure.stepLine, Pure.answerOf, Pure.moveLine, Pure.stationNode, Pure.stationText, Pure.isDecision,
+      Pure.mermaidClass, Pure.mermaidLabel, Mermaid.mark_done, Mermaid.mark_now, Mermaid.mark_todo, Mermaid.mark_stopped,
+      milestoneShortName_spec]
+    all_goals (try simp +decide only [↓reduceIte])
+    all_goals (try label_eval)))

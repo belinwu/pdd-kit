@@ -10,7 +10,7 @@ import { applyClaim, emptyRecord, progressFile, type ProgressRecord } from "../s
 import { progressBar, progressChecklist, progressGroups, progressLine, progressNowNext, progressPercent, progressTitle, terminalStyle, type Tone } from "../src/progress/render.ts";
 import { graphDrawings, graphPanelRows, panelRows, progressDisplay, progressViewAt } from "../src/progress/view.ts";
 import { eventually } from "./support/eventually.ts";
-import { progressGraph } from "../src/progress/graph.ts";
+import { mermaidGraph, progressGraph } from "../src/progress/graph.ts";
 
 const at = "2026-12-11T10:00:00.000Z";
 const planAt = (slug: string, step: NonNullable<ProgressRecord["plans"][number]["step"]>, extra: Partial<ProgressRecord["plans"][number]> = {}): ProgressRecord => ({
@@ -518,4 +518,34 @@ test("a move back's key names its steps, so a different move at the same time ne
   assert.ok(keysOf(both).includes(keysOf(toSpec)[0]!), "a different move added earlier at the same time leaves the original's key");
   const forged = keysOf([{ step: "plan.spec" as const, at }, { step: "plan.review" as const, at }, { step: "plan.spec" as const, at: "older:fold:stamp" }, { step: "plan.write" as const, at }]);
   assert.ok(forged.every(key => key.startsWith("jump:")), forged.join(" "));
+});
+
+test("show --format mermaid draws the plan as a Mermaid flow chart: a node per milestone, diamonds for the decisions, each move back with its time", () => {
+  const time = (hm: string) => `2026-12-16T${hm}:00.000Z`;
+  const record: ProgressRecord = {
+    version: 1, setup: [{ backend: "verus", step: "setup.ready", at: time("09:00") }], active: { kind: "plan", slug: "refunds" },
+    plans: [{ slug: "refunds", step: "plan.review", tries: { review: 2, attack: 0 }, backends: ["verus"], history: [
+      { step: "plan.intent", at: time("09:10") }, { step: "plan.backend", at: time("09:20") }, { step: "plan.spec", at: time("09:30") },
+      { step: "plan.check", at: time("09:40") }, { step: "plan.review", at: time("13:50"), try: 1 }, { step: "plan.spec", at: time("14:02") },
+      { step: "plan.check", at: time("14:10") }, { step: "plan.review", at: time("14:30"), try: 2 },
+    ] }],
+  };
+  assert.equal(mermaidGraph(record, { verus: "Verus" }), [
+    "flowchart TD",
+    "  m0([\"✓ intent\"]):::done --> m1([\"✓ contracts · redone ×1\"]):::done",
+    "  m1([\"✓ contracts · redone ×1\"]):::done --> m2{\"● reviewers? · try 2 of 5\"}:::now",
+    "  m2{\"● reviewers? · try 2 of 5\"}:::now -.->|yes| m3([\"○ plan\"]):::todo",
+    "  m3([\"○ plan\"]):::todo -.-> m4{\"○ approval?\"}:::todo",
+    "  m4{\"○ approval?\"}:::todo -.->|yes| m5([\"○ code+proof\"]):::todo",
+    "  m5([\"○ code+proof\"]):::todo -.-> m6{\"○ security?\"}:::todo",
+    "  m6{\"○ security?\"}:::todo -.->|proven| m7([\"○ ship\"]):::todo",
+    "  m6 -.->|blocked or failed| stop([\"stops\"]):::todo",
+    "  m2 ==>|\"↩ 14:02\"| m1",
+    "  classDef done fill:#dafbe1,stroke:#1a7f37,color:#1a7f37",
+    "  classDef now fill:#fff1e5,stroke:#bc4c00,color:#bc4c00,stroke-width:3px",
+    "  classDef stopped fill:#ffebe9,stroke:#cf222e,color:#cf222e",
+    "  classDef todo fill:#ffffff,stroke:#8c959f,color:#57606a,stroke-dasharray:4 3",
+  ].join("\n"));
+  assert.equal(mermaidGraph({ version: 1, setup: [], plans: [] }), undefined, "a record with no plan has no chart");
+  assert.equal(mermaidGraph({ ...record, active: { kind: "quick" }, quick: { step: "quick.checking", at: time("15:00") } }), undefined, "an inline check has no chart");
 });

@@ -3,7 +3,8 @@ import { fitColumns } from "./columns.ts";
 import { flowRows } from "./flow.ts";
 import { metroRows } from "./metro.ts";
 import { milestones } from "./progress-rules.ts";
-import { checklistHeading, checklistRows, clockOf, focusPlan, layoutRows, milestoneShortNames, progressGroups, progressNowNext, recordFootnote, statusMark, type BackendTitles, type ProgressItem, type RenderStyle, type Span } from "./render.ts";
+import { mermaidChart, type MoveBack, type Station } from "./mermaid.ts";
+import { checklistHeading, checklistRows, clockOf, focusPlan, layoutRows, progressGroups, progressNowNext, recordFootnote, type BackendTitles, type RenderStyle, type Span } from "./render.ts";
 import type { ProgressRecord } from "./progress-record.ts";
 
 /** The width a graph is drawn for when nothing says how wide the screen is, as when an agent relays the output. */
@@ -30,47 +31,17 @@ export function progressGraph(record: ProgressRecord, titles: BackendTitles = {}
   return lines.map(line => fitColumns(line, width, style.ascii ? "." : "…"));
 }
 
-/** Text Mermaid shows as itself inside a quoted label: no quote, no line break, and no character that could close the node. */
-const mermaidLabel = (text: string) => text.replace(/["\r\n\\[\]{}()<>|#;]/g, " ").replace(/\s+/g, " ").trim();
-
-const mermaidClass = (item: ProgressItem) => item.status === "to-do" ? "todo" : item.status;
-
 /**
  * The focused plan as a Mermaid flow chart, for a pull request or a plan: each milestone a box, the three that decide
  * something a diamond, done steps and the moves back drawn solid, steps still ahead dotted, and each move back an arrow
- * labelled with its time. Undefined when there is no plan.
+ * labelled with its time. Undefined when there is no plan. mermaid.ts draws it, proven: this reads the record, takes the
+ * stations and moves back from progressGroups with every fold open, and prints each move back's time.
  */
 export function mermaidGraph(record: ProgressRecord, titles: BackendTitles = {}): string | undefined {
   const plan = focusPlan(record);
   if (plan === undefined || record.active?.kind === "quick") return undefined;
   const items = progressGroups(record, titles, { expanded: new Set(milestones.map((_, index) => `fold:plan:${plan.slug}:${index}`)) }).flatMap(group => group.items);
-  const stations = items.filter(item => item.milestone !== undefined);
-  const decisions = new Set([2, 4, 6]);
-  const node = (item: ProgressItem) => {
-    const index = item.milestone!;
-    const extra = [item.tries, item.redone === undefined ? undefined : `redone ×${item.redone}`].filter(fact => fact !== undefined).join(" · ");
-    const label = mermaidLabel(`${statusMark(item.status)} ${milestoneShortNames[index]}${decisions.has(index) ? "?" : ""}${extra === "" ? "" : ` · ${extra}`}`);
-    return decisions.has(index) ? `m${index}{"${label}"}:::${mermaidClass(item)}` : `m${index}(["${label}"]):::${mermaidClass(item)}`;
-  };
-  const lines = ["flowchart TD"];
-  stations.forEach((item, at) => {
-    const following = stations[at + 1];
-    if (following === undefined) return;
-    const solid = following.status !== "to-do";
-    const answer = decisions.has(item.milestone!) ? (item.milestone === 6 ? "proven" : "yes") : "";
-    lines.push(`  ${node(item)} ${solid ? "-->" : "-.->"}${answer === "" ? "" : `|${answer}|`} ${node(following)}`);
-  });
-  if (stations.length === 1) lines.push(`  ${node(stations[0]!)}`);
-  lines.push(`  m6 -.->|blocked or failed| stop(["stops"]):::todo`);
-  for (const item of items) {
-    if (item.jump === undefined) continue;
-    lines.push(`  m${item.jump.from} ==>|"↩ ${clockOf(item.jump.at)}"| m${item.jump.to}`);
-  }
-  lines.push(
-    "  classDef done fill:#dafbe1,stroke:#1a7f37,color:#1a7f37",
-    "  classDef now fill:#fff1e5,stroke:#bc4c00,color:#bc4c00,stroke-width:3px",
-    "  classDef stopped fill:#ffebe9,stroke:#cf222e,color:#cf222e",
-    "  classDef todo fill:#ffffff,stroke:#8c959f,color:#57606a,stroke-dasharray:4 3",
-  );
-  return lines.join("\n");
+  const stations: Station[] = items.flatMap(item => item.milestone === undefined ? [] : [{ milestone: item.milestone, status: item.status, tries: item.tries ?? "", redone: item.redone ?? 0 }]);
+  const moves: MoveBack[] = items.flatMap(item => item.jump === undefined ? [] : [{ from: item.jump.from, to: item.jump.to, clock: clockOf(item.jump.at) }]);
+  return mermaidChart(stations, moves).join("\n");
 }
