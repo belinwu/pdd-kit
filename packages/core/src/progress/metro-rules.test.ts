@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { column, cutKeep, labelRoom, rowLength, runsLeft, shownWidth, spotEightFit, spotFourFit, spotNothingFits, spotSevenSkipped, stubRoom, tagShowsCount, trackLabelGap, trackLabelStart, trackLabelWidth, turnAt, turnColumn } from "./metro-rules.ts";
+import { clearOfLeg, column, cutKeep, labelRoom, rowLength, runsLeft, sharedEnd, shownWidth, spotEightFit, spotFiveFit, spotFourFit, spotNothingFits, spotOneFits, spotSevenSkipped, spotThreeFit, spotTwoFit, stubRoom, tagShowsCount, trackLabelGap, trackLabelStart, trackLabelWidth, turnAt, turnColumn } from "./metro-rules.ts";
 
 // These rules' contracts name only their parameters, so these spots hold through the contracts alone.
 
@@ -34,6 +34,36 @@ export function spotTurnPastWidest(): number {
 export function spotTurnPastFirstStation(): number {
   const ends = [1];
   return turnColumn(ends);
+}
+
+// pdd_spot: A stub whose ASCII form is a column wider than its Unicode form reserves the ASCII width in both styles.
+//@ ensures \result === 37
+export function spotSharedEndAscii(): number {
+  return sharedEnd(14, 22, 23);
+}
+
+// pdd_spot: A note whose Unicode form is wider reserves the Unicode width.
+//@ ensures \result === 36
+export function spotSharedEndUnicode(): number {
+  return sharedEnd(26, 10, 8);
+}
+
+// pdd_spot: A stub that would cover the line down column 26 starts three columns past it.
+//@ ensures \result === 29
+export function spotStubClearsLeg(): number {
+  return clearOfLeg(14, 22, 26);
+}
+
+// pdd_spot: A stub that ends before the line down column 38 keeps its start.
+//@ ensures \result === 14
+export function spotStubBeforeLeg(): number {
+  return clearOfLeg(14, 22, 38);
+}
+
+// pdd_spot: A stub that starts past the line down column 2 keeps its start.
+//@ ensures \result === 14
+export function spotStubAfterLeg(): number {
+  return clearOfLeg(14, 22, 2);
 }
 
 // pdd_spot: The first row holds a full row of stations.
@@ -142,6 +172,15 @@ test("spotEightFit", () => assert.equal(spotEightFit(), 8));
 test("spotSevenSkipped", () => assert.equal(spotSevenSkipped(), 6));
 test("spotFourFit", () => assert.equal(spotFourFit(), 4));
 test("spotNothingFits", () => assert.equal(spotNothingFits(), 1));
+test("spotFiveFit", () => assert.equal(spotFiveFit(), 5));
+test("spotThreeFit", () => assert.equal(spotThreeFit(), 3));
+test("spotTwoFit", () => assert.equal(spotTwoFit(), 2));
+test("spotOneFits", () => assert.equal(spotOneFits(), 1));
+test("spotSharedEndAscii", () => assert.equal(spotSharedEndAscii(), 37));
+test("spotSharedEndUnicode", () => assert.equal(spotSharedEndUnicode(), 36));
+test("spotStubClearsLeg", () => assert.equal(spotStubClearsLeg(), 29));
+test("spotStubBeforeLeg", () => assert.equal(spotStubBeforeLeg(), 14));
+test("spotStubAfterLeg", () => assert.equal(spotStubAfterLeg(), 14));
 test("spotTurnPastWidest", () => assert.equal(spotTurnPastWidest(), 47));
 test("spotTurnPastFirstStation", () => assert.equal(spotTurnPastFirstStation(), 3));
 test("spotFullFirstRow", () => assert.equal(spotFullFirstRow(), 3));
@@ -226,4 +265,25 @@ export function refuteCutKeepsAllButOne(): number {
 //@ ensures \result === 0
 export function refuteRowCut(): number {
   return shownWidth(30, 12);
+}
+
+// pdd_refute: two_a_row_falls_back_to_one
+//@ skip
+//@ ensures \result === 1
+export function refuteTwoFit(): number {
+  return spotTwoFit();
+}
+
+// pdd_refute: ascii_width_ignored
+//@ skip
+//@ ensures \result === 36
+export function refuteSharedEndAscii(): number {
+  return sharedEnd(14, 22, 23);
+}
+
+// pdd_refute: stub_covers_the_leg
+//@ skip
+//@ ensures \result === 14
+export function refuteStubClearsLeg(): number {
+  return clearOfLeg(14, 22, 26);
 }

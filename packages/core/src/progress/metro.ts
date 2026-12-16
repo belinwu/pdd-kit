@@ -1,7 +1,7 @@
 import type { GraphContent, GraphRows } from "./graph-view.ts";
 import { tryCaps } from "./progress-rules.ts";
 import { clockOf, milestoneShortNames, statusMark, type ProgressGroup, type ProgressItem, type RenderStyle, type Span, type StepStatus, type Tone } from "./render.ts";
-import { column, cutKeep, fitsWidth, gap, labelRoom, narrowMap, perRowChoice, perRowChoices, rowLength, runsLeft, shownWidth, stationsPerRow, stubRoom, tagShowsCount, trackLabelGap, trackLabelStart, trackLabelWidth, turnAt, turnColumn } from "./metro-rules.ts";
+import { clearOfLeg, column, cutKeep, fitsWidth, gap, labelRoom, narrowMap, perRowChoice, rowLength, runsLeft, sharedEnd, shownWidth, stationsPerRow, stubRoom, tagShowsCount, trackLabelGap, trackLabelStart, trackLabelWidth, turnAt, turnColumn } from "./metro-rules.ts";
 
 /** The characters a map is drawn with, in Unicode or ASCII. Only the symbols differ between the two. */
 interface Glyphs {
@@ -117,30 +117,34 @@ class Canvas {
   private readonly lines = new Map<number, { char: string; tone: Tone | undefined }[]>();
   last = -1;
 
+  /** Writes `text` from column `x` of line `y`. Drawing over another part of the map is a layout fault, so it throws. */
   put(x: number, y: number, text: string, tone: Tone | undefined): void {
     const line = this.lines.get(y) ?? [];
     [...text].forEach((char, k) => {
       while (line.length <= x + k) line.push({ char: " ", tone: undefined });
-      if (char !== " " || line[x + k]!.char === " ") line[x + k] = { char, tone };
+      const old = line[x + k]!.char;
+      if (char !== " " && old !== " " && old !== char) throw new Error(`metro map: two parts overlap at column ${x + k} of line ${y}`);
+      if (char !== " " || old === " ") line[x + k] = { char, tone };
     });
     this.lines.set(y, line);
     this.last = Math.max(this.last, y);
   }
 
   /**
-   * A line running down column `x` through line `y` to a station: it crosses a side track's line, joins a corner it
-   * meets, and passes behind any text.
+   * A line running down column `x` through line `y` to a station: it crosses a side track's or a stub's line, joins a
+   * corner it meets and runs on past another line down. It returns false at any other character, which is text.
    */
-  down(x: number, y: number, glyphs: Glyphs): void {
+  down(x: number, y: number, glyphs: Glyphs): boolean {
     const char = this.lines.get(y)?.[x]?.char ?? " ";
+    if ([glyphs.up, glyphs.down, glyphs.cross, glyphs.joinLeft, glyphs.joinRight].includes(char)) return true;
     const through: Record<string, string> = { " ": glyphs.up, [glyphs.solid]: glyphs.cross, [glyphs.trackLeft]: glyphs.joinLeft, [glyphs.trackRight]: glyphs.joinRight };
     const drawn = through[char];
-    if (drawn !== undefined && drawn !== char) {
-      const line = this.lines.get(y) ?? [];
-      while (line.length <= x) line.push({ char: " ", tone: undefined });
-      line[x] = { char: drawn, tone: "done" };
-      this.lines.set(y, line);
-    }
+    if (drawn === undefined) return false;
+    const line = this.lines.get(y) ?? [];
+    while (line.length <= x) line.push({ char: " ", tone: undefined });
+    line[x] = { char: drawn, tone: "done" };
+    this.lines.set(y, line);
+    return true;
   }
 
   place({ x, y, spans }: Placed): void {
@@ -211,30 +215,66 @@ export const metroRows: GraphRows = (content: GraphContent, width: number, style
   const room = labelRoom(width);
   const longRoom = stubRoom(width);
   const selected = (item: ProgressItem) => item.key !== undefined && item.key === content.selected;
-  const labels = stations.map(station => cut(station.label, room, glyphs));
-  const notes = stations.map(station => station.notes.map(note => toned(cut(note.text, room, glyphs), note.tone)));
-  const bareTags = tags.map(tag => cutSpans(tag.bare, room, glyphs));
-  const stubText = (move: Move) => move.to === undefined
-    ? cut(`+${move.item.folded} earlier`, longRoom, glyphs)
-    : cut(`${glyphs.jump}to ${stations[move.to]!.label}${glyphs.dot}${move.clock}`, longRoom, glyphs);
-  const widest = (station: number) => Math.max(1, columns(labels[station]!), ...notes[station]!.map(note => columns(note.text)));
+
+  // Each text in this style, and its width in Unicode and in ASCII, which the layout reads so both styles share it.
+  const texts = (inStyle: RenderStyle) => {
+    const own = inStyle.ascii ? ascii : unicode;
+    const read = readGroups(content.groups, own, inStyle);
+    const tagsCut = read.tags.map(tag => cutSpans(tag.bare, room, own));
+    return {
+      labels: read.stations.map(station => cut(station.label, room, own)),
+      notes: read.stations.map(station => station.notes.map(note => toned(cut(note.text, room, own), note.tone))),
+      bareTags: tagsCut,
+      tagWhole: read.tags.map((tag, k) => tagsCut[k]!.length === tag.bare.length),
+      moveTexts: read.moves.map(move => move.to === undefined
+        ? cut(`+${move.item.folded} earlier`, longRoom, own)
+        : cut(`${own.jump}to ${read.stations[move.to]!.label}${own.dot}${move.clock}`, longRoom, own)),
+    };
+  };
+  const drawn = texts(style);
+  const uni = style.ascii ? texts({ ascii: false }) : drawn;
+  const asc = style.ascii ? drawn : texts({ ascii: true });
+  const { labels, notes, bareTags } = drawn;
+  const widest = (set: ReturnType<typeof texts>, station: number) => Math.max(1, columns(set.labels[station]!), ...set.notes[station]!.map(note => columns(note.text)));
+  const tagReserve = (set: ReturnType<typeof texts>, k: number) => Math.max(spanColumns(set.bareTags[k]!), Math.min(room, columns(tags[k]!.name) + 4));
+  const moveWidth = (k: number) => Math.max(columns(uni.moveTexts[k]!), columns(asc.moveTexts[k]!));
 
   const narrow = narrowMap(width);
+  /**
+   * The layout with `perRow` stations a row: each station's column, where each stub and fold starts, clear of the
+   * lines that run down from the moves above it, and the turn.
+   */
   const layoutFor = (perRow: number) => {
     const placed = placeStations(stations.length, perRow, narrow);
     const crosses = (move: Move) => move.to === undefined || placed.rowOf[move.from] !== placed.rowOf[move.to];
     const ends = [
-      ...stations.map((_, station) => placed.at(station) + widest(station)),
-      ...tags.map((tag, k) => placed.at(tag.station) + Math.max(spanColumns(bareTags[k]!), Math.min(room, columns(tag.name) + 4))),
-      ...moves.filter(crosses).map(move => placed.at(move.from) + columns(stubText(move))),
+      ...stations.map((_, station) => sharedEnd(placed.at(station), widest(uni, station), widest(asc, station))),
+      ...tags.map((tag, k) => sharedEnd(placed.at(tag.station), tagReserve(uni, k), tagReserve(asc, k))),
     ];
+    const starts: number[] = moves.map(move => placed.at(move.from));
+    for (const row of placed.rows) {
+      const legs: number[] = [];
+      moves.forEach((move, k) => {
+        if (!row.includes(move.from)) return;
+        const x = placed.at(move.from);
+        if (!crosses(move)) {
+          legs.push(x, placed.at(move.to!));
+          return;
+        }
+        let start = x;
+        for (const leg of legs.filter(leg => leg !== x).sort((one, other) => one - other)) start = clearOfLeg(start, moveWidth(k), leg);
+        starts[k] = start;
+        ends.push(sharedEnd(start, columns(uni.moveTexts[k]!), columns(asc.moveTexts[k]!)));
+        if (move.to !== undefined) legs.push(x);
+      });
+    }
     const turn = turnColumn(ends);
-    return { ...placed, crosses, turn, fits: fitsWidth(turn, width) };
+    return { ...placed, crosses, starts, turn, fits: fitsWidth(turn, width) };
   };
   const fits: boolean[] = [];
-  for (let j = 0; j < perRowChoices; j++) fits.push(layoutFor(perRowChoice(j)).fits);
+  for (let j = 0; perRowChoice(j) > 0; j++) fits.push(layoutFor(perRowChoice(j)).fits);
   const perRow = stationsPerRow(fits);
-  const { rows, at, slotOf, crosses, turn } = layoutFor(perRow);
+  const { rows, at, slotOf, crosses, starts, turn } = layoutFor(perRow);
 
   const canvas = new Canvas();
   const reached = (station: number) => stations[station]!.item.status !== "to-do";
@@ -250,41 +290,57 @@ export const metroRows: GraphRows = (content: GraphContent, width: number, style
       for (const { tag, bare } of rowTags) {
         const x = at(tag.station);
         const nextTag = Math.min(turn, ...xs.filter(other => other > x));
-        const withCount = bare.length === tag.bare.length && tagShowsCount(x, spanColumns(bare), columns(tag.count.text), nextTag, turn);
+        const k = tags.indexOf(tag);
+        const bareWidth = Math.max(spanColumns(uni.bareTags[k]!), spanColumns(asc.bareTags[k]!));
+        const withCount = uni.tagWhole[k]! && asc.tagWhole[k]! && tagShowsCount(x, bareWidth, columns(tag.count.text), nextTag, turn);
         canvas.place({ x, y, spans: withCount ? [...bare, tag.count] : bare });
       }
       y++;
     }
     const downs: { x: number; from: number }[] = [];
-    for (const move of moves.filter(move => row.includes(move.from))) {
+    const textStarts = new Set<string>();
+    moves.forEach((move, k) => {
+      if (!row.includes(move.from)) return;
       const tone: Tone = selected(move.item) ? "selected" : "done";
+      const x = at(move.from);
+      const start = starts[k]!;
+      if (move.to === undefined || crosses(move)) {
+        textStarts.add(`${start},${y}`);
+        if (start > x) canvas.put(x, y, `${move.to === undefined ? glyphs.solid : glyphs.trackLeft}${glyphs.solid.repeat(start - x - 2)}`, "done");
+      }
       if (move.to === undefined) {
-        canvas.place({ x: at(move.from), y, spans: [toned(stubText(move), selected(move.item) ? "selected" : "muted")] });
+        canvas.put(start, y, drawn.moveTexts[k]!, selected(move.item) ? "selected" : "muted");
         y++;
-        continue;
+        return;
       }
       if (crosses(move)) {
-        canvas.put(at(move.from), y, stubText(move), tone);
-        canvas.put(at(move.from), y + 1, glyphs.up, "done");
-        downs.push({ x: at(move.from), from: y + 2 });
+        canvas.put(start, y, drawn.moveTexts[k]!, tone);
+        canvas.put(x, y + 1, glyphs.up, "done");
+        downs.push({ x, from: y + 2 });
         y += 2;
-        continue;
+        return;
       }
-      const a = Math.min(at(move.from), at(move.to));
-      const b = Math.max(at(move.from), at(move.to));
+      const a = Math.min(x, at(move.to));
+      const b = Math.max(x, at(move.to));
       const left = a + gap * trackLabelGap(Math.abs(slotOf[move.from]! - slotOf[move.to]!));
       const label = style.ascii ? ` <-${move.clock} ` : ` ${glyphs.jump}${move.clock} `;
       const shown = trackLabelWidth(left, left + gap, columns(label));
-      const start = trackLabelStart(left, gap - 1 - shown);
-      canvas.put(a, y, `${glyphs.trackLeft}${glyphs.solid.repeat(start - a - 1)}`, "done");
-      canvas.put(start, y, cut(label, shown, glyphs), tone);
-      canvas.put(start + shown, y, `${glyphs.solid.repeat(b - start - shown)}${glyphs.trackRight}`, "done");
+      const labelStart = trackLabelStart(left, gap - 1 - shown);
+      canvas.put(a, y, `${glyphs.trackLeft}${glyphs.solid.repeat(labelStart - a - 1)}`, "done");
+      canvas.put(labelStart, y, cut(label, shown, glyphs), tone);
+      canvas.put(labelStart + shown, y, `${glyphs.solid.repeat(b - labelStart - shown)}${glyphs.trackRight}`, "done");
       canvas.put(at(move.to), y + 1, glyphs.down, "done");
-      canvas.put(at(move.from), y + 1, glyphs.up, "done");
+      canvas.put(x, y + 1, glyphs.up, "done");
       downs.push({ x: a, from: y + 2 }, { x: b, from: y + 2 });
       y += 2;
+    });
+    for (const { x, from } of downs) {
+      for (let below = from; below < y; below++) {
+        if (canvas.down(x, below, glyphs)) continue;
+        if (!textStarts.has(`${x},${below}`)) throw new Error(`metro map: a line down column ${x} runs into text on line ${below}`);
+        break;
+      }
     }
-    for (const { x, from } of downs) for (let below = from; below < y; below++) canvas.down(x, below, glyphs);
     const line = y;
     row.forEach((station, slot) => {
       const { item } = stations[station]!;

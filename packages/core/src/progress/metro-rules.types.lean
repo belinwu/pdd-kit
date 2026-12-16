@@ -7,18 +7,31 @@ def gap : Int := 12
 
 def margin : Int := 2
 
-def perRowChoices : Int := 7
-
 namespace Pure
 
 def perRowChoice (j : Nat) : Int :=
   if j = 0 then
     8
   else
-    if j < perRowChoices then
-      7 - j
+    if j = 1 then
+      6
     else
-      1
+      if j = 2 then
+        5
+      else
+        if j = 3 then
+          4
+        else
+          if j = 4 then
+            3
+          else
+            if j = 5 then
+              2
+            else
+              if j = 6 then
+                1
+              else
+                0
 
 def rowLength (start : Int) (count : Int) (perRow : Int) : Int :=
   if count - start < perRow then
@@ -58,6 +71,15 @@ def stubRoom (width : Int) : Int :=
       width
     else
       0
+
+def sharedEnd (x : Int) (unicode : Int) (ascii : Int) : Int :=
+  x + (if unicode > ascii then unicode else ascii)
+
+def clearOfLeg (start : Int) (width : Int) (leg : Int) : Int :=
+  if start ≤ leg ∧ leg < start + width then
+    leg + 3
+  else
+    start
 
 def fitsWidth (turn : Int) (width : Int) : Bool :=
   turn + 1 ≤ width

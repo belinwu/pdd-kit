@@ -36,6 +36,26 @@ prove_correct spotTurnPastFirstStation by
              · have : i = 0 := by simp at hi; omega
                subst this; simp at hr; omega)
 
+prove_correct spotSharedEndAscii by
+  velvet_vcgen [spotSharedEndAscii] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotSharedEndAscii]; have h := sharedEnd_spec 14 22 23; simp at h; omega)
+
+prove_correct spotSharedEndUnicode by
+  velvet_vcgen [spotSharedEndUnicode] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotSharedEndUnicode]; have h := sharedEnd_spec 26 10 8; simp at h; omega)
+
+prove_correct spotStubClearsLeg by
+  velvet_vcgen [spotStubClearsLeg] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotStubClearsLeg]; have h := clearOfLeg_spec 14 22 26; simp at h; omega)
+
+prove_correct spotStubBeforeLeg by
+  velvet_vcgen [spotStubBeforeLeg] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotStubBeforeLeg]; have h := clearOfLeg_spec 14 22 38; simp at h; omega)
+
+prove_correct spotStubAfterLeg by
+  velvet_vcgen [spotStubAfterLeg] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotStubAfterLeg]; have h := clearOfLeg_spec 14 22 2; simp at h; omega)
+
 prove_correct spotFullFirstRow by
   velvet_vcgen [spotFullFirstRow] with (expose_names; try finish)
   all_goals (simp only [Pure.spotFullFirstRow]; have h := rowLength_spec 0 8 3; omega)

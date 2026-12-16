@@ -31,6 +31,31 @@ method spotTurnPastFirstStation  returns (res : Int)
   do
     return Pure.spotTurnPastFirstStation
 
+method spotSharedEndAscii  returns (res : Int)
+  ensures ensures_1: (res = 37 : Prop)
+  do
+    return Pure.spotSharedEndAscii
+
+method spotSharedEndUnicode  returns (res : Int)
+  ensures ensures_1: (res = 36 : Prop)
+  do
+    return Pure.spotSharedEndUnicode
+
+method spotStubClearsLeg  returns (res : Int)
+  ensures ensures_1: (res = 29 : Prop)
+  do
+    return Pure.spotStubClearsLeg
+
+method spotStubBeforeLeg  returns (res : Int)
+  ensures ensures_1: (res = 14 : Prop)
+  do
+    return Pure.spotStubBeforeLeg
+
+method spotStubAfterLeg  returns (res : Int)
+  ensures ensures_1: (res = 14 : Prop)
+  do
+    return Pure.spotStubAfterLeg
+
 method spotFullFirstRow  returns (res : Int)
   ensures ensures_1: (res = 3 : Prop)
   do

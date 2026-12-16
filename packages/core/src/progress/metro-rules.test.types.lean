@@ -12,6 +12,12 @@ opaque rowLength (start : Int) (count : Int) (perRow : Int) : Int
 opaque turnColumn (ends : Array Int) : Int
 @[grind] axiom turnColumn_spec (ends : Array Int) : (∀ i : Nat, i < ends.size → ends[i]! < turnColumn ends) ∧ (turnColumn ends ≥ 3) ∧ (turnColumn ends = 3 ∨ (∃ i : Nat, i < ends.size ∧ turnColumn ends = ends[i]! + 1))
 
+opaque sharedEnd (x : Int) (unicode : Int) (ascii : Int) : Int
+@[grind] axiom sharedEnd_spec (x : Int) (unicode : Int) (ascii : Int) : (sharedEnd x unicode ascii = x + (if unicode > ascii then unicode else ascii))
+
+opaque clearOfLeg (start : Int) (width : Int) (leg : Int) : Int
+@[grind] axiom clearOfLeg_spec (start : Int) (width : Int) (leg : Int) : (clearOfLeg start width leg = (if start ≤ leg ∧ leg < start + width then leg + 3 else start))
+
 opaque runsLeft (row : Int) : Bool
 @[grind] axiom runsLeft_spec (row : Int) : (runsLeft row ↔ Int.tmod row 2 = 1)
 
@@ -60,6 +66,21 @@ def spotTurnPastWidest  : Int :=
 def spotTurnPastFirstStation  : Int :=
   let ends := #[1]
   turnColumn ends
+
+def spotSharedEndAscii  : Int :=
+  sharedEnd 14 22 23
+
+def spotSharedEndUnicode  : Int :=
+  sharedEnd 26 10 8
+
+def spotStubClearsLeg  : Int :=
+  clearOfLeg 14 22 26
+
+def spotStubBeforeLeg  : Int :=
+  clearOfLeg 14 22 38
+
+def spotStubAfterLeg  : Int :=
+  clearOfLeg 14 22 2
 
 def spotFullFirstRow  : Int :=
   rowLength 0 8 3
