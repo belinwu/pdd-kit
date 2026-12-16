@@ -24,9 +24,9 @@ export function progressGraph(record: ProgressRecord, titles: BackendTitles = {}
   const { now, next, tone } = progressNowNext(record, titles);
   const top = checklistRows({ ...checklistHeading(record) === undefined ? {} : { heading: checklistHeading(record)! }, now, ...tone === undefined ? {} : { nowTone: tone }, ...next === undefined ? {} : { next }, groups: groups.filter(group => !planGroups.includes(group)) }, style);
   const drawn = planGroups.length === 0 ? [] : (options.drawing === "flow" ? flowRows : metroRows)({ groups: planGroups }, width, style).map(row => paintSpans(row, style));
-  const note = planGroups.length === 0 ? [] : layoutRows([{ kind: "note", left: [{ text: recordFootnote, tone: "muted" }] }], style, width);
+  const note = groups.length === 0 ? [] : layoutRows([{ kind: "note", left: [{ text: recordFootnote, tone: "muted" }] }], style, width);
   const topLines = layoutRows(top, style, width);
-  const lines = [...topLines, ...topLines.length > 0 && drawn.length > 0 ? [""] : [], ...drawn, ...drawn.length > 0 ? [""] : [], ...note];
+  const lines = [...topLines, ...topLines.length > 0 && drawn.length > 0 ? [""] : [], ...drawn, ...note.length > 0 && (drawn.length > 0 || topLines.length > 0) ? [""] : [], ...note];
   return lines.map(line => fitColumns(line, width, style.ascii ? "." : "…"));
 }
 

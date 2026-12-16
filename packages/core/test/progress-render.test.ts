@@ -10,6 +10,7 @@ import { applyClaim, emptyRecord, progressFile, type ProgressRecord } from "../s
 import { progressBar, progressChecklist, progressGroups, progressLine, progressNowNext, progressPercent, progressTitle, terminalStyle, type Tone } from "../src/progress/render.ts";
 import { graphDrawings, graphPanelRows, panelRows, progressDisplay, progressViewAt } from "../src/progress/view.ts";
 import { eventually } from "./support/eventually.ts";
+import { progressGraph } from "../src/progress/graph.ts";
 
 const at = "2026-12-11T10:00:00.000Z";
 const planAt = (slug: string, step: NonNullable<ProgressRecord["plans"][number]["step"]>, extra: Partial<ProgressRecord["plans"][number]> = {}): ProgressRecord => ({
@@ -453,4 +454,26 @@ test("the graph view names a linked answered question's chat, as the checklist d
   const named = (lines: string[]) => lines.filter(line => line.includes("▸")).map(line => line.replace(/[│]/g, "").trim().replace(/\s+/g, " "));
   assert.match(named(panelRows(content, 100, plainHost, selected))[0]!, /chat/);
   for (const drawing of ["metro", "flow"] as const) assert.deepEqual(named(graphPanelRows(content, 100, plainHost, selected, drawing)), named(panelRows(content, 100, plainHost, selected)), drawing);
+});
+
+test("the graph ends with the record note whenever there is progress, even with no plan to draw", () => {
+  const setupOnly = applyClaim(emptyRecord(), { target: { kind: "setup", backend: "verus" }, step: "setup.ready" }, at);
+  const quick: ProgressRecord = { version: 1, setup: [], plans: [], active: { kind: "quick" }, quick: { step: "quick.checking", at, note: "first" } };
+  for (const record of [setupOnly, quick]) {
+    const content = { ...progressNowNext(record), groups: progressGroups(record) };
+    for (const drawing of ["metro", "flow"] as const) {
+      assert.ok(graphPanelRows(content, 100, plainHost, undefined, drawing).some(line => line.includes("Recorded by pdd-kit")), drawing);
+      assert.ok(progressGraph(record, {}, { drawing, width: 100 }).some(line => line.includes("Recorded by pdd-kit")), drawing);
+    }
+  }
+});
+
+test("the graph box is wide enough for its selected row, as the checklist's is", () => {
+  const record = reviewing();
+  const title = "Choose whether the panel keeps both candidate drawings or only the metro map";
+  const content = { ...progressNowNext(record), groups: progressGroups(record), decisions: [{ title, text: "both" }] };
+  for (const drawing of ["metro", "flow"] as const) {
+    assert.ok(graphPanelRows(content, 120, plainHost, "decision:0:" + title, drawing).some(line => line.includes(`▸ ${title}`)), drawing);
+    assert.ok(graphPanelRows(content, 120, plainHost, "plan:refunds:2", drawing).some(line => /▸ ● Reviewers agree with the contracts +now, try 2 of 5/.test(line)), drawing);
+  }
 });

@@ -73,7 +73,7 @@ async function snapshot(root: string, options: ViewOptions = {}): Promise<{ rend
       render: (width, style) => ({
         root, line: progressLine(record, titles, width, style), ...tone === undefined ? {} : { nowTone: tone },
         checklist: progressChecklist(record, titles, { footnote: true }), groups: progressGroups(record, titles, options.expanded === undefined ? {} : { expanded: options.expanded }),
-        ...record.plans.length > 1 ? { plans: record.plans.map(entry => ({ slug: entry.slug, status: planStatus(entry) })) } : {},
+        ...record.plans.length > 1 && record.active?.kind !== "quick" ? { plans: record.plans.map(entry => ({ slug: entry.slug, status: planStatus(entry) })) } : {},
         now, ...next === undefined ? {} : { next },
         ...title === undefined ? {} : { title },
         ...plan === undefined || record.active?.kind === "quick" ? {} : { percent: progressPercent(plan.step), plan: plan.slug },
@@ -367,8 +367,8 @@ export function graphPanelRows(content: PanelContent, width: number, host: BoxHo
   if (drawn === undefined) return panelRows(content, width, host, selected, panelCues.graph, idleGraphCues);
   const paintSpan = (span: Span) => span.tone === undefined || host.paint === undefined ? span.text : host.paint(span.tone, span.text);
   const drawnLines = drawn.map(row => row.map(paintSpan).join(""));
-  const bottom = [...selectedRow(planGroups, selected, style), ...selectedDecision(content.decisions, selected, style), ...planGroups.length === 0 ? [] : [{ kind: "gap" as const, left: [] }, { kind: "note" as const, left: [{ text: recordFootnote, tone: "muted" as const }] }]];
-  const natural = Math.max(host.measure(heading) + 4, ...layoutRows(top.filter(row => row.kind !== "note"), plain).map(line => host.measure(line)), ...drawn.map(row => row.reduce((sum, span) => sum + host.measure(span.text), 0)));
+  const bottom = [...selectedRow(planGroups, selected, style), ...selectedDecision(content.decisions, selected, style), { kind: "gap" as const, left: [] }, { kind: "note" as const, left: [{ text: recordFootnote, tone: "muted" as const }] }];
+  const natural = Math.max(host.measure(heading) + 4, ...layoutRows(top.filter(row => row.kind !== "note"), plain).map(line => host.measure(line)), ...drawn.map(row => row.reduce((sum, span) => sum + host.measure(span.text), 0)), ...layoutRows(bottom.filter(row => row.kind !== "note"), plain).map(line => host.measure(line)));
   const room = Math.max(1, Math.min(natural, inner));
   const lines = [...topLines, ...topLines.length > 0 && drawnLines.length > 0 ? [""] : [], ...drawnLines, ...drawnLines.length > 0 ? [""] : [], ...layoutRows(bottom, style, room)].map(line => host.measure(line) > inner ? host.fit(line, inner) : line);
   const opens = content.groups.some(group => group.items.some(item => item.key !== undefined)) || (content.decisions ?? []).length > 0;

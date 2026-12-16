@@ -547,6 +547,7 @@ test("Tab moves to the next plan while a plan is shown, and leaves a quick check
   await write({ kind: "quick" }, { quick: { step: "quick.checking", at, note: "first" } });
   await next;
   assert.equal(panel.handleInput("\t"), false);
+  assert.ok(panel.render(80).every(line => !/plans +●/.test(line)), panel.render(80).join("\n"));
 });
 
 test("the files' fingerprint follows their content: a touched file keeps it; an edit, a new file or a removed one changes it; .pdd-kit never does", native, async t => {
