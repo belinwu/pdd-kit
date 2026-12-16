@@ -27,9 +27,18 @@ const ascii: Glyphs = {
 
 const columns = (text: string) => [...text].length;
 
+/**
+ * Stops the drawing at a column or a count that isn't a safe integer, which metro-rules.ts's proofs don't cover. Only
+ * a width that isn't one can make one, and metroRows draws nothing for that width, so this never happens.
+ */
+const unsafe = (what: string): never => {
+  throw new Error(`metro map: ${what} isn't a safe integer`);
+};
+
 /** `text` cut to `room` columns by metro-rules.ts's cutKeep, ending in an ellipsis when cut. */
 function cut(text: string, room: number, glyphs: Glyphs): string {
   const length = columns(text);
+  if (!Number.isSafeInteger(length) || !Number.isSafeInteger(room)) return unsafe("a text's length or room");
   const keep = cutKeep(length, room);
   if (keep === length) return text;
   return room >= 1 ? `${[...text].slice(0, keep).join("")}${glyphs.ellipsis}` : "";
@@ -157,6 +166,7 @@ class Canvas {
 
   /** The lines as spans, each cut to `width` columns by metro-rules.ts's shownWidth. */
   rows(width: number): Span[][] {
+    if (!Number.isSafeInteger(width)) return unsafe("the width");
     const rows: Span[][] = [];
     for (let y = 0; y <= this.last; y++) {
       const cells = this.lines.get(y) ?? [];
@@ -187,6 +197,7 @@ function placeStations(count: number, perRow: number, narrow: boolean) {
   const slotOf: number[] = [];
   let start = 0;
   while (start < count) {
+    if (!Number.isSafeInteger(start)) return unsafe("a row's first station");
     const length = rowLength(start, count, perRow);
     const row: number[] = [];
     for (let slot = 0; slot < length; slot++) {
@@ -197,7 +208,12 @@ function placeStations(count: number, perRow: number, narrow: boolean) {
     rows.push(row);
     start += length;
   }
-  const at = (station: number) => narrow ? 0 : column(slotOf[station]!, perRow, runsLeft(rowOf[station]!));
+  const at = (station: number) => {
+    const slot = slotOf[station]!;
+    const row = rowOf[station]!;
+    if (!Number.isSafeInteger(slot) || !Number.isSafeInteger(row)) return unsafe("a station's slot or row");
+    return narrow ? 0 : column(slot, perRow, runsLeft(row));
+  };
   return { rows, rowOf, slotOf, at };
 }
 
@@ -209,6 +225,8 @@ const spanColumns = (spans: readonly Span[]) => spans.reduce((sum, span) => sum 
  * metro-rules.ts decides every position and room.
  */
 export const metroRows: GraphRows = (content: GraphContent, width: number, style: RenderStyle) => {
+  // A width that isn't a safe integer, such as NaN, Infinity or 2.5, draws nothing: the layout rules hold only for those.
+  if (!Number.isSafeInteger(width)) return [];
   const glyphs = style.ascii ? ascii : unicode;
   const { stations, moves, tags } = readGroups(content.groups, glyphs, style);
   if (stations.length === 0) return [];
@@ -247,10 +265,21 @@ export const metroRows: GraphRows = (content: GraphContent, width: number, style
   const layoutFor = (perRow: number) => {
     const placed = placeStations(stations.length, perRow, narrow);
     const crosses = (move: Move) => move.to === undefined || placed.rowOf[move.from] !== placed.rowOf[move.to];
-    const ends = [
-      ...stations.map((_, station) => sharedEnd(placed.at(station), widest(uni, station), widest(asc, station))),
-      ...tags.map((tag, k) => sharedEnd(placed.at(tag.station), tagReserve(uni, k), tagReserve(asc, k))),
-    ];
+    const ends: number[] = [];
+    for (const [station] of stations.entries()) {
+      const x = placed.at(station);
+      const unicodeWidth = widest(uni, station);
+      const asciiWidth = widest(asc, station);
+      if (!Number.isSafeInteger(x) || !Number.isSafeInteger(unicodeWidth) || !Number.isSafeInteger(asciiWidth)) return unsafe("a station's text");
+      ends.push(sharedEnd(x, unicodeWidth, asciiWidth));
+    }
+    for (const [k, tag] of tags.entries()) {
+      const x = placed.at(tag.station);
+      const unicodeWidth = tagReserve(uni, k);
+      const asciiWidth = tagReserve(asc, k);
+      if (!Number.isSafeInteger(x) || !Number.isSafeInteger(unicodeWidth) || !Number.isSafeInteger(asciiWidth)) return unsafe("a stage tag");
+      ends.push(sharedEnd(x, unicodeWidth, asciiWidth));
+    }
     const starts: number[] = moves.map(move => placed.at(move.from));
     for (const row of placed.rows) {
       const legs: number[] = [];
@@ -261,27 +290,36 @@ export const metroRows: GraphRows = (content: GraphContent, width: number, style
           legs.push(x, placed.at(move.to!));
           return;
         }
+        const textWidth = moveWidth(k);
         let start = x;
-        for (const leg of legs.filter(leg => leg !== x).sort((one, other) => one - other)) start = clearOfLeg(start, moveWidth(k), leg);
+        for (const leg of legs.filter(leg => leg !== x).sort((one, other) => one - other)) {
+          if (!Number.isSafeInteger(start) || !Number.isSafeInteger(textWidth) || !Number.isSafeInteger(leg)) return unsafe("a stub's start");
+          start = clearOfLeg(start, textWidth, leg);
+        }
         starts[k] = start;
-        ends.push(sharedEnd(start, columns(uni.moveTexts[k]!), columns(asc.moveTexts[k]!)));
+        const unicodeWidth = columns(uni.moveTexts[k]!);
+        const asciiWidth = columns(asc.moveTexts[k]!);
+        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(unicodeWidth) || !Number.isSafeInteger(asciiWidth)) return unsafe("a stub's text");
+        ends.push(sharedEnd(start, unicodeWidth, asciiWidth));
         if (move.to !== undefined) legs.push(x);
       });
     }
     const turn = turnColumn(ends);
-    return { ...placed, crosses, starts, turn, fits: fitsWidth(turn, width) };
+    if (!Number.isSafeInteger(width)) return unsafe("the width");
+    return { ...placed, crosses, starts, ends, fits: fitsWidth(turn, width) };
   };
   const fits: boolean[] = [];
   for (let j = 0; perRowChoice(j) > 0; j++) fits.push(layoutFor(perRowChoice(j)).fits);
   const perRow = stationsPerRow(fits);
-  const { rows, at, slotOf, crosses, starts, turn } = layoutFor(perRow);
+  const { rows, at, slotOf, crosses, starts, ends } = layoutFor(perRow);
+  const turn = turnColumn(ends);
 
   const canvas = new Canvas();
   const reached = (station: number) => stations[station]!.item.status !== "to-do";
   const lineTone = (station: number): Tone => reached(station) ? "done" : "muted";
   let y = 0;
   let previousLine = 0;
-  rows.forEach((row, r) => {
+  for (const [r, row] of rows.entries()) {
     const leftward = runsLeft(r);
     if (r > 0) y++;
     const rowTags = tags.map((tag, k) => ({ tag, bare: bareTags[k]! })).filter(({ tag }) => row.includes(tag.station));
@@ -292,7 +330,9 @@ export const metroRows: GraphRows = (content: GraphContent, width: number, style
         const nextTag = Math.min(turn, ...xs.filter(other => other > x));
         const k = tags.indexOf(tag);
         const bareWidth = Math.max(spanColumns(uni.bareTags[k]!), spanColumns(asc.bareTags[k]!));
-        const withCount = uni.tagWhole[k]! && asc.tagWhole[k]! && tagShowsCount(x, bareWidth, columns(tag.count.text), nextTag, turn);
+        const countWidth = columns(tag.count.text);
+        if (!Number.isSafeInteger(x) || !Number.isSafeInteger(bareWidth) || !Number.isSafeInteger(countWidth) || !Number.isSafeInteger(nextTag)) return unsafe("a stage tag");
+        const withCount = uni.tagWhole[k]! && asc.tagWhole[k]! && tagShowsCount(x, bareWidth, countWidth, nextTag, turn);
         canvas.place({ x, y, spans: withCount ? [...bare, tag.count] : bare });
       }
       y++;
@@ -322,10 +362,17 @@ export const metroRows: GraphRows = (content: GraphContent, width: number, style
       }
       const a = Math.min(x, at(move.to));
       const b = Math.max(x, at(move.to));
-      const left = a + gap * trackLabelGap(Math.abs(slotOf[move.from]! - slotOf[move.to]!));
+      const span = Math.abs(slotOf[move.from]! - slotOf[move.to]!);
+      if (!Number.isSafeInteger(span)) return unsafe("a side track's span");
+      const left = a + gap * trackLabelGap(span);
+      const right = left + gap;
       const label = style.ascii ? ` <-${move.clock} ` : ` ${glyphs.jump}${move.clock} `;
-      const shown = trackLabelWidth(left, left + gap, columns(label));
-      const labelStart = trackLabelStart(left, gap - 1 - shown);
+      const labelWidth = columns(label);
+      if (!Number.isSafeInteger(left) || !Number.isSafeInteger(right) || !Number.isSafeInteger(labelWidth)) return unsafe("a side track's label");
+      const shown = trackLabelWidth(left, right, labelWidth);
+      const spare = gap - 1 - shown;
+      if (!Number.isSafeInteger(spare)) return unsafe("a side track's label");
+      const labelStart = trackLabelStart(left, spare);
       canvas.put(a, y, `${glyphs.trackLeft}${glyphs.solid.repeat(labelStart - a - 1)}`, "done");
       canvas.put(labelStart, y, cut(label, shown, glyphs), tone);
       canvas.put(labelStart + shown, y, `${glyphs.solid.repeat(b - labelStart - shown)}${glyphs.trackRight}`, "done");
@@ -377,6 +424,6 @@ export const metroRows: GraphRows = (content: GraphContent, width: number, style
     }
     previousLine = line;
     y = bottom + 1;
-  });
+  }
   return canvas.rows(width);
 };
