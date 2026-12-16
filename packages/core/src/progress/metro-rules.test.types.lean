@@ -12,11 +12,23 @@ opaque rowLength (start : Int) (count : Int) (perRow : Int) : Int
 opaque turnColumn (ends : Array Int) : Int
 @[grind] axiom turnColumn_spec (ends : Array Int) : (∀ i : Nat, i < ends.size → ends[i]! < turnColumn ends) ∧ (turnColumn ends ≥ 3) ∧ (turnColumn ends = 3 ∨ (∃ i : Nat, i < ends.size ∧ turnColumn ends = ends[i]! + 1))
 
+opaque sharedEnd (x : Int) (unicode : Int) (ascii : Int) : Int
+@[grind] axiom sharedEnd_spec (x : Int) (unicode : Int) (ascii : Int) : (sharedEnd x unicode ascii = x + (if unicode > ascii then unicode else ascii))
+
+opaque clearOfLeg (start : Int) (width : Int) (leg : Int) : Int
+@[grind] axiom clearOfLeg_spec (start : Int) (width : Int) (leg : Int) : (clearOfLeg start width leg = (if start ≤ leg ∧ leg < start + width then leg + 3 else start))
+
 opaque runsLeft (row : Int) : Bool
 @[grind] axiom runsLeft_spec (row : Int) : (runsLeft row ↔ Int.tmod row 2 = 1)
 
 opaque turnAt (row : Int) (turn : Int) : Int
 @[grind] axiom turnAt_spec (row : Int) (turn : Int) : (Int.tmod row 2 = 0 → turnAt row turn = turn) ∧ (Int.tmod row 2 = 1 → turnAt row turn = 0)
+
+opaque narrowMap (width : Int) : Bool
+@[grind] axiom narrowMap_spec (width : Int) : (narrowMap width ↔ width < 5)
+
+opaque fitsWidth (turn : Int) (width : Int) : Bool
+@[grind] axiom fitsWidth_spec (turn : Int) (width : Int) : (fitsWidth turn width ↔ turn + 1 ≤ width)
 
 opaque trackLabelStart (a : Int) (spare : Int) : Int
 @[grind] axiom trackLabelStart_spec (a : Int) (spare : Int) : (spare ≥ 0) → (trackLabelStart a spare - a - 1 ≤ spare - (trackLabelStart a spare - a - 1) ∧ spare - (trackLabelStart a spare - a - 1) ≤ trackLabelStart a spare - a - 1 + 1)
@@ -61,6 +73,21 @@ def spotTurnPastFirstStation  : Int :=
   let ends := #[1]
   turnColumn ends
 
+def spotSharedEndAscii  : Int :=
+  sharedEnd 14 22 23
+
+def spotSharedEndUnicode  : Int :=
+  sharedEnd 26 10 8
+
+def spotStubClearsLeg  : Int :=
+  clearOfLeg 14 22 26
+
+def spotStubBeforeLeg  : Int :=
+  clearOfLeg 14 22 38
+
+def spotStubAfterLeg  : Int :=
+  clearOfLeg 14 22 2
+
 def spotFullFirstRow  : Int :=
   rowLength 0 8 3
 
@@ -68,7 +95,22 @@ def spotSecondRowRunsLeft  : Bool :=
   ¬(runsLeft 0) ∧ runsLeft 1
 
 def spotTurnAtRight  : Int :=
-  turnAt 0 47 + turnAt 1 47
+  turnAt 0 47
+
+def spotTurnAtLeft  : Int :=
+  turnAt 1 47
+
+def spotNarrowMap  : Bool :=
+  narrowMap 4
+
+def spotWideEnoughMap  : Bool :=
+  narrowMap 5
+
+def spotTurnFits  : Bool :=
+  fitsWidth 47 48
+
+def spotTurnTooWide  : Bool :=
+  fitsWidth 47 47
 
 def spotTrackLabelCentred  : Int :=
   trackLabelStart 14 2
@@ -91,6 +133,9 @@ def spotTrackLabelOnlyGap  : Int :=
 def spotTrackLabelMiddleGap  : Int :=
   trackLabelGap 5
 
+def spotWideLabelRoom  : Int :=
+  labelRoom 15
+
 def spotNarrowLabelRoom  : Int :=
   labelRoom 10
 
@@ -100,6 +145,9 @@ def spotNarrowMapLabelRoom  : Int :=
 def spotStubRoom  : Int :=
   stubRoom 60
 
+def spotNarrowMapStubRoom  : Int :=
+  stubRoom 4
+
 def spotCutKeepsAllButOne  : Int :=
   cutKeep 20 10
 
@@ -108,6 +156,9 @@ def spotCutKeepsWhole  : Int :=
 
 def spotRowCut  : Int :=
   shownWidth 30 12
+
+def spotTagShowsCount  : Bool :=
+  tagShowsCount 26 7 13 99 47
 
 def spotTagDropsCount  : Bool :=
   tagShowsCount 26 7 13 99 46

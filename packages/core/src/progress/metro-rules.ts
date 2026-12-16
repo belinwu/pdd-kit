@@ -13,20 +13,22 @@ export const gap = 12;
 /** The columns left of a row's first station, which hold the turn at the left edge. */
 export const margin = 2;
 
-/** How many choices of stations a row there are: 8, 6, 5, 4, 3, 2 and 1. */
-export const perRowChoices = 7;
-
 /**
- * Choice `j` of how many stations a row holds, most first: 8, then 6, 5, 4, 3, 2 and 1. Seven is never a choice,
- * since it would leave one station alone on a second row.
+ * Choice `j` of how many stations a row holds, most first: 8, then 6, 5, 4, 3, 2 and 1, and 0 past the last choice.
+ * Seven is never a choice, since it would leave one station alone on a second row.
  */
 //@ pure
 export function perRowChoice(j: number): number {
   //@ type j nat
   //@ ensures \result === perRowChoice(j)
   if (j === 0) return 8;
-  if (j < perRowChoices) return 7 - j;
-  return 1;
+  if (j === 1) return 6;
+  if (j === 2) return 5;
+  if (j === 3) return 4;
+  if (j === 4) return 3;
+  if (j === 5) return 2;
+  if (j === 6) return 1;
+  return 0;
 }
 
 /**
@@ -45,7 +47,6 @@ export function stationsPerRow(fits: boolean[]): number {
   let j = 0;
   while (j < fits.length) {
     //@ invariant j <= fits.length
-    //@ invariant chosen >= 1 && chosen <= 8 && chosen !== 7
     //@ invariant !found ==> (chosen === 1 && forall(i: nat, i < j ==> !fits[i]))
     //@ invariant found ==> (at < j && fits[at] && perRowChoice(at) === chosen && forall(i: nat, i < at ==> !fits[i]))
     //@ decreases fits.length - j
@@ -119,6 +120,27 @@ export function stubRoom(width: number): number {
   //@ ensures \result === (width >= 5 ? width - 4 : (width > 0 ? width : 0))
   if (width >= margin + 3) return width - margin - 2;
   return width > 0 ? width : 0;
+}
+
+/**
+ * Where a text that starts at column `x` ends, for the layout: past its Unicode and its ASCII form alike, so both
+ * styles lay the map out the same and ASCII changes only the symbols.
+ */
+export function sharedEnd(x: number, unicode: number, ascii: number): number {
+  // ASCII changes only the symbols: a text reserves the room of the wider of its two forms
+  //@ ensures \result === x + (unicode > ascii ? unicode : ascii)
+  return x + (unicode > ascii ? unicode : ascii);
+}
+
+/**
+ * Where a stub's or a fold's text starts, `width` columns wide, so it doesn't cover the line at column `leg` that runs
+ * down from a move above it: at `start` when the line lies outside the text, else three columns past the line, which
+ * the stub's own line crosses to reach its text.
+ */
+export function clearOfLeg(start: number, width: number, leg: number): number {
+  // No stub or fold covers a line that runs down to a station
+  //@ ensures \result === (start <= leg && leg < start + width ? leg + 3 : start)
+  return start <= leg && leg < start + width ? leg + 3 : start;
 }
 
 /**
@@ -246,6 +268,34 @@ export function spotSevenSkipped(): number {
 //@ ensures \result === 4
 export function spotFourFit(): number {
   const fits = [false, false, false, true];
+  return stationsPerRow(fits);
+}
+
+// pdd_spot: When only five or fewer fit, each row holds five.
+//@ ensures \result === 5
+export function spotFiveFit(): number {
+  const fits = [false, false, true];
+  return stationsPerRow(fits);
+}
+
+// pdd_spot: When only three or fewer fit, each row holds three.
+//@ ensures \result === 3
+export function spotThreeFit(): number {
+  const fits = [false, false, false, false, true];
+  return stationsPerRow(fits);
+}
+
+// pdd_spot: When only two or fewer fit, each row holds two.
+//@ ensures \result === 2
+export function spotTwoFit(): number {
+  const fits = [false, false, false, false, false, true];
+  return stationsPerRow(fits);
+}
+
+// pdd_spot: When only one fits, each row holds one.
+//@ ensures \result === 1
+export function spotOneFits(): number {
+  const fits = [false, false, false, false, false, false, true];
   return stationsPerRow(fits);
 }
 

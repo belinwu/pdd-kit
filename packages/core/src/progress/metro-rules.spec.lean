@@ -5,12 +5,8 @@ import «metro-rules.types»
 namespace MetroRules
 
 theorem perRowChoice_antitone (i j : Nat) (h : i ≤ j) : Pure.perRowChoice j ≤ Pure.perRowChoice i := by
-  unfold Pure.perRowChoice perRowChoices
+  unfold Pure.perRowChoice
   split_ifs <;> omega
-
-theorem perRowChoice_eq (j : Nat) :
-    Pure.perRowChoice j = if j = 0 then (8 : Int) else if (j : Int) < perRowChoices then 7 - (j : Int) else 1 := by
-  unfold Pure.perRowChoice; split_ifs <;> rfl
 
 /-- After the loop, no choice of more stations than the chosen one fits. -/
 theorem chosen_most (fits : Array Bool) (chosen : Int) (found : Bool) (pos j : Nat) (hj : ¬ j < fits.size)

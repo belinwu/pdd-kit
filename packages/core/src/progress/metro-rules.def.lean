@@ -21,11 +21,8 @@ method stationsPerRow (fits : Array Bool) returns (res : Int)
     let mut j : Nat := 0
     while j < fits.size
       invariant invariant_1: (j ≤ fits.size : Prop)
-      invariant invariant_2: (chosen ≥ 1 : Prop)
-      invariant invariant_3: (chosen ≤ 8 : Prop)
-      invariant invariant_4: (chosen ≠ 7 : Prop)
-      invariant invariant_5: (¬(found) → chosen = 1 ∧ (∀ i : Nat, i < j → ¬(fits[i]!)) : Prop)
-      invariant invariant_6: (found → «at» < j ∧ fits[«at»]! ∧ Pure.perRowChoice «at» = chosen ∧ (∀ i : Nat, i < «at» → ¬(fits[i]!)) : Prop)
+      invariant invariant_2: (¬(found) → chosen = 1 ∧ (∀ i : Nat, i < j → ¬(fits[i]!)) : Prop)
+      invariant invariant_3: (found → «at» < j ∧ fits[«at»]! ∧ Pure.perRowChoice «at» = chosen ∧ (∀ i : Nat, i < «at» → ¬(fits[i]!)) : Prop)
       decreasing fits.size - j
     do
       if !(found) && fits[j]! then
@@ -66,6 +63,16 @@ method stubRoom (width : Int) returns (res : Int)
   ensures ensures_1: (res = (if width ≥ 5 then width - 4 else if width > 0 then width else 0) : Prop)
   do
     return Pure.stubRoom width
+
+method sharedEnd (x : Int) (unicode : Int) (ascii : Int) returns (res : Int)
+  ensures ensures_1: (res = x + (if unicode > ascii then unicode else ascii) : Prop)
+  do
+    return Pure.sharedEnd x unicode ascii
+
+method clearOfLeg (start : Int) (width : Int) (leg : Int) returns (res : Int)
+  ensures ensures_1: (res = (if start ≤ leg ∧ leg < start + width then leg + 3 else start) : Prop)
+  do
+    return Pure.clearOfLeg start width leg
 
 method turnColumn (ends : Array Int) returns (res : Int)
   ensures ensures_1: (∀ i : Nat, i < ends.size → ends[i]! < res : Prop)
@@ -154,9 +161,37 @@ method spotFourFit  returns (res : Int)
     let _t2 ← stationsPerRow fits
     return _t2
 
+method spotFiveFit  returns (res : Int)
+  ensures ensures_1: (res = 5 : Prop)
+  do
+    let mut fits : Array Bool := #[false, false, true]
+    let _t3 ← stationsPerRow fits
+    return _t3
+
+method spotThreeFit  returns (res : Int)
+  ensures ensures_1: (res = 3 : Prop)
+  do
+    let mut fits : Array Bool := #[false, false, false, false, true]
+    let _t4 ← stationsPerRow fits
+    return _t4
+
+method spotTwoFit  returns (res : Int)
+  ensures ensures_1: (res = 2 : Prop)
+  do
+    let mut fits : Array Bool := #[false, false, false, false, false, true]
+    let _t5 ← stationsPerRow fits
+    return _t5
+
+method spotOneFits  returns (res : Int)
+  ensures ensures_1: (res = 1 : Prop)
+  do
+    let mut fits : Array Bool := #[false, false, false, false, false, false, true]
+    let _t6 ← stationsPerRow fits
+    return _t6
+
 method spotNothingFits  returns (res : Int)
   ensures ensures_1: (res = 1 : Prop)
   do
     let mut fits : Array Bool := #[false, false, false, false, false, false, false]
-    let _t3 ← stationsPerRow fits
-    return _t3
+    let _t7 ← stationsPerRow fits
+    return _t7

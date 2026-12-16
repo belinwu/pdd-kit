@@ -95,14 +95,14 @@ test("a jump back between rows is a stub above the station it left, naming where
     "  ✓ Plan  5 of 5 done",
     "              ┏━ ↩ 14:02 ━┓",
     "              ▼           ┃",
-    "  ✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━┓",
-    "  intent      contracts   reviewers   plan        approval   ┃",
-    "              redone ×2   ⟲ 1 try                            ┃",
-    "                                                             ┃",
-    "                          ○ Ship  0 of 1 done     ● Prove    ┃",
-    "                                      ↩ to contracts · 16:40 ┃",
-    "                                      ┃                      ┃",
-    "                          ○◀┄┄┄┄┄┄┄┄┄┄●◀━━━━━━━━━━✓◀━━━━━━━━━┛",
+    "  ✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━✓━━━━━━━━━━━┓",
+    "  intent      contracts   reviewers   plan        approval    ┃",
+    "              redone ×2   ⟲ 1 try                             ┃",
+    "                                                              ┃",
+    "                          ○ Ship  0 of 1 done     ● Prove     ┃",
+    "                                      ↩ to contracts · 16:40  ┃",
+    "                                      ┃                       ┃",
+    "                          ○◀┄┄┄┄┄┄┄┄┄┄●◀━━━━━━━━━━✓◀━━━━━━━━━━┛",
     "                          ship        security    code+proof",
     "                                      ⟲ 1 of 10",
     "                                      may stop",
@@ -118,7 +118,7 @@ test("at 64 columns each row holds four stations", () => {
     "  intent      contracts   reviewers   plan     ┊",
     "              redone ×1   ⟲ 2 of 5             ┊",
     "                                               ┊",
-    "  ○ Ship  0 of 1 done     ○ Prove  0 of 2 done ┊",
+    "  ○ Ship  0 of 1 done     ○ Prove              ┊",
     "  ○◀┄┄┄┄┄┄┄┄┄┄○◀┄┄┄┄┄┄┄┄┄┄○◀┄┄┄┄┄┄┄┄┄┄○◀┄┄┄┄┄┄┄╯",
     "  ship        security    code+proof  approval",
     "              ⟲ up to 10",
@@ -132,7 +132,7 @@ test("at 64 columns each row holds four stations", () => {
     "  intent      contracts   reviewers   plan     ┃",
     "              redone ×2   ⟲ 1 try              ┃",
     "                                               ┃",
-    "  ○ Ship  0 of 1 done     ● Prove  1 of 2 done ┃",
+    "  ○ Ship  0 of 1 done     ● Prove              ┃",
     "              ↩ to contracts · 16:40           ┃",
     "              ┃                                ┃",
     "  ○◀┄┄┄┄┄┄┄┄┄┄●◀━━━━━━━━━━✓◀━━━━━━━━━━✓◀━━━━━━━┛",
@@ -147,12 +147,12 @@ test("at 44 columns each row holds three stations, and the third row turns at th
     "  ● Plan  2 of 5 done",
     "              ┏━ ↩ 14:02 ━┓",
     "              ▼           ┃",
-    "  ✓━━━━━━━━━━━✓━━━━━━━━━━━●┄┄┄┄┄┄┄┄┄╮",
-    "  intent      contracts   reviewers ┊",
-    "              redone ×1   ⟲ 2 of 5  ┊",
-    "                                    ┊",
-    "  ○ Prove  0 of 2 done              ┊",
-    "╭┄○◀┄┄┄┄┄┄┄┄┄┄○◀┄┄┄┄┄┄┄┄┄┄○◀┄┄┄┄┄┄┄┄╯",
+    "  ✓━━━━━━━━━━━✓━━━━━━━━━━━●┄┄┄┄┄┄┄┄┄┄╮",
+    "  intent      contracts   reviewers  ┊",
+    "              redone ×1   ⟲ 2 of 5   ┊",
+    "                                     ┊",
+    "  ○ Prove  0 of 2 done               ┊",
+    "╭┄○◀┄┄┄┄┄┄┄┄┄┄○◀┄┄┄┄┄┄┄┄┄┄○◀┄┄┄┄┄┄┄┄┄╯",
     "┊ code+proof  approval    plan",
     "┊",
     "┊             ○ Ship  0 of 1 done",
@@ -372,7 +372,7 @@ test("a station's stub and its side track stack in the history's order, both rea
     "  intent      contracts   reviewers   plan     ┃",
     "              redone ×1   ⟲ 1 try              ┃",
     "                                               ┃",
-    "  ○ Ship  0 of 1 done     ● Prove  1 of 2 done ┃",
+    "  ○ Ship  0 of 1 done     ● Prove              ┃",
     "              ↩ to contracts · 10:08           ┃",
     "              ┃                                ┃",
     "              ┣━ ↩ 10:15 ━┓                    ┃",
@@ -383,3 +383,122 @@ test("a station's stub and its side track stack in the history's order, both rea
     "              may stop",
   ]);
 });
+
+/** The second round of review's fixtures: steps a minute apart from 15:00, or counting back from 15:59. */
+const reviewRecord = (names: readonly (string | { step: string; minute: number; try: number })[], reverse = false) => {
+  const history = names.map((name, k) => typeof name === "string"
+    ? entry(name, `2026-12-15T15:${String(reverse ? 59 - k : k).padStart(2, "0")}:00Z`)
+    : entry(name.step, `2026-12-15T15:${String(name.minute).padStart(2, "0")}:00Z`, { try: name.try }));
+  return { ...record(history.at(-1)!.step as "prove.attack", history, { review: 1, attack: 1 }), setup: [] };
+};
+const shipReturn = reviewRecord([...finished, "prove.repair", "prove.attack", "proved", "ship.build", "ship.done", "plan.spec", "plan.review", "plan.intent"]);
+const mixedMoves = reviewRecord([...finished, "plan.intent", ...finished.slice(1), "plan.spec", ...finished.slice(2), "prove.implement", "prove.attack", "blocked", "plan.spec", "plan.review", "plan.spec"]);
+/** The third round of review's record: moves back from approval, code+proof, security and Ship, each a minute apart from 00:10. */
+const movesFromFour = (() => {
+  const names = ["plan.intent", "plan.spec", "plan.review", "plan.write", "plan.ready", "plan.spec", "plan.review", "plan.write", "plan.ready", "approved", "prove.implement", "plan.spec", "plan.review", "plan.write", "plan.ready", "approved", "prove.implement", "prove.attack", "plan.intent", "plan.spec", "plan.review", "plan.write", "plan.ready", "approved", "prove.implement", "prove.attack", "proved", "ship.build", "plan.write", "plan.ready", "approved", "prove.implement", "prove.attack", "prove.repair", "prove.attack", "prove.repair", "prove.attack", "proved", "ship.build", "ship.ci"];
+  let attack = 0;
+  const history = names.map((step, k) => {
+    if (step === "plan.write" || step === "plan.intent") attack = 0;
+    const tries = step === "plan.review" ? { try: 1 } : step === "prove.attack" ? { try: ++attack } : {};
+    return entry(step, `2026-12-12T00:${String(10 + k).padStart(2, "0")}:00Z`, tries);
+  });
+  const progress = { ...record("prove.attack", history, { review: 2, attack: 3 }), setup: [] };
+  progress.plans[0]!.step = "ship.ci";
+  return progress;
+})();
+const reviewFixtures: [string, ProgressRecord, ReadonlySet<string> | undefined][] = [
+  ["state A", stateA, undefined], ["state B", stateB, undefined], ["a fold", folding, undefined], ["many reviews", manyReviews, undefined],
+  ["many reviews, the clock counting back", reviewRecord(["plan.intent", "plan.spec", ...Array.from({ length: 12 }, () => ["plan.review", "plan.spec"]).flat(), "plan.review"], true), undefined],
+  ["many reviews, the fold open", reviewRecord(["plan.intent", "plan.spec", ...Array.from({ length: 12 }, () => ["plan.review", "plan.spec"]).flat(), "plan.review"], true), new Set(["plan:refunds:fold:2"])],
+  ["a return from Ship", shipReturn, undefined], ["mixed moves", mixedMoves, undefined],
+  ["moves back from four stations", movesFromFour, undefined],
+  ["stopped", reviewRecord([...finished, "prove.repair", "prove.attack", "failed"]), undefined],
+  ["a restarted loop", reviewRecord(["plan.intent", "plan.spec", { step: "plan.review", minute: 2, try: 1 }, { step: "plan.review", minute: 3, try: 2 }, "plan.spec", { step: "plan.review", minute: 5, try: 1 }, "plan.write"]), undefined],
+];
+const fixtureGroups = (progress: ProgressRecord, expanded: ReadonlySet<string> | undefined) => progressGroups(progress, {}, expanded === undefined ? {} : { expanded }).filter(group => group.total !== undefined);
+
+test("a stub below a side track starts past the track's lines down, so every line reaches its station unbroken", () => {
+  assert.deepEqual(text(metroRows({ groups: planGroups(mixedMoves) }, 56, {})), [
+    "  ● Plan  1 of 5 done",
+    "              ┏━ ↩ 15:28 ━┓",
+    "              ▼           ┃",
+    "  ✓━━━━━━━━━━━●┄┄┄┄┄┄┄┄┄┄┄○┄┄┄┄┄┄┄┄┄┄┄○┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮",
+    "  intent      contracts   reviewers   plan           ┊",
+    "  redone ×1   redone ×3   ⟲ up to 5                  ┊",
+    "                                                     ┊",
+    "  ○ Ship  0 of 1 done     ○ Prove  0 of 2 done       ┊",
+    "              +1 earlier                             ┊",
+    "              ↩ to contracts · 15:16                 ┊",
+    "              ┃                                      ┊",
+    "              ┣━ ↩ 15:23 ━┓                          ┊",
+    "              ┃           ▼                          ┊",
+    "              ┣━━━━━━━━━━━╋━ ↩ to contracts · 15:26  ┊",
+    "              ┃           ┃                          ┊",
+    "  ○◀┄┄┄┄┄┄┄┄┄┄○◀┄┄┄┄┄┄┄┄┄┄○◀┄┄┄┄┄┄┄┄┄┄○◀┄┄┄┄┄┄┄┄┄┄┄┄┄╯",
+    "  ship        security    code+proof  approval",
+    "              ⟲ up to 10  redone ×1",
+    "              may stop",
+  ]);
+});
+
+test("ASCII changes only the symbols: at every width both styles draw the same lines, with each item in the same place", () => {
+  for (const [name, progress, expanded] of reviewFixtures) {
+    const groups = fixtureGroups(progress, expanded);
+    for (let width = 1; width <= 120; width++) {
+      assert.equal(metroRows({ groups }, width, {}).length, metroRows({ groups }, width, { ascii: true }).length, `${name} at ${width}`);
+      for (const item of keyed(groups)) {
+        const unicodeAt = selectedSpans(metroRows({ groups, selected: item.key! }, width, {})).map(({ line, x }) => [line, x]);
+        const asciiAt = selectedSpans(metroRows({ groups, selected: item.key! }, width, { ascii: true })).map(({ line, x }) => [line, x]);
+        assert.deepEqual(asciiAt, unicodeAt, `${name}, ${item.key} at ${width}`);
+      }
+    }
+  }
+  const labelLines = (style: RenderStyle) => text(metroRows({ groups: planGroups(shipReturn) }, 35, style)).flatMap((line, at) => (milestoneShortNames as readonly string[]).includes(line.replace(/^[┃┊|:]|[┃┊|:]$/g, "").trim()) ? [at] : []);
+  assert.deepEqual(labelLines({ ascii: true }), labelLines({}));
+  assert.equal(labelLines({}).length, 8);
+});
+
+test("no label, note, tag, stub or line is drawn over another, and no line runs into text, at any width in either style", () => {
+  for (const [name, progress, expanded] of reviewFixtures) {
+    const groups = fixtureGroups(progress, expanded);
+    for (const style of styles) {
+      for (let width = 1; width <= 120; width++) {
+        for (const selected of [undefined, ...keyed(groups).map(item => item.key!)]) {
+          assert.doesNotThrow(() => metroRows({ groups, ...selected === undefined ? {} : { selected } }, width, style), `${name} at ${width}${style.ascii ? " in ASCII" : ""}`);
+        }
+      }
+    }
+  }
+});
+
+test("on a right-to-left row, a station's stub starts past the lines down from the stations before it", () => {
+  assert.deepEqual(text(metroRows({ groups: planGroups(movesFromFour) }, 63, { ascii: true })), [
+    "  [x] Plan  5 of 5 done",
+    "  x===========x===========x==============+",
+    "  intent      contracts   reviewers      |",
+    "  redone x1   redone x2   1 try          |",
+    "                                         |",
+    "  [x] Prove  2 of 2 done                 |",
+    "              <- to contracts - 00:15    |",
+    "              |                          |",
+    "  +===========+= <- to contracts - 00:21 |",
+    "  |           |                          |",
+    "+=x<==========x<==========x<=============+",
+    "| code+proof  approval    plan",
+    "|                         redone x1",
+    "|",
+    "|             [>] Ship  0 of 1 done",
+    "| <- to intent - 00:28",
+    "| |",
+    "| |           <- to plan - 00:38",
+    "| |           |",
+    "+>x===========*",
+    "  security    ship",
+    "  3 tries",
+    "  2 repairs",
+  ]);
+  for (const [progress, width] of [[stateA, 37], [movesFromFour, 62], [movesFromFour, 38]] as const) {
+    assert.equal(metroRows({ groups: planGroups(progress) }, width, { ascii: true }).length, metroRows({ groups: planGroups(progress) }, width, {}).length);
+  }
+});
+
