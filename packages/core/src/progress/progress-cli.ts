@@ -83,7 +83,10 @@ type Format = (typeof formats)[number];
 
 export const progressShowHelp: ToolHelp = {
   summary: "Prints where the project's verification stands: a status line, checklist, graph, Mermaid or JSON.",
-  usage: "pdd-kit tool progress show [--format line|checklist|graph|mermaid|json] [--drawing metro|flow] [--links] [--width <n>]",
+  usage: [
+    "pdd-kit tool progress show [--format line|checklist|mermaid|json] [--links] [--width <n>]",
+    "pdd-kit tool progress show --format graph [--drawing metro|flow] [--width <n>]",
+  ],
   details: [
     "It only reads: it never changes the record. A project with no record prints PDD · No verification in progress.",
     "The record is what pdd-kit noted on this machine as the skills ran, not a proof: the checklist ends by saying so. CI's trust gate decides what's proven.",
