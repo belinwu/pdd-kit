@@ -366,3 +366,14 @@ test("a display stopped, or started again, while it is still finding the project
   assert.equal(shown.at(-1), "⊢ PDD refunds ▓▓▓▓░░░░░░░░ 31% · Reviewers are checking the contracts (try 2 of 5) · Next: write the plan");
   assert.equal(terminal.listenerCount("resize"), 1, "only the start that stands listens for a resize");
 });
+
+test("a finished loop shows its last round's tries, even one after a restart, and nothing for a single clean try", () => {
+  const step = (name: string, extra: Record<string, unknown> = {}) => ({ step: name, at, ...extra });
+  const finished = (history: ReturnType<typeof step>[]) => progressGroups(planAt("refunds", "plan.write", { history: history as never })).flatMap(group => group.items).find(item => item.milestone === 2)!;
+  const restarted = finished([step("plan.intent"), step("plan.spec"), step("plan.review", { try: 1 }), step("plan.review", { try: 2 }), step("plan.review", { try: 3 }), step("plan.spec"), step("plan.review", { try: 1 }), step("plan.write")]);
+  assert.equal(restarted.tries, "1 try");
+  const twice = finished([step("plan.intent"), step("plan.spec"), step("plan.review", { try: 1 }), step("plan.review", { try: 2 }), step("plan.write")]);
+  assert.equal(twice.tries, "2 tries");
+  const once = finished([step("plan.intent"), step("plan.spec"), step("plan.review", { try: 1 }), step("plan.write")]);
+  assert.equal(once.tries, undefined);
+});

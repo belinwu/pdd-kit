@@ -1,0 +1,35 @@
+Status: draft
+
+# Intent review
+
+Nobody has reviewed this plan's intent yet. The question "Does this plan match what you meant?" is still open, so the plan isn't ready to prove until someone answers it.
+
+# Assumed decisions
+
+These calls were made while nobody could answer. Each one is an assumption you can override.
+
+- **Two new keys, and nothing else changes:** g means switch view, Tab means the next plan, and every other key keeps the action it had before. Both reviewers confirmed that the contract fixes the action of every key.
+- **Only the lower-case g and the Tab character:** a capital G, Alt-g, Shift-Tab and Alt-q are other keys, which the panel reads as text.
+- **The plan shows every rule of watch-rules.ts:** `missingTerminal`, `screenWindow` and `currentSelection` came with their proofs in #662, and /pdd-graph leaves them unchanged. The plan shows them because `pdd-kit tool plan check` needs every test in watch-rules.test.ts to be a scenario, and their tests share that file with the key tests.
+- **Code and contract together:** the two new clauses were written with the code, before anyone approved a plan, because the run had to go on unattended. Two independent reviewers then read the contract and tried to break it.
+- **The per-unit gate proves the unit:** `pdd-kit tool lemmascript ready` fails in this repository, because `scripts/tools/lean/smoke` has a lakefile and no `lean-toolchain`. The trust gate for watch-rules.ts with its test file proves the unit.
+
+# Review findings and fixes
+
+Two independent reviewers read the contract and tried to break it, twice. Each finding below is followed by its fix.
+
+## First review
+
+- **The contract was exact, but its tests didn't test it.** The key tests sat in watch-rules.ts and ran `watchAction`'s body. Removing the two new clauses, or every clause, still passed. Fix: at first the gap was recorded as a known limit, for the reason in the next finding. The second review's fix closed it.
+- **The contract named the file's `esc` and `interruptKey` constants,** so a test in another file couldn't use it. LemmaScript 0.6.19 refuses `\x` and `\u` escapes in a contract, and its Lean library has no `String.fromCharCode`.
+- **The rule names an action but doesn't make the panel act.** A panel with two plans received switch-view and next-plan and handled neither. Fix: the panel now switches view on g and moves to the next plan on Tab. The panel's own plan, status-panel, checks that switching view keeps the selection.
+
+## Second review
+
+- **One reviewer approved, and its attack held.** All seven clauses from before were unchanged, the two new clauses fixed every other key as other, and 0 of the keys it compared with main changed.
+- **The other reviewer's attack broke the tests, not the code.** Of 273 keys compared with main, only g and Tab changed. Deleting the g clause still passed every proof and all 16 Node tests.
+- **Fix:** the contract now writes Esc and Ctrl-C as the characters themselves, so it names only its key. The key tests moved to watch-rules.test.ts and hold through the imported contract. Deleting the g clause now fails three of their proofs. That check was run by hand and isn't a committed test.
+
+# Where the spec and the code differ
+
+The spec's paragraph under its seventh promise says the key tests run `watchAction`'s body, because the contract can't write Esc. That paragraph describes the code before the last fix. The tests now go through the contract.

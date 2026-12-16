@@ -1,0 +1,56 @@
+Status: draft
+
+# Intent review
+
+Nobody has reviewed this plan's intent yet. The question "Does this plan match what you meant?" is still open, so the plan isn't ready to prove until someone answers it.
+
+# Assumed decisions
+
+These calls were made while nobody could answer. Each one is an assumption you can override.
+
+## How the rules were made
+
+- **Code and contracts together:** the rules' code was written with its contracts, before anyone approved a plan, because the run had to go on unattended. Two independent reviewers then read the contracts and tried to break them, and the contracts changed after their findings, as listed below.
+- **Tests from the intent alone:** the first 14 tests of the rules were written from the intent by a writer who never saw the contracts.
+- **The per-unit gate proves the unit:** `pdd-kit tool lemmascript ready` fails in this repository, because `scripts/tools/lean/smoke` has a lakefile and no `lean-toolchain`. The trust gate for graph-rules.ts proves the unit. The ready check's failure is a fault in the repository, not in these rules.
+- **No merge to main:** the work is on the branch `feat/pdd-graph`, in a draft pull request, because of the code freeze.
+
+## What the rules count
+
+- **Inputs are plain arrays the panel already has:** each plan entry's milestone (`milestoneOf`), whether the move into it is allowed (`transitionRefusal` returns ""), and whether it is a repair. Only plan steps count. A setup or quick-check step in a hand-edited history is left out.
+- **Only an allowed move is a move back:** a move counts only when `transitionRefusal` allows it. Otherwise a record edited by hand could draw an impossible move, such as from `proved` back to `prove.implement`.
+- **"Redone ×N" counts moves back into the milestone.** Moves back out of it don't count.
+- **Repairs count from the last entry in planning:** the "N repairs" note counts the `prove.repair` entries after the last entry on milestones 0 to 4, as the spec's data model says.
+- **A finished loop's tries come from its last recorded step:** "N tries" is the try of the loop's last step, so a round that started over counts its own tries, not its longest.
+- **A restarted loop that ends at try 1 shows "1 try":** render.ts shows the last try whenever the loop's step was recorded more than once. A loop recorded once shows no tries note. No test covers "1 try" yet.
+- **A history that skips the loop in a later round keeps the earlier round's tries.** The rule reads the last recorded step of the loop in the whole history.
+- **Three moves back show, and older ones fold:** a milestone shows its three most recent moves back. The older ones fold into one "+N earlier" row. The proven `foldStart` decides where the fold ends, and render.ts splits the moves around it.
+- **The recursive helpers stay exported but unused at run time:** `jumpsInto`, `jumpsOutOf`, `roundStart`, `repairsBetween` and `lastTryIn` say what the contracts mean. TypeScript refuses an unused local function, so they stay exported, with a comment that the code calls the loops instead. Each stops at `n <= 0`, so a negative count can't recurse forever. A direct caller with 25,000 or more entries can still run out of stack. This is a known limit.
+- **Checklist words join with commas:** extras follow the status words with commas, as the checklist already does: "done, redone ×2" and "now, try 1 of 10, 2 repairs". The spec's sketch used "·". A move-back row reads "↩ back to the contracts   14:02", in UTC hours and minutes, as chat previews show times.
+
+# Review findings and fixes
+
+Two independent reviewers read the contracts and tried to break them, twice. Each finding below is followed by its fix.
+
+## First review
+
+- **`isJump` had no contract.** A changed body that made `isJump([], 0)` return true still passed. Fix: `isJump` now promises its rule exactly, with `<==>`.
+- **The exported recursive helpers had no contracts, and three crashed on a negative count.** Fix: each helper stops at `n <= 0`, its count is a whole number from 0 up in the proof, and a comment says the code calls the loops instead.
+- **The view could draw a move that the record's rules refuse,** such as `proved` back to `prove.implement`, which has the same milestones as an allowed move. Fix: the rules take `legal`, built from `transitionRefusal`, and a refused move is no move back. Two new tests show both cases.
+- **A loop's tries ignored a restart:** tries 1, 2, 3, then 1, 2 showed "3 tries". Fix: `lastTry` returns the last recorded step's try, and its tests cover the restart.
+- **A hand-edited history with a setup step drew a move back to milestone -1.** Fix: render.ts keeps only plan steps before it builds the arrays.
+- **The milestone status tests ran the body, not the contract.** Deleting every `ensures` of `milestoneStatus` still passed. Fix: its four tests moved to graph-rules.test.ts, where they hold through the imported contract.
+- **Six lines were outside the subset that LemmaScript translates faithfully,** so the repository's faithful-subset test failed. Fix: the reads and subtractions got explicit bounds, and the unstarted test names its -1 in a constant.
+- **render.ts wrote 3 in place of `shownJumps` and computed the fold itself.** Fix: render.ts splits the moves around `foldStart`.
+
+## Second review
+
+- **One reviewer approved, and its attack held.** It found every entrypoint's result fixed by its contract.
+- **The other reviewer's attack held on the rules.** It compared them with an independent count over 335,923 histories and all 288 status inputs, and found no difference.
+- **A restart that ends at try 1 showed no tries.** render.ts showed tries only above 1. Fix: render.ts shows "1 try" whenever the loop's step was recorded more than once.
+- **The exported `roundStart` crashed on 25,000 entries.** Fix: none in the code. The helpers are documented as unused at run time, and the limit for a direct caller stays a known limit.
+- **An open fold of one move read "fold the 1 earlier moves back".** Fix: it now reads "fold the earlier move back", and a test checks both forms.
+
+# Promises left to the caller
+
+The spec's first promise, that both views show the same items, isn't a rule of graph-rules.ts. Both views read render.ts's `progressGroups`, and tests check that each drawing shows its items once, in that order. The plan lists render.ts in its Trusted Computing Base.
