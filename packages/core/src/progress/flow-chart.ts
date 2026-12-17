@@ -51,6 +51,8 @@ export interface FlowChart { unicode: Part[][]; ascii: Part[][]; kinds: string[]
 /** The value that marks no item and no box. */
 //@ pure
 export function noPart(): number {
+  // Note: -1, which no item and no box is.
+  //@ ensures \result === -1
   return 0 - 1;
 }
 
@@ -84,6 +86,9 @@ export function put(row: Part[], col: number, text: string, tone: string, item: 
   // Note: a part at or past the row's end is put, and the row then ends where it does.
   //@ ensures col >= rowEnd(row) && col >= 0 ==> rowEnd(\result) === col + text.length
   //@ ensures col < rowEnd(row) || col < 0 ==> \result === row
+  // Note: a part put goes after the row's parts, which stay as they were.
+  //@ ensures col >= rowEnd(row) && col >= 0 ==> \result.length === row.length + 1 && \result[row.length].col === col && \result[row.length].text === text && \result[row.length].tone === tone && \result[row.length].item === item && \result[row.length].box === box
+  //@ ensures col >= rowEnd(row) && col >= 0 ==> forall(k: nat, k < row.length ==> \result[k] === row[k])
   if (col < rowEnd(row) || col < 0) return row;
   return [...row, { col, text, tone, item, box }];
 }
@@ -111,6 +116,9 @@ export function cat(piece: Part[], text: string, tone: string, item: number, box
   //@ ensures ordered(piece) ==> ordered(\result)
   // Note: the text goes at the end, which moves by its length.
   //@ ensures ordered(piece) ==> rowEnd(\result) === rowEnd(piece) + text.length
+  // Note: the text is a part of its own after the piece's parts, which stay as they were.
+  //@ ensures ordered(piece) ==> \result.length === piece.length + 1 && \result[piece.length].text === text && \result[piece.length].tone === tone && \result[piece.length].item === item && \result[piece.length].box === box
+  //@ ensures ordered(piece) ==> forall(k: nat, k < piece.length ==> \result[k] === piece[k])
   return put(piece, rowEnd(piece), text, tone, item, box);
 }
 
@@ -217,6 +225,8 @@ export function line(count: number, solid: boolean, ascii: boolean): string {
 /** Whether milestone `m` decides something, drawn as a question: the reviewers, the person's approval and security testing. */
 //@ pure
 export function isQuestion(m: number): boolean {
+  // Note: the reviewers, the approval and security testing are the questions.
+  //@ ensures \result === (m === 2 || m === 4 || m === 6)
   return m === 2 || m === 4 || m === 6;
 }
 
@@ -231,12 +241,16 @@ export function exitWords(m: number): string {
 /** The tone of a part that shows item `item`: selected when it is the selection, else `tone`. */
 //@ pure
 export function toneOf(item: number, selected: number, tone: string): string {
+  // Note: only the selected item is in the selected tone.
+  //@ ensures \result === (item >= 0 && item === selected ? "selected" : tone)
   return item >= 0 && item === selected ? "selected" : tone;
 }
 
 /** The tone of a milestone's name: strong while it is under way, muted while it is to do, else none. */
 //@ pure
 export function nameTone(status: "done" | "now" | "to-do" | "stopped"): string {
+  // Note: bold when now, dim when to do, else normal ink.
+  //@ ensures \result === (status === "now" ? "strong" : status === "to-do" ? "muted" : "")
   if (status === "now") return "strong";
   if (status === "to-do") return "muted";
   return "";
@@ -278,6 +292,20 @@ export function security(): number {
 export function boxPiece(b: FlowBox, index: number, selected: number, ascii: boolean): Part[] {
   // No two labels or lines overlap
   //@ ensures ordered(\result)
+  // A box is its brackets, its mark, a space, its name and its closing bracket
+  //@ ensures \result.length === 5 && \result[2].text === " "
+  // A question is drawn in angle brackets, any other step in square brackets
+  //@ ensures \result[0].text === (b.milestone === 2 || b.milestone === 4 || b.milestone === 6 ? "< " : "[ ") && \result[4].text === (b.milestone === 2 || b.milestone === 4 || b.milestone === 6 ? " >" : " ]")
+  // The mark shows the box's status, in its status's tone, and is the box's mark
+  //@ ensures \result[1].tone === b.status && \result[1].box === index
+  //@ ensures b.status === "done" ==> \result[1].text === (ascii ? "[x]" : "✓")
+  //@ ensures b.status === "now" ==> \result[1].text === (ascii ? "[>]" : "●")
+  //@ ensures b.status === "to-do" ==> \result[1].text === (ascii ? "[ ]" : "○")
+  //@ ensures b.status === "stopped" ==> \result[1].text === (ascii ? "[!]" : "✗")
+  // The name is the milestone's short name, a question's with a question mark
+  //@ ensures \result[3].text === (b.milestone === 0 ? "intent" : b.milestone === 1 ? "contracts" : b.milestone === 2 ? "reviewers?" : b.milestone === 3 ? "plan" : b.milestone === 4 ? "approval?" : b.milestone === 5 ? "code+proof" : b.milestone === 6 ? "security?" : b.milestone === 7 ? "ship" : "")
+  // The name is the box's item, in the selected tone when it is the selection, else bold when now and dim when to do
+  //@ ensures \result[3].item === b.item && \result[3].tone === (b.item >= 0 && b.item === selected ? "selected" : b.status === "now" ? "strong" : b.status === "to-do" ? "muted" : "")
   const noItem = noPart();
   const bracket = b.status === "now" ? "now" : "muted";
   const question = isQuestion(b.milestone);
@@ -343,12 +371,16 @@ export function notePiece(b: FlowBox, ascii: boolean): Part[] {
 /** The answer a jump back takes out of milestone `m`: no, from a question that can refuse, else an edit. */
 //@ pure
 export function jumpWord(m: number): string {
+  // Note: the reviewers and the approval answer no; security testing and the steps edit.
+  //@ ensures \result === (m === 2 || m === 4 ? "no" : "edit")
   return m === 2 || m === 4 ? "no" : "edit";
 }
 
 /** A jump's time after its arrow, or its arrow alone when the record has no time. */
 //@ pure
 export function stampText(clock: string, ascii: boolean): string {
+  // Note: the arrow back, ↩ or <- in ASCII, then the time when there is one.
+  //@ ensures \result === (clock === "" ? (ascii ? "<-" : "↩") : (ascii ? "<-" : "↩") + " " + clock)
   return clock === "" ? glyph("back", ascii) : glyph("back", ascii) + " " + clock;
 }
 
@@ -375,6 +407,14 @@ export function stoppedIn(b: FlowBox): string {
 export function jumpLabel(m: number, j: FlowJump, selected: number, ascii: boolean): Part[] {
   // No two labels or lines overlap
   //@ ensures ordered(\result)
+  // A jump's label is its answer, its arrow back with its time, and a space
+  //@ ensures \result.length === 3 && \result[2].text === " "
+  // A jump out of the reviewers or the approval answers no; any other jump is an edit
+  //@ ensures \result[0].text === (m === 2 || m === 4 ? " no: " : " edit: ")
+  // The arrow back, then the jump's time when it has one
+  //@ ensures \result[1].text === (j.clock === "" ? (ascii ? "<-" : "↩") : (ascii ? "<-" : "↩") + " " + j.clock)
+  // The arrow and time are the jump's item, in the selected tone when it is the selection
+  //@ ensures \result[1].item === j.item && \result[1].tone === (j.item >= 0 && j.item === selected ? "selected" : "done")
   const noItem = noPart();
   let p: Part[] = [];
   const word = jumpWord(m);
@@ -390,6 +430,10 @@ export function jumpLabel(m: number, j: FlowJump, selected: number, ascii: boole
 export function foldLabel(b: FlowBox, selected: number): Part[] {
   // No two labels or lines overlap
   //@ ensures ordered(\result)
+  // A fold's label is a space and how many earlier moves it folds
+  //@ ensures \result.length === 2 && \result[0].text === " " && \result[1].text === "+" + b.folded + " earlier"
+  // It is the fold's item, in the selected tone when it is the selection
+  //@ ensures \result[1].item === b.foldItem && \result[1].tone === (b.foldItem >= 0 && b.foldItem === selected ? "selected" : "muted")
   const noItem = noPart();
   let p: Part[] = [];
   p = cat(p, " ", "", noItem, noItem);
@@ -965,6 +1009,8 @@ export function single(text: string, tone: string): Part[] {
   //@ ensures ordered(\result)
   // Note: the text from column 0, so the row ends where the text does.
   //@ ensures rowEnd(\result) === text.length
+  // Note: one part, the text in its tone.
+  //@ ensures \result.length === 1 && \result[0].text === text && \result[0].tone === tone
   const noItem = noPart();
   let p: Part[] = [];
   p = cat(p, text, tone, noItem, noItem);
@@ -1428,4 +1474,149 @@ export function spotChartFitsThree(): number {
   const jumps: FlowJump[] = [];
   const chart = flowChart([box], jumps, 3, 0);
   return chart.unicode.length > 0 ? rowEnd(chart.unicode[0]!) : 0;
+}
+
+// pdd_spot: The reviewers are a question, drawn in angle brackets.
+//@ ensures \result === "< "
+export function spotQuestionInAngles(): string {
+  const box: FlowBox = { milestone: 2, status: "now", item: 2, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "now", folded: 0, foldItem: 0 - 1 };
+  const piece = boxPiece(box, 2, 0 - 1, false);
+  return piece[0]!.text;
+}
+
+// pdd_spot: The plan is a step, drawn in square brackets.
+//@ ensures \result === "[ "
+export function spotStepInSquareBrackets(): string {
+  const box: FlowBox = { milestone: 3, status: "to-do", item: 3, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "to-do", folded: 0, foldItem: 0 - 1 };
+  const piece = boxPiece(box, 3, 0 - 1, false);
+  return piece[0]!.text;
+}
+
+// pdd_spot: A done box's mark is [x] in ASCII.
+//@ ensures \result === "[x]"
+export function spotDoneMarkInAscii(): string {
+  const box: FlowBox = { milestone: 0, status: "done", item: 0, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "done", folded: 0, foldItem: 0 - 1 };
+  const piece = boxPiece(box, 0, 0 - 1, true);
+  return piece[1]!.text;
+}
+
+// pdd_spot: The box under way is marked ●.
+//@ ensures \result === "●"
+export function spotNowMark(): string {
+  const box: FlowBox = { milestone: 2, status: "now", item: 2, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "now", folded: 0, foldItem: 0 - 1 };
+  const piece = boxPiece(box, 2, 0 - 1, false);
+  return piece[1]!.text;
+}
+
+// pdd_spot: A box still to do is marked ○.
+//@ ensures \result === "○"
+export function spotToDoMark(): string {
+  const box: FlowBox = { milestone: 5, status: "to-do", item: 5, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "to-do", folded: 0, foldItem: 0 - 1 };
+  const piece = boxPiece(box, 5, 0 - 1, false);
+  return piece[1]!.text;
+}
+
+// pdd_spot: A stopped box's mark is [!] in ASCII.
+//@ ensures \result === "[!]"
+export function spotStoppedMarkInAscii(): string {
+  const box: FlowBox = { milestone: 6, status: "stopped", item: 6, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "stopped", folded: 0, foldItem: 0 - 1 };
+  const piece = boxPiece(box, 6, 0 - 1, true);
+  return piece[1]!.text;
+}
+
+// pdd_spot: A box's mark is the mark of that box.
+//@ ensures \result === 4
+export function spotMarkIsTheBoxs(): number {
+  const box: FlowBox = { milestone: 4, status: "to-do", item: 4, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "to-do", folded: 0, foldItem: 0 - 1 };
+  const piece = boxPiece(box, 4, 0 - 1, false);
+  return piece[1]!.box;
+}
+
+// pdd_spot: Security testing is named with a question mark.
+//@ ensures \result === "security?"
+export function spotQuestionName(): string {
+  const box: FlowBox = { milestone: 6, status: "now", item: 6, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "now", folded: 0, foldItem: 0 - 1 };
+  const piece = boxPiece(box, 6, 0 - 1, false);
+  return piece[3]!.text;
+}
+
+// pdd_spot: The selected box's name is in the selected tone.
+//@ ensures \result === "selected"
+export function spotSelectedName(): string {
+  const box: FlowBox = { milestone: 1, status: "done", item: 1, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "done", folded: 0, foldItem: 0 - 1 };
+  const piece = boxPiece(box, 1, 1, false);
+  return piece[3]!.tone;
+}
+
+// pdd_spot: The name of the box under way is bold when it isn't selected.
+//@ ensures \result === "strong"
+export function spotNowNameBold(): string {
+  const box: FlowBox = { milestone: 2, status: "now", item: 2, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "now", folded: 0, foldItem: 0 - 1 };
+  const piece = boxPiece(box, 2, 0 - 1, false);
+  return piece[3]!.tone;
+}
+
+// pdd_spot: The name of a box still to do is dim.
+//@ ensures \result === "muted"
+export function spotToDoNameDim(): string {
+  const box: FlowBox = { milestone: 7, status: "to-do", item: 7, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "to-do", folded: 0, foldItem: 0 - 1 };
+  const piece = boxPiece(box, 7, 0 - 1, false);
+  return piece[3]!.tone;
+}
+
+// pdd_spot: A jump back out of the reviewers answers no.
+//@ ensures \result === " no: "
+export function spotJumpFromReviewersAnswersNo(): string {
+  const jump: FlowJump = { box: 2, from: 2, to: 1, clock: "14:02", item: 3 };
+  const label = jumpLabel(2, jump, 0 - 1, false);
+  return label[0]!.text;
+}
+
+// pdd_spot: A jump back out of security testing is an edit.
+//@ ensures \result === " edit: "
+export function spotJumpFromSecurityIsEdit(): string {
+  const jump: FlowJump = { box: 6, from: 6, to: 1, clock: "16:40", item: 9 };
+  const label = jumpLabel(6, jump, 0 - 1, false);
+  return label[0]!.text;
+}
+
+// pdd_spot: A jump back shows its arrow and its time.
+//@ ensures \result === "↩ 14:02"
+export function spotJumpTime(): string {
+  const jump: FlowJump = { box: 2, from: 2, to: 1, clock: "14:02", item: 3 };
+  const label = jumpLabel(2, jump, 0 - 1, false);
+  return label[1]!.text;
+}
+
+// pdd_spot: A jump back with no time shows its arrow alone, <- in ASCII.
+//@ ensures \result === "<-"
+export function spotJumpWithoutTimeInAscii(): string {
+  const jump: FlowJump = { box: 2, from: 2, to: 1, clock: "", item: 3 };
+  const label = jumpLabel(2, jump, 0 - 1, true);
+  return label[1]!.text;
+}
+
+// pdd_spot: The selected jump's time is in the selected tone.
+//@ ensures \result === "selected"
+export function spotSelectedJump(): string {
+  const jump: FlowJump = { box: 6, from: 6, to: 1, clock: "16:40", item: 9 };
+  const label = jumpLabel(6, jump, 9, false);
+  return label[1]!.tone;
+}
+
+// pdd_spot: A fold of two moves back says +2 earlier.
+//@ ensures \result === "+2 earlier"
+export function spotFoldLabel(): string {
+  const box: FlowBox = { milestone: 2, status: "now", item: 2, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "now", folded: 2, foldItem: 3 };
+  const label = foldLabel(box, 0 - 1);
+  return label[1]!.text;
+}
+
+// pdd_spot: A chart of no boxes has no box rows.
+//@ ensures \result === 0
+export function spotEmptyChart(): number {
+  const boxes: FlowBox[] = [];
+  const jumps: FlowJump[] = [];
+  const chart = flowChart(boxes, jumps, 40, 0 - 1);
+  return chart.boxRows.length;
 }

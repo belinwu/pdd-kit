@@ -111,6 +111,21 @@ theorem rowEnd_nonneg (row : Array Part) (h : Pure.ordered row = true) : Pure.ro
     · have : (0 : Int) ≤ ((row[row.size - 1]!).text).length := by omega
       omega
 
+theorem put_last (row : Array Part) (col : Int) (text tone : String) (item box : Int) (h1 : col ≥ Pure.rowEnd row) (h2 : col ≥ 0) :
+    (Pure.put row col text tone item box).size = row.size + 1 ∧ ((Pure.put row col text tone item box)[row.size]!).col = col ∧
+    ((Pure.put row col text tone item box)[row.size]!).text = text ∧ ((Pure.put row col text tone item box)[row.size]!).tone = tone ∧
+    ((Pure.put row col text tone item box)[row.size]!).item = item ∧ ((Pure.put row col text tone item box)[row.size]!).box = box := by
+  unfold Pure.put
+  simp only [show ¬ (col < Pure.rowEnd row ∨ col < 0) by omega, ite_false, append_get_last]
+  simp
+
+theorem put_prefix (row : Array Part) (col : Int) (text tone : String) (item box : Int) (h1 : col ≥ Pure.rowEnd row) (h2 : col ≥ 0) :
+    ∀ k : Nat, k < row.size → (Pure.put row col text tone item box)[k]! = row[k]! := by
+  intro k hk
+  unfold Pure.put
+  simp only [show ¬ (col < Pure.rowEnd row ∨ col < 0) by omega, ite_false]
+  exact append_get_lt row _ k hk
+
 theorem cat_ordered (piece : Array Part) (text tone : String) (item box : Int) (h : Pure.ordered piece = true) :
     Pure.ordered (Pure.cat piece text tone item box) = true := by
   unfold Pure.cat; exact put_ordered _ _ _ _ _ _ h

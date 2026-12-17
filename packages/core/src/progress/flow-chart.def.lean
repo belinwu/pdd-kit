@@ -8,6 +8,7 @@ import LemmaScript.JSString
 set_option velvet.semantics.termination "total"
 
 method noPart  returns (res : Int)
+  ensures ensures_1: (res = -1 : Prop)
   do
     return Pure.noPart
 
@@ -28,6 +29,8 @@ method put (row : Array Part) (col : Int) (text : String) (tone : String) (item 
   ensures ensures_1: (Pure.ordered row → Pure.ordered res : Prop)
   ensures ensures_2: (col ≥ Pure.rowEnd row → col ≥ 0 → Pure.rowEnd res = col + text.length : Prop)
   ensures ensures_3: (col < Pure.rowEnd row ∨ col < 0 → res = row : Prop)
+  ensures ensures_4: (col ≥ Pure.rowEnd row → col ≥ 0 → res.size = row.size + 1 ∧ (res[row.size]!).col = col ∧ (res[row.size]!).text = text ∧ (res[row.size]!).tone = tone ∧ (res[row.size]!).item = item ∧ (res[row.size]!).box = box : Prop)
+  ensures ensures_5: (col ≥ Pure.rowEnd row → col ≥ 0 → ∀ k : Nat, k < row.size → res[k]! = row[k]! : Prop)
   do
     return Pure.put row col text tone item box
 
@@ -48,6 +51,8 @@ method putPiece (row : Array Part) (col : Int) (piece : Array Part) returns (res
 method cat (piece : Array Part) (text : String) (tone : String) (item : Int) (box : Int) returns (res : Array Part)
   ensures ensures_1: (Pure.ordered piece → Pure.ordered res : Prop)
   ensures ensures_2: (Pure.ordered piece → Pure.rowEnd res = Pure.rowEnd piece + text.length : Prop)
+  ensures ensures_3: (Pure.ordered piece → res.size = piece.size + 1 ∧ (res[piece.size]!).text = text ∧ (res[piece.size]!).tone = tone ∧ (res[piece.size]!).item = item ∧ (res[piece.size]!).box = box : Prop)
+  ensures ensures_4: (Pure.ordered piece → ∀ k : Nat, k < piece.size → res[k]! = piece[k]! : Prop)
   do
     return Pure.cat piece text tone item box
 
@@ -125,6 +130,7 @@ method line (count : Int) (solid : Bool) (ascii : Bool) returns (res : String)
     return _t0
 
 method isQuestion (m : Int) returns (res : Bool)
+  ensures ensures_1: (res = (m = 2 ∨ m = 4 ∨ m = 6) : Prop)
   do
     return Pure.isQuestion m
 
@@ -133,10 +139,12 @@ method exitWords (m : Int) returns (res : String)
     return Pure.exitWords m
 
 method toneOf (item : Int) (selected : Int) (tone : String) returns (res : String)
+  ensures ensures_1: (res = (if item ≥ 0 ∧ item = selected then "selected" else tone) : Prop)
   do
     return Pure.toneOf item selected tone
 
 method nameTone (status : String) returns (res : String)
+  ensures ensures_1: (res = (if status = "now" then "strong" else if status = "to-do" then "muted" else "") : Prop)
   do
     return Pure.nameTone status
 
@@ -154,6 +162,19 @@ method security  returns (res : Int)
 
 method boxPiece (b : FlowBox) (index : Int) (selected : Int) (ascii : Bool) returns (res : Array Part)
   ensures ensures_1: (Pure.ordered res : Prop)
+  ensures ensures_2: (res.size = 5 : Prop)
+  ensures ensures_3: ((res[2]!).text = " " : Prop)
+  ensures ensures_4: ((res[0]!).text = (if b.milestone = 2 ∨ b.milestone = 4 ∨ b.milestone = 6 then "< " else "[ ") : Prop)
+  ensures ensures_5: ((res[4]!).text = (if b.milestone = 2 ∨ b.milestone = 4 ∨ b.milestone = 6 then " >" else " ]") : Prop)
+  ensures ensures_6: ((res[1]!).tone = b.status : Prop)
+  ensures ensures_7: ((res[1]!).box = index : Prop)
+  ensures ensures_8: (b.status = "done" → (res[1]!).text = (if ascii then "[x]" else "✓") : Prop)
+  ensures ensures_9: (b.status = "now" → (res[1]!).text = (if ascii then "[>]" else "●") : Prop)
+  ensures ensures_10: (b.status = "to-do" → (res[1]!).text = (if ascii then "[ ]" else "○") : Prop)
+  ensures ensures_11: (b.status = "stopped" → (res[1]!).text = (if ascii then "[!]" else "✗") : Prop)
+  ensures ensures_12: ((res[3]!).text = (if b.milestone = 0 then "intent" else if b.milestone = 1 then "contracts" else if b.milestone = 2 then "reviewers?" else if b.milestone = 3 then "plan" else if b.milestone = 4 then "approval?" else if b.milestone = 5 then "code+proof" else if b.milestone = 6 then "security?" else if b.milestone = 7 then "ship" else "") : Prop)
+  ensures ensures_13: ((res[3]!).item = b.item : Prop)
+  ensures ensures_14: ((res[3]!).tone = (if b.item ≥ 0 ∧ b.item = selected then "selected" else if b.status = "now" then "strong" else if b.status = "to-do" then "muted" else "") : Prop)
   do
     let _t2 ← noPart
     let noItem := _t2
@@ -223,10 +244,12 @@ method notePiece (b : FlowBox) (ascii : Bool) returns (res : Array Part)
     return p
 
 method jumpWord (m : Int) returns (res : String)
+  ensures ensures_1: (res = (if m = 2 ∨ m = 4 then "no" else "edit") : Prop)
   do
     return Pure.jumpWord m
 
 method stampText (clock : String) (ascii : Bool) returns (res : String)
+  ensures ensures_1: (res = (if clock = "" then if ascii then "<-" else "↩" else (if ascii then "<-" else "↩") ++ " " ++ clock) : Prop)
   do
     return Pure.stampText clock ascii
 
@@ -244,6 +267,12 @@ method stoppedIn (b : FlowBox) returns (res : String)
 
 method jumpLabel (m : Int) (j : FlowJump) (selected : Int) (ascii : Bool) returns (res : Array Part)
   ensures ensures_1: (Pure.ordered res : Prop)
+  ensures ensures_2: (res.size = 3 : Prop)
+  ensures ensures_3: ((res[2]!).text = " " : Prop)
+  ensures ensures_4: ((res[0]!).text = (if m = 2 ∨ m = 4 then " no: " else " edit: ") : Prop)
+  ensures ensures_5: ((res[1]!).text = (if j.clock = "" then if ascii then "<-" else "↩" else (if ascii then "<-" else "↩") ++ " " ++ j.clock) : Prop)
+  ensures ensures_6: ((res[1]!).item = j.item : Prop)
+  ensures ensures_7: ((res[1]!).tone = (if j.item ≥ 0 ∧ j.item = selected then "selected" else "done") : Prop)
   do
     let _t15 ← noPart
     let noItem := _t15
@@ -261,6 +290,11 @@ method jumpLabel (m : Int) (j : FlowJump) (selected : Int) (ascii : Bool) return
 
 method foldLabel (b : FlowBox) (selected : Int) returns (res : Array Part)
   ensures ensures_1: (Pure.ordered res : Prop)
+  ensures ensures_2: (res.size = 2 : Prop)
+  ensures ensures_3: ((res[0]!).text = " " : Prop)
+  ensures ensures_4: ((res[1]!).text = "+" ++ toString b.folded ++ " earlier" : Prop)
+  ensures ensures_5: ((res[1]!).item = b.foldItem : Prop)
+  ensures ensures_6: ((res[1]!).tone = (if b.foldItem ≥ 0 ∧ b.foldItem = selected then "selected" else "muted") : Prop)
   do
     let _t19 ← noPart
     let noItem := _t19
@@ -896,6 +930,9 @@ method jumpShapes (m : Int) (j : FlowJump) (joint : String) (selected : Int) (as
 method single (text : String) (tone : String) returns (res : Array Part)
   ensures ensures_1: (Pure.ordered res : Prop)
   ensures ensures_2: (Pure.rowEnd res = text.length : Prop)
+  ensures ensures_3: (res.size = 1 : Prop)
+  ensures ensures_4: ((res[0]!).text = text : Prop)
+  ensures ensures_5: ((res[0]!).tone = tone : Prop)
   do
     let _t131 ← noPart
     let noItem := _t131
@@ -1413,3 +1450,148 @@ method spotChartFitsThree  returns (res : Int)
     else
       _branch7 := 0
     return _branch7
+
+method spotQuestionInAngles  returns (res : String)
+  ensures ensures_1: (res = "< " : Prop)
+  do
+    let box := { milestone := 2, status := "now", item := 2, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "now", folded := 0, foldItem := 0 - 1 }
+    let _t224 ← boxPiece box 2 (0 - 1) false
+    let mut piece : Array Part := _t224
+    return (piece[0]!).text
+
+method spotStepInSquareBrackets  returns (res : String)
+  ensures ensures_1: (res = "[ " : Prop)
+  do
+    let box := { milestone := 3, status := "to-do", item := 3, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "to-do", folded := 0, foldItem := 0 - 1 }
+    let _t225 ← boxPiece box 3 (0 - 1) false
+    let mut piece : Array Part := _t225
+    return (piece[0]!).text
+
+method spotDoneMarkInAscii  returns (res : String)
+  ensures ensures_1: (res = "[x]" : Prop)
+  do
+    let box := { milestone := 0, status := "done", item := 0, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "done", folded := 0, foldItem := 0 - 1 }
+    let _t226 ← boxPiece box 0 (0 - 1) true
+    let mut piece : Array Part := _t226
+    return (piece[1]!).text
+
+method spotNowMark  returns (res : String)
+  ensures ensures_1: (res = "●" : Prop)
+  do
+    let box := { milestone := 2, status := "now", item := 2, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "now", folded := 0, foldItem := 0 - 1 }
+    let _t227 ← boxPiece box 2 (0 - 1) false
+    let mut piece : Array Part := _t227
+    return (piece[1]!).text
+
+method spotToDoMark  returns (res : String)
+  ensures ensures_1: (res = "○" : Prop)
+  do
+    let box := { milestone := 5, status := "to-do", item := 5, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "to-do", folded := 0, foldItem := 0 - 1 }
+    let _t228 ← boxPiece box 5 (0 - 1) false
+    let mut piece : Array Part := _t228
+    return (piece[1]!).text
+
+method spotStoppedMarkInAscii  returns (res : String)
+  ensures ensures_1: (res = "[!]" : Prop)
+  do
+    let box := { milestone := 6, status := "stopped", item := 6, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "stopped", folded := 0, foldItem := 0 - 1 }
+    let _t229 ← boxPiece box 6 (0 - 1) true
+    let mut piece : Array Part := _t229
+    return (piece[1]!).text
+
+method spotMarkIsTheBoxs  returns (res : Int)
+  ensures ensures_1: (res = 4 : Prop)
+  do
+    let box := { milestone := 4, status := "to-do", item := 4, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "to-do", folded := 0, foldItem := 0 - 1 }
+    let _t230 ← boxPiece box 4 (0 - 1) false
+    let mut piece : Array Part := _t230
+    return (piece[1]!).box
+
+method spotQuestionName  returns (res : String)
+  ensures ensures_1: (res = "security?" : Prop)
+  do
+    let box := { milestone := 6, status := "now", item := 6, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "now", folded := 0, foldItem := 0 - 1 }
+    let _t231 ← boxPiece box 6 (0 - 1) false
+    let mut piece : Array Part := _t231
+    return (piece[3]!).text
+
+method spotSelectedName  returns (res : String)
+  ensures ensures_1: (res = "selected" : Prop)
+  do
+    let box := { milestone := 1, status := "done", item := 1, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "done", folded := 0, foldItem := 0 - 1 }
+    let _t232 ← boxPiece box 1 1 false
+    let mut piece : Array Part := _t232
+    return (piece[3]!).tone
+
+method spotNowNameBold  returns (res : String)
+  ensures ensures_1: (res = "strong" : Prop)
+  do
+    let box := { milestone := 2, status := "now", item := 2, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "now", folded := 0, foldItem := 0 - 1 }
+    let _t233 ← boxPiece box 2 (0 - 1) false
+    let mut piece : Array Part := _t233
+    return (piece[3]!).tone
+
+method spotToDoNameDim  returns (res : String)
+  ensures ensures_1: (res = "muted" : Prop)
+  do
+    let box := { milestone := 7, status := "to-do", item := 7, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "to-do", folded := 0, foldItem := 0 - 1 }
+    let _t234 ← boxPiece box 7 (0 - 1) false
+    let mut piece : Array Part := _t234
+    return (piece[3]!).tone
+
+method spotJumpFromReviewersAnswersNo  returns (res : String)
+  ensures ensures_1: (res = " no: " : Prop)
+  do
+    let jump := { box := 2, «from» := 2, «to» := 1, clock := "14:02", item := 3 }
+    let _t235 ← jumpLabel 2 jump (0 - 1) false
+    let mut label : Array Part := _t235
+    return (label[0]!).text
+
+method spotJumpFromSecurityIsEdit  returns (res : String)
+  ensures ensures_1: (res = " edit: " : Prop)
+  do
+    let jump := { box := 6, «from» := 6, «to» := 1, clock := "16:40", item := 9 }
+    let _t236 ← jumpLabel 6 jump (0 - 1) false
+    let mut label : Array Part := _t236
+    return (label[0]!).text
+
+method spotJumpTime  returns (res : String)
+  ensures ensures_1: (res = "↩ 14:02" : Prop)
+  do
+    let jump := { box := 2, «from» := 2, «to» := 1, clock := "14:02", item := 3 }
+    let _t237 ← jumpLabel 2 jump (0 - 1) false
+    let mut label : Array Part := _t237
+    return (label[1]!).text
+
+method spotJumpWithoutTimeInAscii  returns (res : String)
+  ensures ensures_1: (res = "<-" : Prop)
+  do
+    let jump := { box := 2, «from» := 2, «to» := 1, clock := "", item := 3 }
+    let _t238 ← jumpLabel 2 jump (0 - 1) true
+    let mut label : Array Part := _t238
+    return (label[1]!).text
+
+method spotSelectedJump  returns (res : String)
+  ensures ensures_1: (res = "selected" : Prop)
+  do
+    let jump := { box := 6, «from» := 6, «to» := 1, clock := "16:40", item := 9 }
+    let _t239 ← jumpLabel 6 jump 9 false
+    let mut label : Array Part := _t239
+    return (label[1]!).tone
+
+method spotFoldLabel  returns (res : String)
+  ensures ensures_1: (res = "+2 earlier" : Prop)
+  do
+    let box := { milestone := 2, status := "now", item := 2, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "now", folded := 2, foldItem := 3 }
+    let _t240 ← foldLabel box (0 - 1)
+    let mut label : Array Part := _t240
+    return (label[1]!).text
+
+method spotEmptyChart  returns (res : Int)
+  ensures ensures_1: (res = 0 : Prop)
+  do
+    let mut boxes : Array FlowBox := #[]
+    let mut jumps : Array FlowJump := #[]
+    let _t241 ← flowChart boxes jumps 40 (0 - 1)
+    let chart := _t241
+    return (chart.boxRows).size

@@ -14,8 +14,29 @@ macro "flow_ordered" : tactic => `(tactic| (repeat' apply push_ordered) <;> firs
   | assumption
   | solve_by_elim (maxDepth := 16) [ordered_empty])
 
+theorem boxName_spec (m : Int) : (milestoneShortName m ++ (if m = 2 ∨ m = 4 ∨ m = 6 then "?" else "")) = (if m = 0 then "intent" else if m = 1 then "contracts" else if m = 2 then "reviewers?" else if m = 3 then "plan" else if m = 4 then "approval?" else if m = 5 then "code+proof" else if m = 6 then "security?" else if m = 7 then "ship" else "") := by
+  rw [milestoneShortName_spec]
+  by_cases h0 : m = 0
+  · subst h0; decide
+  by_cases h1 : m = 1
+  · subst h1; decide
+  by_cases h2 : m = 2
+  · subst h2; decide
+  by_cases h3 : m = 3
+  · subst h3; decide
+  by_cases h4 : m = 4
+  · subst h4; decide
+  by_cases h5 : m = 5
+  · subst h5; decide
+  by_cases h6 : m = 6
+  · subst h6; decide
+  by_cases h7 : m = 7
+  · subst h7; decide
+  simp [h0, h1, h2, h3, h4, h5, h6, h7]
+
 prove_correct noPart by
   velvet_vcgen [noPart] with (expose_names; try finish)
+  all_goals (simp [Pure.noPart])
 
 prove_correct rowEnd by
   velvet_vcgen [rowEnd] with (expose_names; try finish)
@@ -31,7 +52,9 @@ prove_correct put by
   all_goals first
     | (intro h; exact put_ordered _ _ _ _ _ _ h)
     | (intro h1 h2; exact put_rowEnd _ _ _ _ _ _ h1 h2)
-    | (intro h; unfold Pure.put; simp [h])
+    | (intro h; unfold Pure.put; simp [h]; done)
+    | (intros; apply put_last <;> omega)
+    | (intros; apply put_prefix <;> first | omega | assumption)
 
 prove_correct putPiece by
   velvet_vcgen [putPiece] with (expose_names; try finish)
@@ -41,6 +64,8 @@ prove_correct cat by
   all_goals first
     | (intro h; exact cat_ordered _ _ _ _ _ h)
     | (intro h; exact cat_rowEnd _ _ _ _ _ h)
+    | (intro h; have := put_last piece (Pure.rowEnd piece) text tone item box (le_refl _) (rowEnd_nonneg piece h); unfold Pure.cat; exact ⟨this.1, this.2.2.1, this.2.2.2.1, this.2.2.2.2.1, this.2.2.2.2.2⟩)
+    | (intro h; unfold Pure.cat; exact put_prefix _ _ _ _ _ _ (le_refl _) (rowEnd_nonneg piece h))
 
 prove_correct blank by
   velvet_vcgen [blank] with (expose_names; try finish)
@@ -66,15 +91,27 @@ prove_correct line by
 
 prove_correct isQuestion by
   velvet_vcgen [isQuestion] with (expose_names; try finish)
+  all_goals first
+    | rfl
+    | (simp [Pure.isQuestion])
+    | (unfold Pure.isQuestion; split_ifs <;> simp_all)
 
 prove_correct exitWords by
   velvet_vcgen [exitWords] with (expose_names; try finish)
 
 prove_correct toneOf by
   velvet_vcgen [toneOf] with (expose_names; try finish)
+  all_goals first
+    | rfl
+    | (simp [Pure.toneOf])
+    | (unfold Pure.toneOf; split_ifs <;> simp_all)
 
 prove_correct nameTone by
   velvet_vcgen [nameTone] with (expose_names; try finish)
+  all_goals first
+    | rfl
+    | (simp [Pure.nameTone])
+    | (unfold Pure.nameTone; split_ifs <;> simp_all)
 
 prove_correct narrowMark by
   velvet_vcgen [narrowMark] with (expose_names; try finish)
@@ -87,7 +124,13 @@ prove_correct security by
 
 prove_correct boxPiece by
   velvet_vcgen [boxPiece] with (expose_names; try finish)
-  all_goals (simp_all [ordered_empty])
+  all_goals (simp_all [ordered_empty, -getElem!_pos])
+  all_goals first
+    | (intro h; exact (statusMarkOf_spec "done" ascii).1 rfl)
+    | (intro h; exact (statusMarkOf_spec "now" ascii).2.1 rfl)
+    | (intro h; exact (statusMarkOf_spec "to-do" ascii).2.2.1 rfl)
+    | (intro h; exact (statusMarkOf_spec "stopped" ascii).2.2.2 rfl)
+    | exact boxName_spec b.milestone
 
 prove_correct bareBoxPiece by
   velvet_vcgen [bareBoxPiece] with (expose_names; try finish)
@@ -103,9 +146,17 @@ prove_correct notePiece by
 
 prove_correct jumpWord by
   velvet_vcgen [jumpWord] with (expose_names; try finish)
+  all_goals first
+    | rfl
+    | (simp [Pure.jumpWord])
+    | (unfold Pure.jumpWord; split_ifs <;> simp_all)
 
 prove_correct stampText by
   velvet_vcgen [stampText] with (expose_names; try finish)
+  all_goals first
+    | rfl
+    | (simp [Pure.stampText])
+    | (unfold Pure.stampText; split_ifs <;> simp_all)
 
 prove_correct clockText by
   velvet_vcgen [clockText] with (expose_names; try finish)
@@ -118,11 +169,12 @@ prove_correct stoppedIn by
 
 prove_correct jumpLabel by
   velvet_vcgen [jumpLabel] with (expose_names; try finish)
-  all_goals (simp_all [ordered_empty])
+  all_goals (simp_all [ordered_empty, -getElem!_pos])
+  all_goals (split_ifs <;> rfl)
 
 prove_correct foldLabel by
   velvet_vcgen [foldLabel] with (expose_names; try finish)
-  all_goals (simp_all [ordered_empty])
+  all_goals (simp_all [ordered_empty, -getElem!_pos])
 
 prove_correct pieceLength by
   velvet_vcgen [pieceLength] with (expose_names; try finish)
@@ -175,6 +227,7 @@ prove_correct jumpRow by
   velvet_vcgen [jumpRow] with (expose_names; try finish)
   all_goals flow_ordered
 
+set_option maxHeartbeats 1000000 in
 prove_correct stopRows by
   velvet_vcgen [stopRows] with (expose_names; try finish)
   all_goals first
@@ -222,7 +275,12 @@ prove_correct single by
   velvet_vcgen [single] with (expose_names; try finish)
   all_goals first
     | (rw [ensures_2 ordered_empty]; simp [Pure.rowEnd])
+    | (have h := ensures_3 ordered_empty
+       simp at h
+       obtain ⟨hs, ht, htone, -, -⟩ := h
+       first | exact ht | exact htone)
     | (simp_all [ordered_empty])
+
 
 prove_correct repairShapes by
   velvet_vcgen [repairShapes] with (expose_names; try finish)
@@ -293,7 +351,8 @@ prove_correct cutShape by
     | ((try simp only [natCast_form] at *)
        have hE1 : (NatCast.natCast (if ascii = true then "..." else "…").length : Int) ≥ 1 := by cases ascii <;> decide
        generalize (NatCast.natCast (if ascii = true then "..." else "…").length : Int) = E at *
-       subst ensures_1
+       (try subst ensures_1)
+       (try subst ensures_1_1)
        have hk := keptChars_spec (Pure.rowEnd shape) width E ⟨by omega, by omega, hE1⟩
        generalize keptChars (Pure.rowEnd shape) width E = K at *
        obtain ⟨hk1, hk2, hk3, hk4⟩ := hk
@@ -321,3 +380,177 @@ prove_correct flowChart by
     | (apply push_rowEnd_le <;> assumption)
     | omega
     | done
+
+prove_correct spotCutFitsWidth by
+  velvet_vcgen [spotCutFitsWidth] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | omega
+    | (simp_all; omega)
+
+prove_correct spotPutOverIsLeftOut by
+  velvet_vcgen [spotPutOverIsLeftOut] with (expose_names; try finish)
+  all_goals (have hl : "intent".length = 6 := by decide
+             have hl2 : "!!".length = 2 := by decide
+             simp_all
+             try omega)
+
+prove_correct spotPutAtEnd by
+  velvet_vcgen [spotPutAtEnd] with (expose_names; try finish)
+  all_goals (have hl : "intent".length = 6 := by decide
+             have hl2 : "!!".length = 2 := by decide
+             simp_all
+             try omega)
+
+prove_correct spotHalfOfFive by
+  velvet_vcgen [spotHalfOfFive] with (expose_names; try finish)
+  all_goals (have hl : "abcde".length = 5 := by decide
+             simp_all
+             try omega)
+
+prove_correct spotOneBoxSameRows by
+  velvet_vcgen [spotOneBoxSameRows] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | omega
+    | (simp_all; omega)
+
+prove_correct spotTwoBoxesInOrder by
+  velvet_vcgen [spotTwoBoxesInOrder] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | omega
+    | (simp_all; omega)
+
+prove_correct spotChartFitsThree by
+  velvet_vcgen [spotChartFitsThree] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | omega
+    | (simp_all; omega)
+
+prove_correct spotQuestionInAngles by
+  velvet_vcgen [spotQuestionInAngles] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotStepInSquareBrackets by
+  velvet_vcgen [spotStepInSquareBrackets] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotDoneMarkInAscii by
+  velvet_vcgen [spotDoneMarkInAscii] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotNowMark by
+  velvet_vcgen [spotNowMark] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotToDoMark by
+  velvet_vcgen [spotToDoMark] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotStoppedMarkInAscii by
+  velvet_vcgen [spotStoppedMarkInAscii] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotMarkIsTheBoxs by
+  velvet_vcgen [spotMarkIsTheBoxs] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotQuestionName by
+  velvet_vcgen [spotQuestionName] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotSelectedName by
+  velvet_vcgen [spotSelectedName] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotNowNameBold by
+  velvet_vcgen [spotNowNameBold] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotToDoNameDim by
+  velvet_vcgen [spotToDoNameDim] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotJumpFromReviewersAnswersNo by
+  velvet_vcgen [spotJumpFromReviewersAnswersNo] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotJumpFromSecurityIsEdit by
+  velvet_vcgen [spotJumpFromSecurityIsEdit] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotJumpTime by
+  velvet_vcgen [spotJumpTime] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotJumpWithoutTimeInAscii by
+  velvet_vcgen [spotJumpWithoutTimeInAscii] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotSelectedJump by
+  velvet_vcgen [spotSelectedJump] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotFoldLabel by
+  velvet_vcgen [spotFoldLabel] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
+
+prove_correct spotEmptyChart by
+  velvet_vcgen [spotEmptyChart] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | decide
+    | (simp_all; decide)
