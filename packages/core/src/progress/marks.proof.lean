@@ -9,3 +9,7 @@ prove_correct statusMarkOf by
 prove_correct milestoneShortName by
   velvet_vcgen [milestoneShortName] with (expose_names; try finish)
   all_goals (unfold Pure.milestoneShortName; rfl)
+
+prove_correct milestoneLabel by
+  velvet_vcgen [milestoneLabel] with (expose_names; try finish)
+  all_goals (unfold Pure.milestoneLabel; rfl)
