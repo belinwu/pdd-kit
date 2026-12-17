@@ -1,6 +1,6 @@
 /**
  * The compact line's rules, on plain numbers and strings, proven with LemmaScript (§5.7 of the /pdd-graph design):
- * the gap between marks, the station the run is at and its label, which stage names show, the rows the hooks stand
+ * the gap between marks, the station the run is at, which stage names show, the rows the hooks stand
  * on, and which drawing the panel shows for the room it has. compact.ts draws the line and asks these rules for every
  * one of those decisions.
  *
@@ -109,15 +109,6 @@ export function hookGlyph(ascii: boolean): string {
   return ascii ? "<-x" : "↩×";
 }
 
-/** What ends a cut name: … in Unicode, and . in ASCII. */
-//@ pure
-export function cutMark(ascii: boolean): string {
-  // Note: one column in both styles.
-  //@ ensures \result === (ascii ? "." : "…")
-  //@ ensures \result.length === 1
-  return ascii ? "." : "…";
-}
-
 /** Whether a status shows the run is at its station: under way or stopped. */
 //@ pure
 export function isRunAt(status: "done" | "now" | "to-do" | "stopped"): boolean {
@@ -155,56 +146,6 @@ export function runStation(statuses: ("done" | "now" | "to-do" | "stopped")[]): 
     j = j + 1;
   }
   return last;
-}
-
-/** Word `k` of `words`, and "" past its end. */
-//@ pure
-export function wordAt(words: string[], k: number): string {
-  //@ type k nat
-  return k < words.length ? words[k]! : "";
-}
-
-/** The first `count` of `words`, joined with commas as the checklist's right column joins them. */
-//@ pure
-export function joinWords(words: string[], count: number): string {
-  //@ type count nat
-  //@ decreases count
-  if (count <= 1) return count === 1 ? wordAt(words, 0) : "";
-  return joinWords(words, count - 1) + ", " + wordAt(words, count - 1);
-}
-
-/** The first `count` of `words` in parentheses after a name, as the label shows them, or nothing for none. */
-//@ pure
-export function wordsAfter(words: string[], count: number): string {
-  //@ type count nat
-  return count === 0 ? "" : " (" + joinWords(words, count) + ")";
-}
-
-/** A label: its name, and the words after it. */
-export interface LabelText { head: string; tail: string }
-
-/**
- * The label of the station the run is at, `room` columns from its column to the edge: its short name, then as many of
- * the checklist's words as fit, dropped from the end. When even the name doesn't fit, it is cut, ending in an ellipsis.
- */
-export function labelFor(name: string, words: string[], room: number, ascii: boolean): LabelText {
-  //@ type kept nat
-  //@ requires room >= 1
-  // The label fits from its station's column to the edge
-  //@ ensures \result.head.length + \result.tail.length <= room
-  // The label starts with the station's whole short name when it fits, and words follow only then
-  //@ ensures name.length <= room ==> \result.head === name
-  //@ ensures name.length > room ==> \result.tail === "" && \result.head.length === room
-  if (name.length > room) return { head: name.slice(0, room - 1) + cutMark(ascii), tail: "" };
-  let kept = words.length;
-  let tail = wordsAfter(words, kept);
-  while (kept > 0 && name.length + tail.length > room) {
-    //@ invariant kept <= words.length
-    //@ decreases kept
-    kept = kept - 1;
-    tail = wordsAfter(words, kept);
-  }
-  return { head: name, tail: name.length + tail.length <= room ? tail : "" };
 }
 
 /** The stage of a station: 0 for Plan (intent to approval), 1 for Prove (code+proof and security), 2 for Ship. */
@@ -276,8 +217,10 @@ export function hooksMeet(a: number, k: number, text: string, pitch: number): bo
 export function rowClear(rows: number[], texts: string[], r: number, k: number, pitch: number, a: number): boolean {
   //@ type a nat
   //@ decreases a
-  // Note: the call is the function itself, which hookRows' proof relies on.
+  // Note: hookRows' loop reads the call as the function itself.
   //@ ensures \result === rowClear(rows, texts, r, k, pitch, a)
+  // Note: the row is clear exactly when no hook among the first a stations stands on it and reaches k's.
+  //@ ensures \result <==> forall(i: nat, i < a ==> !(rowAt(rows, i) === r && 2 + pitch * i + 3 + textAt(texts, i).length >= 2 + pitch * k - 1))
   if (a === 0) return true;
   return rowClear(rows, texts, r, k, pitch, a - 1) && !(rowAt(rows, a - 1) === r && hooksMeet(a - 1, k, textAt(texts, a - 1), pitch));
 }
@@ -306,7 +249,7 @@ export function hookRows(counts: number[], texts: string[], pitch: number, width
     //@ invariant rows.length === k
     //@ invariant forall(i: nat, i < k ==> (rows[i] >= 0 <==> (counts[i] > 0 && 2 + pitch * i + 3 + texts[i].length < width)))
     //@ invariant forall(i: nat, i < k ==> rows[i] >= -1 && rows[i] <= i)
-    //@ invariant forall(a: nat, forall(b: nat, a < b && b < k && rows[a] >= 0 && rows[a] === rows[b] ==> 2 + pitch * a + 3 + texts[a].length < 2 + pitch * b - 1))
+    //@ invariant forall(a: nat, forall(b: nat, a < b && b < k && a < rows.length && a < texts.length && rows[a] >= 0 && rows[a] === rows[b] ==> 2 + pitch * a + 3 + texts[a].length < 2 + pitch * b - 1))
     //@ invariant forall(b: nat, forall(r: nat, b < k && r < rows[b] ==> exists(a: nat, a < b && rows[a] === r && 2 + pitch * a + 3 + texts[a].length >= 2 + pitch * b - 1)))
     //@ decreases counts.length - k
     if (counts[k]! > 0 && 2 + pitch * k + 3 + texts[k]!.length < width) {

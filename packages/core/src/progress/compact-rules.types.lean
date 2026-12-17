@@ -3,11 +3,6 @@
 -/
 import LemmaScript
 
-structure LabelText where
-  head : String
-  tail : String
-deriving Repr, Inhabited, DecidableEq
-
 structure StagesShown where
   plan : Bool
   prove : Bool
@@ -94,36 +89,8 @@ def hookGlyph (ascii : Bool) : String :=
   else
     "↩×"
 
-def cutMark (ascii : Bool) : String :=
-  if ascii then
-    "."
-  else
-    "…"
-
 def isRunAt (status : String) : Bool :=
   status = "now" ∨ status = "stopped"
-
-def wordAt (words : Array String) (k : Nat) : String :=
-  if k < words.size then
-    words[k]!
-  else
-    ""
-
-def joinWords (words : Array String) (count : Nat) : String :=
-  if count ≤ 1 then
-    if count = 1 then
-      wordAt words 0
-    else
-      ""
-  else
-    joinWords words (count - 1) ++ ", " ++ wordAt words (count - 1)
-termination_by count
-
-def wordsAfter (words : Array String) (count : Nat) : String :=
-  if count = 0 then
-    ""
-  else
-    " (" ++ joinWords words count ++ ")"
 
 def stageOf (station : Int) : Int :=
   if station < 5 then

@@ -55,9 +55,6 @@ opaque hookRowCount (rows : Array Int) : Int
 opaque runStation (statuses : Array String) : Int
 @[grind] axiom runStation_spec (statuses : Array String) : (runStation statuses ≥ 0 ∧ (statuses.size = 0 ∨ runStation statuses < statuses.size)) ∧ ((∃ k : Nat, k < statuses.size ∧ (statuses[k]! = "now" ∨ statuses[k]! = "stopped")) → runStation statuses < statuses.size ∧ (statuses[(runStation statuses).toNat]! = "now" ∨ statuses[(runStation statuses).toNat]! = "stopped") ∧ (∀ k : Nat, k < runStation statuses → statuses[k]! ≠ "now" ∧ statuses[k]! ≠ "stopped")) ∧ (¬(∃ k : Nat, k < statuses.size ∧ (statuses[k]! = "now" ∨ statuses[k]! = "stopped")) → (∃ k : Nat, k < statuses.size ∧ statuses[k]! = "done") → runStation statuses < statuses.size ∧ statuses[(runStation statuses).toNat]! = "done" ∧ (∀ k : Nat, runStation statuses < k → k < statuses.size → statuses[k]! ≠ "done")) ∧ (¬(∃ k : Nat, k < statuses.size ∧ (statuses[k]! = "now" ∨ statuses[k]! = "stopped")) → ¬(∃ k : Nat, k < statuses.size ∧ statuses[k]! = "done") → runStation statuses = 0)
 
-opaque labelFor (name : String) (words : Array String) (room : Int) (ascii : Bool) : LabelText
-@[grind] axiom labelFor_spec (name : String) (words : Array String) (room : Int) (ascii : Bool) : (room ≥ 1) → (((labelFor name words room ascii).head).length + ((labelFor name words room ascii).tail).length ≤ room) ∧ (name.length ≤ room → (labelFor name words room ascii).head = name) ∧ (name.length > room → (labelFor name words room ascii).tail = "" ∧ ((labelFor name words room ascii).head).length = room)
-
 opaque milestoneShortName (index : Int) : String
 @[grind] axiom milestoneShortName_spec (index : Int) : (milestoneShortName index = (if index = 0 then "intent" else if index = 1 then "contracts" else if index = 2 then "reviewers" else if index = 3 then "plan" else if index = 4 then "approval" else if index = 5 then "code+proof" else if index = 6 then "security" else if index = 7 then "ship" else ""))
 
@@ -72,9 +69,47 @@ opaque isRunAt (status : String) : Bool
 
 namespace Pure
 
-def pieceAt (pieces : Array CompactPiece) (i : Nat) : CompactPiece :=
-  if i < pieces.size then
-    pieces[i]!
+def cutMark (ascii : Bool) : String :=
+  if ascii then
+    "."
+  else
+    "…"
+
+def joinAll (words : Array String) : String :=
+  if words.size ≤ 1 then
+    if words.size = 1 then
+      words[0]!
+    else
+      ""
+  else
+    joinAll (words.extract 0 (words.size - 1)) ++ ", " ++ words[words.size - 1]!
+termination_by words.size
+
+def wordsIn (words : Array String) : String :=
+  if words.size = 0 then
+    ""
+  else
+    " (" ++ joinAll words ++ ")"
+
+def tailFor (name : String) (words : Array String) (room : Int) (kept : Nat) : String :=
+  if kept = 0 then
+    ""
+  else
+    if name.length + (wordsIn (words.extract 0 kept)).length ≤ room then
+      wordsIn (words.extract 0 kept)
+    else
+      tailFor name words room (kept - 1)
+termination_by kept
+
+def labelFor (name : String) (words : Array String) (room : Int) (ascii : Bool) : LabelText :=
+  if name.length > room then
+    { head := JSString.slice name 0 (room - 1) ++ cutMark ascii, tail := "" }
+  else
+    { head := name, tail := tailFor name words room words.size }
+
+def pieceAt (pieces : Array CompactPiece) (i : Int) : CompactPiece :=
+  if i ≥ 0 ∧ i < pieces.size then
+    pieces[i.toNat]!
   else
     { row := 0, col := 0, text := "", tone := "plain" }
 
@@ -196,27 +231,27 @@ def gapPiece (statuses : Array String) (k : Nat) (slot : Int) (row : Int) (pitch
         else
           { row := row, col := col, text := glyph, tone := tone }
 
-def countAt (counts : Array Int) (k : Nat) : Int :=
-  if k < counts.size then
-    counts[k]!
+def countAt (counts : Array Int) (k : Int) : Int :=
+  if k ≥ 0 ∧ k < counts.size then
+    counts[k.toNat]!
   else
     0
 
-def stringAt (texts : Array String) (k : Nat) : String :=
-  if k < texts.size then
-    texts[k]!
+def stringAt (texts : Array String) (k : Int) : String :=
+  if k ≥ 0 ∧ k < texts.size then
+    texts[k.toNat]!
   else
     ""
 
-def flagAt (flags : Array Bool) (k : Nat) : Bool :=
-  if k < flags.size then
-    flags[k]!
+def flagAt (flags : Array Bool) (k : Int) : Bool :=
+  if k ≥ 0 ∧ k < flags.size then
+    flags[k.toNat]!
   else
     false
 
-def hookRowAt (rows : Array Int) (k : Nat) : Int :=
-  if k < rows.size then
-    rows[k]!
+def hookRowAt (rows : Array Int) (k : Int) : Int :=
+  if k ≥ 0 ∧ k < rows.size then
+    rows[k.toNat]!
   else
     -1
 
@@ -232,7 +267,7 @@ def hookPiece (rows : Array Int) (countTexts : Array String) (chosen : Array Boo
   let text := hookText rows countTexts k ascii
   let framed := ¬(colour) ∧ flagAt chosen k ∧ hookRowAt rows k ≥ 0
   if slot = 0 then
-    { row := row, col := x - 1, text := if framed then "[" else "", tone := "plain" }
+    { row := row, col := 1 + pitch * k, text := if framed then "[" else "", tone := "plain" }
   else
     if slot = 1 then
       { row := row, col := x, text := text, tone := if flagAt chosen k then "selected" else "done" }
@@ -260,38 +295,5 @@ def compactDrawing (statuses : Array String) (redone : Array Int) (redoneTexts :
   let stages := #[stagePiece "Plan" shown.plan 2 (lineRow + 2) (strongStage = 0), stagePiece "Prove" shown.prove (compactColumn 5 pitch) (lineRow + 2) (strongStage = 1), stagePiece "Ship" shown.ship (compactColumn 7 pitch) (lineRow + 2) (strongStage = 2)]
   let hooks := #[hookPiece rows redoneTexts chosen 0 0 height pitch ascii colour, hookPiece rows redoneTexts chosen 0 1 height pitch ascii colour, hookPiece rows redoneTexts chosen 0 2 height pitch ascii colour, hookPiece rows redoneTexts chosen 1 0 height pitch ascii colour, hookPiece rows redoneTexts chosen 1 1 height pitch ascii colour, hookPiece rows redoneTexts chosen 1 2 height pitch ascii colour, hookPiece rows redoneTexts chosen 2 0 height pitch ascii colour, hookPiece rows redoneTexts chosen 2 1 height pitch ascii colour, hookPiece rows redoneTexts chosen 2 2 height pitch ascii colour, hookPiece rows redoneTexts chosen 3 0 height pitch ascii colour, hookPiece rows redoneTexts chosen 3 1 height pitch ascii colour, hookPiece rows redoneTexts chosen 3 2 height pitch ascii colour, hookPiece rows redoneTexts chosen 4 0 height pitch ascii colour, hookPiece rows redoneTexts chosen 4 1 height pitch ascii colour, hookPiece rows redoneTexts chosen 4 2 height pitch ascii colour, hookPiece rows redoneTexts chosen 5 0 height pitch ascii colour, hookPiece rows redoneTexts chosen 5 1 height pitch ascii colour, hookPiece rows redoneTexts chosen 5 2 height pitch ascii colour, hookPiece rows redoneTexts chosen 6 0 height pitch ascii colour, hookPiece rows redoneTexts chosen 6 1 height pitch ascii colour, hookPiece rows redoneTexts chosen 6 2 height pitch ascii colour, hookPiece rows redoneTexts chosen 7 0 height pitch ascii colour, hookPiece rows redoneTexts chosen 7 1 height pitch ascii colour, hookPiece rows redoneTexts chosen 7 2 height pitch ascii colour]
   { rows := height + 3, hookRows := height, line := line, label := labelPieces, stages := stages, hooks := hooks }
-
-def spotReviewersMarkColumn  : Int :=
-  (pieceAt (compactDrawing #["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"] #[0, 1, 0, 0, 0, 0, 0, 0] #["0", "1", "0", "0", "0", "0", "0", "0"] #[#["done"], #["done", "redone ×1"], #["now", "try 2 of 5"], #["to do"], #["to do"], #["to do"], #["to do"], #["to do"]] 2 #[false, false, false, false, false, false, false, false] 40 false true).line 9).col
-
-def spotReviewersMarkText  : String :=
-  (pieceAt (compactDrawing #["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"] #[0, 1, 0, 0, 0, 0, 0, 0] #["0", "1", "0", "0", "0", "0", "0", "0"] #[#["done"], #["done", "redone ×1"], #["now", "try 2 of 5"], #["to do"], #["to do"], #["to do"], #["to do"], #["to do"]] 2 #[false, false, false, false, false, false, false, false] 40 false true).line 9).text
-
-def spotShipColumnNarrowest  : Int :=
-  (pieceAt (compactDrawing #["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"] #[0, 1, 0, 0, 0, 0, 0, 0] #["0", "1", "0", "0", "0", "0", "0", "0"] #[#["done"], #["done", "redone ×1"], #["now", "try 2 of 5"], #["to do"], #["to do"], #["to do"], #["to do"], #["to do"]] 2 #[false, false, false, false, false, false, false, false] 20 false true).line 29).col
-
-def spotContractsHookText  : String :=
-  (pieceAt (compactDrawing #["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"] #[0, 1, 0, 0, 0, 0, 0, 0] #["0", "1", "0", "0", "0", "0", "0", "0"] #[#["done"], #["done", "redone ×1"], #["now", "try 2 of 5"], #["to do"], #["to do"], #["to do"], #["to do"], #["to do"]] 2 #[false, false, false, false, false, false, false, false] 40 false true).hooks 4).text
-
-def spotContractsHookColumn  : Int :=
-  (pieceAt (compactDrawing #["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"] #[0, 1, 0, 0, 0, 0, 0, 0] #["0", "1", "0", "0", "0", "0", "0", "0"] #[#["done"], #["done", "redone ×1"], #["now", "try 2 of 5"], #["to do"], #["to do"], #["to do"], #["to do"], #["to do"]] 2 #[false, false, false, false, false, false, false, false] 40 false true).hooks 4).col
-
-def spotIntentHookText  : String :=
-  (pieceAt (compactDrawing #["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"] #[0, 1, 0, 0, 0, 0, 0, 0] #["0", "1", "0", "0", "0", "0", "0", "0"] #[#["done"], #["done", "redone ×1"], #["now", "try 2 of 5"], #["to do"], #["to do"], #["to do"], #["to do"], #["to do"]] 2 #[false, false, false, false, false, false, false, false] 40 false true).hooks 1).text
-
-def spotLabelColumn  : Int :=
-  (pieceAt (compactDrawing #["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"] #[0, 1, 0, 0, 0, 0, 0, 0] #["0", "1", "0", "0", "0", "0", "0", "0"] #[#["done"], #["done", "redone ×1"], #["now", "try 2 of 5"], #["to do"], #["to do"], #["to do"], #["to do"], #["to do"]] 2 #[false, false, false, false, false, false, false, false] 40 false true).label 0).col
-
-def spotLabelName  : String :=
-  (pieceAt (compactDrawing #["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"] #[0, 1, 0, 0, 0, 0, 0, 0] #["0", "1", "0", "0", "0", "0", "0", "0"] #[#["done"], #["done", "redone ×1"], #["now", "try 2 of 5"], #["to do"], #["to do"], #["to do"], #["to do"], #["to do"]] 2 #[false, false, false, false, false, false, false, false] 40 false true).label 0).text
-
-def spotSelectedTone  : String :=
-  (pieceAt (compactDrawing #["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"] #[0, 1, 0, 0, 0, 0, 0, 0] #["0", "1", "0", "0", "0", "0", "0", "0"] #[#["done"], #["done", "redone ×1"], #["now", "try 2 of 5"], #["to do"], #["to do"], #["to do"], #["to do"], #["to do"]] 2 #[false, false, false, false, false, false, false, false] 40 false true).line 9).tone
-
-def spotUnselectedTone  : String :=
-  (pieceAt (compactDrawing #["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"] #[0, 1, 0, 0, 0, 0, 0, 0] #["0", "1", "0", "0", "0", "0", "0", "0"] #[#["done"], #["done", "redone ×1"], #["now", "try 2 of 5"], #["to do"], #["to do"], #["to do"], #["to do"], #["to do"]] 2 #[false, false, false, false, false, false, false, false] 40 false true).line 5).tone
-
-def spotNoBracketWithColour  : String :=
-  (pieceAt (compactDrawing #["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"] #[0, 1, 0, 0, 0, 0, 0, 0] #["0", "1", "0", "0", "0", "0", "0", "0"] #[#["done"], #["done", "redone ×1"], #["now", "try 2 of 5"], #["to do"], #["to do"], #["to do"], #["to do"], #["to do"]] 0 #[false, false, false, false, false, false, false, false] 40 false true).line 0).text
 
 end Pure

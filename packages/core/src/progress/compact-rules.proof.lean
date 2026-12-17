@@ -46,10 +46,6 @@ prove_correct hookGlyph by
   velvet_vcgen [hookGlyph] with (expose_names; try finish)
   all_goals (unfold Pure.hookGlyph; split_ifs <;> first | rfl | decide | simp_all)
 
-prove_correct cutMark by
-  velvet_vcgen [cutMark] with (expose_names; try finish)
-  all_goals (unfold Pure.cutMark; split_ifs <;> first | rfl | decide | simp_all)
-
 prove_correct isRunAt by
   velvet_vcgen [isRunAt] with (expose_names; try finish)
   all_goals (unfold Pure.isRunAt; simp)
@@ -82,28 +78,6 @@ prove_correct runStation by
        · exact h4 m hm1 h
        · subst h; exact if_cond_1)
 
-prove_correct wordAt by
-  velvet_vcgen [wordAt] with finish
-
-prove_correct joinWords by
-  velvet_vcgen [joinWords] with finish
-
-prove_correct wordsAfter by
-  velvet_vcgen [wordsAfter] with finish
-
-prove_correct labelFor by
-  velvet_vcgen [labelFor] with (expose_names; try finish)
-  all_goals (try simp only [natCast_eq] at *)
-  all_goals first
-    | (have hs := slice_prefix_length name (room - 1) (by omega) (by omega)
-       simp only [String.length_append, String.length_empty, Nat.cast_add, Nat.cast_zero] at hs ⊢
-       omega)
-    | (intro _
-       have hs := slice_prefix_length name (room - 1) (by omega) (by omega)
-       simp only [String.length_append, Nat.cast_add, true_and] at hs ⊢
-       omega)
-    | (split_ifs <;> simp_all <;> omega)
-
 prove_correct stageOf by
   velvet_vcgen [stageOf] with (expose_names; try finish)
   all_goals (unfold Pure.stageOf; simp)
@@ -122,8 +96,9 @@ prove_correct hooksMeet by
   velvet_vcgen [hooksMeet] with finish
 
 prove_correct rowClear by
-  velvet_vcgen [rowClear] with finish
-  all_goals rfl
+  velvet_vcgen [rowClear] with (expose_names; try finish)
+  all_goals (try rfl)
+  all_goals (rw [rowClear_iff]; simp only [hooksMeet_iff])
 
 set_option maxHeartbeats 1000000 in
 prove_correct hookRows by
@@ -171,11 +146,13 @@ prove_correct hookRows by
          rw [textAt_lt (by omega), hooksMeet_iff] at h2
          try simp only [natCast_eq] at h2
          exact ⟨a3, ha, by rw [h1, invariant_8, hq], h2⟩)
-    | (intro a2 b hab hb h0 heq
+    | (intro a b h1 h2 h3 h4
+       exact invariant_5 a b h1 (by omega) (by omega) (by omega) h3 h4)
+    | (intro a2 b hab hb hak hat h0 heq
        rcases Nat.lt_succ_iff_lt_or_eq.mp hb with hb | hb
        · rw [append_get_lt (by omega)] at h0 heq
          rw [append_get_lt (by omega)] at heq
-         exact invariant_5 a2 b hab hb h0 heq
+         exact invariant_5 a2 b hab hb (by omega) (by omega) h0 heq
        · rw [hb] at heq ⊢
          rw [append_get_lt (by omega)] at h0 heq
          rw [append_get_at (by omega)] at heq

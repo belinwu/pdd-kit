@@ -6,8 +6,11 @@
  *
  * A piece has a row, a column, a text and a tone. A piece with no text draws nothing: each slot of the line, the
  * label, the stage row and each station's hook has its piece, drawn or not, so every slot keeps its index.
+ *
+ * The label is built here too, from the station's short name and the checklist's words, by pure functions the
+ * drawing's own definition calls: a loop or a call into another file would keep lsc from writing it as one.
  */
-import { compactColumn, hookGlyph, hookRowCount, hookRows, isRunAt, labelFor, lineGlyph, lineMarkOf, pitchFor, runStation, stageOf, stagesShown } from "./compact-rules.ts";
+import { compactColumn, hookGlyph, hookRowCount, hookRows, isRunAt, lineGlyph, lineMarkOf, pitchFor, runStation, stageOf, stagesShown } from "./compact-rules.ts";
 import { milestoneShortName } from "./marks.ts";
 
 /** A piece of text the compact line places: its row from the top, its column, its text and how it is painted. */
@@ -21,11 +24,71 @@ export interface CompactPiece { row: number; col: number; text: string; tone: st
  */
 export interface CompactDrawing { rows: number; hookRows: number; line: CompactPiece[]; label: CompactPiece[]; stages: CompactPiece[]; hooks: CompactPiece[] }
 
+/** What ends a cut name: … in Unicode, and . in ASCII. */
+//@ pure
+export function cutMark(ascii: boolean): string {
+  // Note: one column in both styles.
+  //@ ensures \result === (ascii ? "." : "…")
+  //@ ensures \result.length === 1
+  return ascii ? "." : "…";
+}
+
+/** The words joined with commas, as the checklist's right column joins them. */
+//@ pure
+export function joinAll(words: string[]): string {
+  // Note: no words join to nothing, one word is itself, and more are the words before the last, a comma and the last.
+  //@ ensures words.length === 0 ==> \result === ""
+  //@ ensures words.length === 1 ==> \result === words[0]
+  //@ ensures words.length >= 2 ==> \result === joinAll(words.slice(0, words.length - 1)) + ", " + words[words.length - 1]
+  //@ decreases words.length
+  if (words.length <= 1) return words.length === 1 ? words[0]! : "";
+  return joinAll(words.slice(0, words.length - 1)) + ", " + words[words.length - 1]!;
+}
+
+/** The words in parentheses after a name, as the label shows them, or nothing for none. */
+//@ pure
+export function wordsIn(words: string[]): string {
+  // Note: a space, then the words joined in parentheses.
+  //@ ensures \result === (words.length === 0 ? "" : " (" + joinAll(words) + ")")
+  return words.length === 0 ? "" : " (" + joinAll(words) + ")";
+}
+
+/** The first `kept` words, or fewer, dropped from the end until they fit after `name` in `room` columns. */
+//@ pure
+export function tailFor(name: string, words: string[], room: number, kept: number): string {
+  //@ type kept nat
+  //@ decreases kept
+  if (kept === 0) return "";
+  return name.length + wordsIn(words.slice(0, kept)).length <= room ? wordsIn(words.slice(0, kept)) : tailFor(name, words, room, kept - 1);
+}
+
+/** A label: its name, and the words after it. */
+export interface LabelText { head: string; tail: string }
+
+/**
+ * The label of the station the run is at, `room` columns from its column to the edge: its short name, then as many of
+ * the checklist's words as fit, dropped from the end. When even the name doesn't fit, it is cut, ending in an ellipsis.
+ */
+//@ pure
+export function labelFor(name: string, words: string[], room: number, ascii: boolean): LabelText {
+  //@ requires room >= 1
+  // The label fits from its station's column to the edge
+  //@ ensures \result.head.length + \result.tail.length <= room
+  // The label starts with the station's whole short name when it fits, and words follow only then
+  //@ ensures name.length <= room ==> \result.head === name
+  //@ ensures name.length > room ==> \result.tail === "" && \result.head === name.slice(0, room - 1) + cutMark(ascii)
+  // The words after the name are the checklist's first words for the station, as many as fit, in parentheses
+  //@ ensures name.length <= room ==> exists(m: nat, m <= words.length && \result.tail === wordsIn(words.slice(0, m)) && (m === words.length || name.length + wordsIn(words.slice(0, m + 1)).length > room))
+  return name.length > room ? { head: name.slice(0, room - 1) + cutMark(ascii), tail: "" } : { head: name, tail: tailFor(name, words, room, words.length) };
+}
+
 /** Piece `i` of `pieces`, and an empty piece past its end. The contracts read the slots with it. */
 //@ pure
 export function pieceAt(pieces: CompactPiece[], i: number): CompactPiece {
-  //@ type i nat
-  return i < pieces.length ? pieces[i]! : { row: 0, col: 0, text: "", tone: "plain" };
+  // Note: the piece at i, and an empty one outside the array.
+  //@ ensures i >= 0 && i < pieces.length ==> \result === pieces[i]
+  //@ ensures !(i >= 0 && i < pieces.length) ==> \result.text === ""
+  return i >= 0 && i < pieces.length ? pieces[i]! : { row: 0, col: 0, text: "", tone: "plain" };
 }
 
 /** Ten columns of the line between two stations, solid once the next is reached and dotted before: the middle of a gap is its first columns. */
@@ -49,6 +112,8 @@ export function gapColumn(k: number, slot: number, pitch: number): number {
 /** Status `k` of `statuses`, and to do past its end. */
 //@ pure
 export function statusAt(statuses: ("done" | "now" | "to-do" | "stopped")[], k: number): "done" | "now" | "to-do" | "stopped" {
+  // Note: the status at k, and to do outside the array.
+  //@ ensures \result === (k >= 0 && k < statuses.length ? statuses[k] : "to-do")
   return k >= 0 && k < statuses.length ? statuses[k]! : "to-do";
 }
 
@@ -62,6 +127,8 @@ export function pickStatus(statuses: ("done" | "now" | "to-do" | "stopped")[], k
 /** The checklist's words for station `k` of eight, read at a literal index, and none past the eighth. */
 //@ pure
 export function pickWords(words: string[][], k: number): string[] {
+  // Note: the words at k, for each of the eight.
+  //@ ensures words.length === 8 && k >= 0 && k < 8 ==> \result === words[k]
   if (words.length !== 8) return [];
   return k === 0 ? words[0]! : k === 1 ? words[1]! : k === 2 ? words[2]! : k === 3 ? words[3]! : k === 4 ? words[4]! : k === 5 ? words[5]! : k === 6 ? words[6]! : k === 7 ? words[7]! : [];
 }
@@ -99,29 +166,33 @@ export function gapPiece(statuses: ("done" | "now" | "to-do" | "stopped")[], k: 
 /** Redone count `k` of `counts`, and 0 past its end. */
 //@ pure
 export function countAt(counts: number[], k: number): number {
-  //@ type k nat
-  return k < counts.length ? counts[k]! : 0;
+  // Note: the count at k, and 0 outside the array.
+  //@ ensures \result === (k >= 0 && k < counts.length ? counts[k] : 0)
+  return k >= 0 && k < counts.length ? counts[k]! : 0;
 }
 
 /** Text `k` of `texts`, and "" past its end. */
 //@ pure
 export function stringAt(texts: string[], k: number): string {
-  //@ type k nat
-  return k < texts.length ? texts[k]! : "";
+  // Note: the text at k, and "" outside the array.
+  //@ ensures \result === (k >= 0 && k < texts.length ? texts[k] : "")
+  return k >= 0 && k < texts.length ? texts[k]! : "";
 }
 
 /** Flag `k` of `flags`, and false past its end. */
 //@ pure
 export function flagAt(flags: boolean[], k: number): boolean {
-  //@ type k nat
-  return k < flags.length ? flags[k]! : false;
+  // Note: the flag at k, and false outside the array.
+  //@ ensures \result === (k >= 0 && k < flags.length ? flags[k] : false)
+  return k >= 0 && k < flags.length ? flags[k]! : false;
 }
 
 /** Hook row `k` of `rows`, and -1 past its end. */
 //@ pure
 export function hookRowAt(rows: number[], k: number): number {
-  //@ type k nat
-  return k < rows.length ? rows[k]! : -1;
+  // Note: the row at k, and -1 outside the array.
+  //@ ensures \result === (k >= 0 && k < rows.length ? rows[k] : -1)
+  return k >= 0 && k < rows.length ? rows[k]! : -1;
 }
 
 /** Station `k`'s hook text: ↩× and its count, or nothing when it has no hook. */
@@ -143,7 +214,7 @@ export function hookPiece(rows: number[], countTexts: string[], chosen: boolean[
   const row = height - 1 - hookRowAt(rows, k);
   const text = hookText(rows, countTexts, k, ascii);
   const framed = !colour && flagAt(chosen, k) && hookRowAt(rows, k) >= 0;
-  if (slot === 0) return { row: row, col: x - 1, text: framed ? "[" : "", tone: "plain" };
+  if (slot === 0) return { row: row, col: 1 + pitch * k, text: framed ? "[" : "", tone: "plain" };
   if (slot === 1) return { row: row, col: x, text: text, tone: flagAt(chosen, k) ? "selected" : "done" };
   return { row: row, col: x + text.length, text: framed ? "]" : "", tone: "plain" };
 }
@@ -203,6 +274,29 @@ export function compactDrawing(statuses: ("done" | "now" | "to-do" | "stopped")[
   //@ ensures colour ==> pieceAt(\result.line, 0).text === "" && pieceAt(\result.line, 30).text === ""
   //@ ensures colour ==> forall(k: nat, k < 7 ==> pieceAt(\result.line, 2 + 4 * k).text === lineGlyph(statusAt(statuses, k + 1) !== "to-do", ascii) && pieceAt(\result.line, 4 + 4 * k).text === (pitchFor(width) >= 3 ? lineGlyph(statusAt(statuses, k + 1) !== "to-do", ascii) : ""))
   //@ ensures colour ==> forall(k: nat, k < 8 ==> pieceAt(\result.hooks, 3 * k).text === "" && pieceAt(\result.hooks, 3 * k + 2).text === "")
+  // Note: what follows pins every slot's text, tone, row and column, from the rules' contracts alone.
+  //@ ensures \result.hookRows === hookRowCount(hookRows(redone, redoneTexts, pitchFor(width), width))
+  //@ ensures pieceAt(\result.line, 0).text === (!colour && selected === 0 ? "[" : "") && pieceAt(\result.line, 0).tone === "plain"
+  //@ ensures pieceAt(\result.line, 30).text === (!colour && selected === 7 ? "]" : "") && pieceAt(\result.line, 30).tone === "plain"
+  //@ ensures forall(k: nat, k < 8 ==> pieceAt(\result.line, 1 + 4 * k).tone === (selected === k ? "selected" : statusAt(statuses, k)))
+  //@ ensures forall(k: nat, k < 7 ==> pieceAt(\result.line, 2 + 4 * k).text === (!colour && selected === k ? "]" : !colour && pitchFor(width) < 3 && selected === k + 1 ? "[" : lineGlyph(statusAt(statuses, k + 1) !== "to-do", ascii)))
+  //@ ensures forall(k: nat, k < 7 ==> pieceAt(\result.line, 3 + 4 * k).text === (pitchFor(width) >= 3 ? lineRun(statusAt(statuses, k + 1) !== "to-do", ascii).slice(0, pitchFor(width) - 3) : ""))
+  //@ ensures forall(k: nat, k < 7 ==> pieceAt(\result.line, 4 + 4 * k).text === (pitchFor(width) < 3 ? "" : !colour && selected === k + 1 ? "[" : lineGlyph(statusAt(statuses, k + 1) !== "to-do", ascii)))
+  //@ ensures forall(k: nat, k < 7 ==> pieceAt(\result.line, 2 + 4 * k).tone === (pieceAt(\result.line, 2 + 4 * k).text === "[" || pieceAt(\result.line, 2 + 4 * k).text === "]" ? "plain" : statusAt(statuses, k + 1) !== "to-do" ? "done" : "muted"))
+  //@ ensures forall(k: nat, k < 7 ==> pieceAt(\result.line, 3 + 4 * k).tone === (statusAt(statuses, k + 1) !== "to-do" ? "done" : "muted"))
+  //@ ensures forall(k: nat, k < 7 ==> pieceAt(\result.line, 4 + 4 * k).tone === (pieceAt(\result.line, 4 + 4 * k).text === "[" ? "plain" : statusAt(statuses, k + 1) !== "to-do" ? "done" : "muted"))
+  //@ ensures forall(k: nat, k < 8 && pieceAt(\result.hooks, 3 * k + 1).text !== "" ==> pieceAt(\result.hooks, 3 * k + 1).row === \result.hookRows - 1 - hookRowAt(hookRows(redone, redoneTexts, pitchFor(width), width), k))
+  //@ ensures forall(k: nat, k < 8 ==> pieceAt(\result.hooks, 3 * k + 2).col === 2 + pitchFor(width) * k + pieceAt(\result.hooks, 3 * k + 1).text.length)
+  //@ ensures forall(k: nat, k < 8 ==> pieceAt(\result.hooks, 3 * k).text === (!colour && flagAt(chosen, k) && pieceAt(\result.hooks, 3 * k + 1).text !== "" ? "[" : "") && pieceAt(\result.hooks, 3 * k + 2).text === (!colour && flagAt(chosen, k) && pieceAt(\result.hooks, 3 * k + 1).text !== "" ? "]" : ""))
+  //@ ensures forall(k: nat, k < 8 ==> pieceAt(\result.hooks, 3 * k).tone === "plain" && pieceAt(\result.hooks, 3 * k + 2).tone === "plain" && pieceAt(\result.hooks, 3 * k + 1).tone === (flagAt(chosen, k) ? "selected" : "done"))
+  //@ ensures pieceAt(\result.label, 0).text === labelFor(milestoneShortName(runStation(statuses)), pickWords(words, runStation(statuses)), width - (2 + pitchFor(width) * runStation(statuses)), ascii).head
+  //@ ensures pieceAt(\result.label, 1).text === labelFor(milestoneShortName(runStation(statuses)), pickWords(words, runStation(statuses)), width - (2 + pitchFor(width) * runStation(statuses)), ascii).tail
+  //@ ensures pieceAt(\result.label, 0).tone === (statusAt(statuses, runStation(statuses)) === "now" ? "strong" : statusAt(statuses, runStation(statuses)) === "to-do" ? "muted" : "plain")
+  //@ ensures pieceAt(\result.label, 1).tone === (statusAt(statuses, runStation(statuses)) === "to-do" ? "muted" : statusAt(statuses, runStation(statuses)))
+  //@ ensures pieceAt(\result.stages, 0).text === (stagesShown(pitchFor(width), width, stageOf(runStation(statuses))).plan ? "Plan" : "") && pieceAt(\result.stages, 0).col === 2
+  //@ ensures pieceAt(\result.stages, 1).text === (stagesShown(pitchFor(width), width, stageOf(runStation(statuses))).prove ? "Prove" : "") && pieceAt(\result.stages, 1).col === 2 + pitchFor(width) * 5
+  //@ ensures pieceAt(\result.stages, 2).text === (stagesShown(pitchFor(width), width, stageOf(runStation(statuses))).ship ? "Ship" : "") && pieceAt(\result.stages, 2).col === 2 + pitchFor(width) * 7
+  //@ ensures forall(i: nat, i < 3 ==> pieceAt(\result.stages, i).tone === (isRunAt(statusAt(statuses, runStation(statuses))) && stageOf(runStation(statuses)) === i ? "strong" : "muted"))
   const pitch = pitchFor(width);
   const rows = hookRows(redone, redoneTexts, pitch, width);
   const height = hookRowCount(rows);
@@ -247,74 +341,4 @@ export function compactDrawing(statuses: ("done" | "now" | "to-do" | "stopped")[
     hookPiece(rows, redoneTexts, chosen, 7, 0, height, pitch, ascii, colour), hookPiece(rows, redoneTexts, chosen, 7, 1, height, pitch, ascii, colour), hookPiece(rows, redoneTexts, chosen, 7, 2, height, pitch, ascii, colour),
   ];
   return { rows: height + 3, hookRows: height, line: line, label: labelPieces, stages: stages, hooks: hooks };
-}
-
-// The proof tests of the compact line live here, beside the helpers the drawing's contract names, which lsc carries
-// only within this file. Each returns one value of state A of the design, the reviewers on their second try after one
-// move back to the contracts, so compact.test.ts can refute its wrong twin through this contract alone.
-
-// pdd_spot: At 40 columns the reviewers' mark, the third, stands at column 10: the gap is 4.
-//@ ensures \result === 10
-export function spotReviewersMarkColumn(): number {
-  return pieceAt(compactDrawing(["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"], [0, 1, 0, 0, 0, 0, 0, 0], ["0", "1", "0", "0", "0", "0", "0", "0"], [["done"], ["done", "redone ×1"], ["now", "try 2 of 5"], ["to do"], ["to do"], ["to do"], ["to do"], ["to do"]], 2, [false, false, false, false, false, false, false, false], 40, false, true).line, 9).col;
-}
-
-// pdd_spot: The reviewers' mark says they are under way.
-//@ ensures \result === "●"
-export function spotReviewersMarkText(): string {
-  return pieceAt(compactDrawing(["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"], [0, 1, 0, 0, 0, 0, 0, 0], ["0", "1", "0", "0", "0", "0", "0", "0"], [["done"], ["done", "redone ×1"], ["now", "try 2 of 5"], ["to do"], ["to do"], ["to do"], ["to do"], ["to do"]], 2, [false, false, false, false, false, false, false, false], 40, false, true).line, 9).text;
-}
-
-// pdd_spot: At 20 columns the gap is 2, so ship's mark stands at column 16.
-//@ ensures \result === 16
-export function spotShipColumnNarrowest(): number {
-  return pieceAt(compactDrawing(["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"], [0, 1, 0, 0, 0, 0, 0, 0], ["0", "1", "0", "0", "0", "0", "0", "0"], [["done"], ["done", "redone ×1"], ["now", "try 2 of 5"], ["to do"], ["to do"], ["to do"], ["to do"], ["to do"]], 2, [false, false, false, false, false, false, false, false], 20, false, true).line, 29).col;
-}
-
-// pdd_spot: The contracts, moved back to once, have the hook ↩×1.
-//@ ensures \result === "↩×1"
-export function spotContractsHookText(): string {
-  return pieceAt(compactDrawing(["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"], [0, 1, 0, 0, 0, 0, 0, 0], ["0", "1", "0", "0", "0", "0", "0", "0"], [["done"], ["done", "redone ×1"], ["now", "try 2 of 5"], ["to do"], ["to do"], ["to do"], ["to do"], ["to do"]], 2, [false, false, false, false, false, false, false, false], 40, false, true).hooks, 4).text;
-}
-
-// pdd_spot: The contracts' hook stands at their column, 6.
-//@ ensures \result === 6
-export function spotContractsHookColumn(): number {
-  return pieceAt(compactDrawing(["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"], [0, 1, 0, 0, 0, 0, 0, 0], ["0", "1", "0", "0", "0", "0", "0", "0"], [["done"], ["done", "redone ×1"], ["now", "try 2 of 5"], ["to do"], ["to do"], ["to do"], ["to do"], ["to do"]], 2, [false, false, false, false, false, false, false, false], 40, false, true).hooks, 4).col;
-}
-
-// pdd_spot: No move went back to intent, so it has no hook.
-//@ ensures \result === ""
-export function spotIntentHookText(): string {
-  return pieceAt(compactDrawing(["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"], [0, 1, 0, 0, 0, 0, 0, 0], ["0", "1", "0", "0", "0", "0", "0", "0"], [["done"], ["done", "redone ×1"], ["now", "try 2 of 5"], ["to do"], ["to do"], ["to do"], ["to do"], ["to do"]], 2, [false, false, false, false, false, false, false, false], 40, false, true).hooks, 1).text;
-}
-
-// pdd_spot: The label starts at the column of the reviewers, the run's station, 10.
-//@ ensures \result === 10
-export function spotLabelColumn(): number {
-  return pieceAt(compactDrawing(["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"], [0, 1, 0, 0, 0, 0, 0, 0], ["0", "1", "0", "0", "0", "0", "0", "0"], [["done"], ["done", "redone ×1"], ["now", "try 2 of 5"], ["to do"], ["to do"], ["to do"], ["to do"], ["to do"]], 2, [false, false, false, false, false, false, false, false], 40, false, true).label, 0).col;
-}
-
-// pdd_spot: The label names the reviewers.
-//@ ensures \result === "reviewers"
-export function spotLabelName(): string {
-  return pieceAt(compactDrawing(["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"], [0, 1, 0, 0, 0, 0, 0, 0], ["0", "1", "0", "0", "0", "0", "0", "0"], [["done"], ["done", "redone ×1"], ["now", "try 2 of 5"], ["to do"], ["to do"], ["to do"], ["to do"], ["to do"]], 2, [false, false, false, false, false, false, false, false], 40, false, true).label, 0).text;
-}
-
-// pdd_spot: With the reviewers selected, their mark is in the selected tone.
-//@ ensures \result === "selected"
-export function spotSelectedTone(): string {
-  return pieceAt(compactDrawing(["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"], [0, 1, 0, 0, 0, 0, 0, 0], ["0", "1", "0", "0", "0", "0", "0", "0"], [["done"], ["done", "redone ×1"], ["now", "try 2 of 5"], ["to do"], ["to do"], ["to do"], ["to do"], ["to do"]], 2, [false, false, false, false, false, false, false, false], 40, false, true).line, 9).tone;
-}
-
-// pdd_spot: The contracts' mark keeps its own tone, done.
-//@ ensures \result === "done"
-export function spotUnselectedTone(): string {
-  return pieceAt(compactDrawing(["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"], [0, 1, 0, 0, 0, 0, 0, 0], ["0", "1", "0", "0", "0", "0", "0", "0"], [["done"], ["done", "redone ×1"], ["now", "try 2 of 5"], ["to do"], ["to do"], ["to do"], ["to do"], ["to do"]], 2, [false, false, false, false, false, false, false, false], 40, false, true).line, 5).tone;
-}
-
-// pdd_spot: With colour, intent selected shows no bracket before its mark.
-//@ ensures \result === ""
-export function spotNoBracketWithColour(): string {
-  return pieceAt(compactDrawing(["done", "done", "now", "to-do", "to-do", "to-do", "to-do", "to-do"], [0, 1, 0, 0, 0, 0, 0, 0], ["0", "1", "0", "0", "0", "0", "0", "0"], [["done"], ["done", "redone ×1"], ["now", "try 2 of 5"], ["to do"], ["to do"], ["to do"], ["to do"], ["to do"]], 0, [false, false, false, false, false, false, false, false], 40, false, true).line, 0).text;
 }

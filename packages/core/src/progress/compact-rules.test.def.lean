@@ -60,17 +60,6 @@ method spotNoHook  returns (res : Array Int)
   do
     return Pure.spotNoHook
 
-method spotLabelName  returns (res : String)
-  ensures ensures_1: (res = "reviewers" : Prop)
-  do
-    return Pure.spotLabelName
-
-method spotLabelCut  returns (res : LabelText)
-  ensures ensures_1: ((res.head).length = 6 : Prop)
-  ensures ensures_2: (res.tail = "" : Prop)
-  do
-    return Pure.spotLabelCut
-
 method spotStagesProve  returns (res : StagesShown)
   ensures ensures_1: (res.plan : Prop)
   ensures ensures_2: (res.prove : Prop)

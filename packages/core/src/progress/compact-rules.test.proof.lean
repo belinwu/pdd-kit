@@ -101,23 +101,6 @@ prove_correct spotNoHook by
         | (constructor <;> omega)
         | (refine ⟨hs, ?_, ?_⟩ <;> omega))
 
-prove_correct spotLabelName by
-  velvet_vcgen [spotLabelName] with (expose_names; try finish)
-  all_goals (
-    simp only [Pure.spotLabelName]
-    have h := labelFor_spec "reviewers" #["now", "try 2 of 5"] 15 false (by decide)
-    have l : ("reviewers" : String).length = 9 := by decide
-    exact h.2.1 (by rw [l]; decide))
-
-prove_correct spotLabelCut by
-  velvet_vcgen [spotLabelCut] with (expose_names; try finish)
-  all_goals (
-    simp only [Pure.spotLabelCut]
-    have h := labelFor_spec "security" #["now"] 6 false (by decide)
-    have l : ("security" : String).length = 8 := by decide
-    have := h.2.2 (by rw [l]; decide)
-    first | exact this.1 | (exact_mod_cast this.2) | omega)
-
 prove_correct spotStagesProve by
   velvet_vcgen [spotStagesProve] with (expose_names; try finish)
   all_goals (

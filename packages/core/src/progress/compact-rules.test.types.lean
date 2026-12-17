@@ -3,11 +3,6 @@
 -/
 import LemmaScript
 
-structure LabelText where
-  head : String
-  tail : String
-deriving Repr, Inhabited, DecidableEq
-
 structure StagesShown where
   plan : Bool
   prove : Bool
@@ -25,9 +20,6 @@ opaque runStation (statuses : Array String) : Int
 
 opaque hookRows (counts : Array Int) (texts : Array String) (pitch : Int) (width : Int) : Array Int
 @[grind] axiom hookRows_spec (counts : Array Int) (texts : Array String) (pitch : Int) (width : Int) : (counts.size = texts.size) → ((hookRows counts texts pitch width).size = counts.size) ∧ (∀ i : Nat, i < counts.size → ((hookRows counts texts pitch width)[i]! ≥ 0 ↔ counts[i]! > 0 ∧ 2 + pitch * i + 3 + (texts[i]!).length < width)) ∧ (∀ i : Nat, i < counts.size → (hookRows counts texts pitch width)[i]! ≥ -1 ∧ (hookRows counts texts pitch width)[i]! ≤ i) ∧ (∀ a : Nat, ∀ b : Nat, a < b → b < counts.size → (hookRows counts texts pitch width)[a]! ≥ 0 → (hookRows counts texts pitch width)[a]! = (hookRows counts texts pitch width)[b]! → 2 + pitch * a + 3 + (texts[a]!).length < 2 + pitch * b - 1) ∧ (∀ b : Nat, ∀ r : Nat, b < counts.size → r < (hookRows counts texts pitch width)[b]! → ∃ a : Nat, a < b ∧ (hookRows counts texts pitch width)[a]! = r ∧ 2 + pitch * a + 3 + (texts[a]!).length ≥ 2 + pitch * b - 1)
-
-opaque labelFor (name : String) (words : Array String) (room : Int) (ascii : Bool) : LabelText
-@[grind] axiom labelFor_spec (name : String) (words : Array String) (room : Int) (ascii : Bool) : (room ≥ 1) → (((labelFor name words room ascii).head).length + ((labelFor name words room ascii).tail).length ≤ room) ∧ (name.length ≤ room → (labelFor name words room ascii).head = name) ∧ (name.length > room → (labelFor name words room ascii).tail = "" ∧ ((labelFor name words room ascii).head).length = room)
 
 opaque stagesShown (pitch : Int) (width : Int) (runStage : Int) : StagesShown
 @[grind] axiom stagesShown_spec (pitch : Int) (width : Int) (runStage : Int) : (pitch ≥ 2) → ((stagesShown pitch width runStage).plan → 6 ≤ width) ∧ ((stagesShown pitch width runStage).prove → 5 * pitch + 7 ≤ width) ∧ ((stagesShown pitch width runStage).ship → 7 * pitch + 6 ≤ width) ∧ ((stagesShown pitch width runStage).prove → (stagesShown pitch width runStage).ship → 5 * pitch + 8 ≤ 7 * pitch + 2) ∧ (runStage = 0 → ((stagesShown pitch width runStage).plan ↔ 6 ≤ width)) ∧ (runStage = 1 → ((stagesShown pitch width runStage).prove ↔ 5 * pitch + 7 ≤ width)) ∧ (runStage = 2 → ((stagesShown pitch width runStage).ship ↔ 7 * pitch + 6 ≤ width)) ∧ (runStage ≠ 0 → ((stagesShown pitch width runStage).plan ↔ 6 ≤ width)) ∧ (runStage = 0 → ((stagesShown pitch width runStage).prove ↔ 5 * pitch + 7 ≤ width)) ∧ (runStage = 2 → ((stagesShown pitch width runStage).prove ↔ 5 * pitch + 7 ≤ width ∧ (¬((stagesShown pitch width runStage).ship) ∨ 5 * pitch + 8 ≤ 7 * pitch + 2))) ∧ (runStage ≠ 2 → ((stagesShown pitch width runStage).ship ↔ 7 * pitch + 6 ≤ width ∧ (¬((stagesShown pitch width runStage).prove) ∨ 5 * pitch + 8 ≤ 7 * pitch + 2)))
@@ -66,12 +58,6 @@ def spotHooksStack  : Array Int :=
 
 def spotNoHook  : Array Int :=
   hookRows #[0, 2] #["0", "2"] 4 40
-
-def spotLabelName  : String :=
-  (labelFor "reviewers" #["now", "try 2 of 5"] 15 false).head
-
-def spotLabelCut  : LabelText :=
-  labelFor "security" #["now"] 6 false
 
 def spotStagesProve  : StagesShown :=
   stagesShown 2 20 1

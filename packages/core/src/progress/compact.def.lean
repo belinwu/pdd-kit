@@ -3,10 +3,44 @@
   Do not edit — re-run `lsc gen` to regenerate.
 -/
 import «compact.spec»
+import LemmaScript.JSString
 
 set_option velvet.semantics.termination "total"
 
-method pieceAt (pieces : Array CompactPiece) (i : Nat) returns (res : CompactPiece)
+method cutMark (ascii : Bool) returns (res : String)
+  ensures ensures_1: (res = (if ascii then "." else "…") : Prop)
+  ensures ensures_2: (res.length = 1 : Prop)
+  do
+    return Pure.cutMark ascii
+
+method joinAll (words : Array String) returns (res : String)
+  ensures ensures_1: (words.size = 0 → res = "" : Prop)
+  ensures ensures_2: (words.size = 1 → res = words[0]! : Prop)
+  ensures ensures_3: (words.size ≥ 2 → res = Pure.joinAll (words.extract 0 (words.size - 1)) ++ ", " ++ words[words.size - 1]! : Prop)
+  do
+    return Pure.joinAll words
+
+method wordsIn (words : Array String) returns (res : String)
+  ensures ensures_1: (res = (if words.size = 0 then "" else " (" ++ Pure.joinAll words ++ ")") : Prop)
+  do
+    return Pure.wordsIn words
+
+method tailFor (name : String) (words : Array String) (room : Int) (kept : Nat) returns (res : String)
+  do
+    return Pure.tailFor name words room kept
+
+method labelFor (name : String) (words : Array String) (room : Int) (ascii : Bool) returns (res : LabelText)
+  requires require_1: (room ≥ 1 : Prop)
+  ensures ensures_1: ((res.head).length + (res.tail).length ≤ room : Prop)
+  ensures ensures_2: (name.length ≤ room → res.head = name : Prop)
+  ensures ensures_3: (name.length > room → res.tail = "" ∧ res.head = JSString.slice name 0 (room - 1) ++ Pure.cutMark ascii : Prop)
+  ensures ensures_4: (name.length ≤ room → ∃ m : Nat, m ≤ words.size ∧ res.tail = Pure.wordsIn (words.extract 0 m) ∧ (m = words.size ∨ name.length + (Pure.wordsIn (words.extract 0 (m + 1))).length > room) : Prop)
+  do
+    return Pure.labelFor name words room ascii
+
+method pieceAt (pieces : Array CompactPiece) (i : Int) returns (res : CompactPiece)
+  ensures ensures_1: (i ≥ 0 → i < pieces.size → res = pieces[i.toNat]! : Prop)
+  ensures ensures_2: (¬(i ≥ 0 ∧ i < pieces.size) → res.text = "" : Prop)
   do
     return Pure.pieceAt pieces i
 
@@ -21,6 +55,7 @@ method gapColumn (k : Int) (slot : Int) (pitch : Int) returns (res : Int)
     return Pure.gapColumn k slot pitch
 
 method statusAt (statuses : Array String) (k : Int) returns (res : String)
+  ensures ensures_1: (res = (if k ≥ 0 ∧ k < statuses.size then statuses[k.toNat]! else "to-do") : Prop)
   do
     return Pure.statusAt statuses k
 
@@ -29,6 +64,7 @@ method pickStatus (statuses : Array String) (k : Int) returns (res : String)
     return Pure.pickStatus statuses k
 
 method pickWords (words : Array (Array String)) (k : Int) returns (res : Array String)
+  ensures ensures_1: (words.size = 8 → k ≥ 0 → k < 8 → res = words[k.toNat]! : Prop)
   do
     return Pure.pickWords words k
 
@@ -40,19 +76,23 @@ method gapPiece (statuses : Array String) (k : Nat) (slot : Int) (row : Int) (pi
   do
     return Pure.gapPiece statuses k slot row pitch selected ascii colour
 
-method countAt (counts : Array Int) (k : Nat) returns (res : Int)
+method countAt (counts : Array Int) (k : Int) returns (res : Int)
+  ensures ensures_1: (res = (if k ≥ 0 ∧ k < counts.size then counts[k.toNat]! else 0) : Prop)
   do
     return Pure.countAt counts k
 
-method stringAt (texts : Array String) (k : Nat) returns (res : String)
+method stringAt (texts : Array String) (k : Int) returns (res : String)
+  ensures ensures_1: (res = (if k ≥ 0 ∧ k < texts.size then texts[k.toNat]! else "") : Prop)
   do
     return Pure.stringAt texts k
 
-method flagAt (flags : Array Bool) (k : Nat) returns (res : Bool)
+method flagAt (flags : Array Bool) (k : Int) returns (res : Bool)
+  ensures ensures_1: (res = (if k ≥ 0 ∧ k < flags.size then flags[k.toNat]! else false) : Prop)
   do
     return Pure.flagAt flags k
 
-method hookRowAt (rows : Array Int) (k : Nat) returns (res : Int)
+method hookRowAt (rows : Array Int) (k : Int) returns (res : Int)
+  ensures ensures_1: (res = (if k ≥ 0 ∧ k < rows.size then rows[k.toNat]! else -1) : Prop)
   do
     return Pure.hookRowAt rows k
 
@@ -114,60 +154,32 @@ method compactDrawing (statuses : Array String) (redone : Array Int) (redoneText
   ensures ensures_36: (colour → (Pure.pieceAt res.line 0).text = "" ∧ (Pure.pieceAt res.line 30).text = "" : Prop)
   ensures ensures_37: (colour → ∀ k : Nat, k < 7 → (Pure.pieceAt res.line (2 + 4 * k)).text = lineGlyph (Pure.statusAt statuses (k + 1) ≠ "to-do") ascii ∧ (Pure.pieceAt res.line (4 + 4 * k)).text = (if pitchFor width ≥ 3 then lineGlyph (Pure.statusAt statuses (k + 1) ≠ "to-do") ascii else "") : Prop)
   ensures ensures_38: (colour → ∀ k : Nat, k < 8 → (Pure.pieceAt res.hooks (3 * k)).text = "" ∧ (Pure.pieceAt res.hooks (3 * k + 2)).text = "" : Prop)
+  ensures ensures_39: (res.hookRows = hookRowCount (hookRows redone redoneTexts (pitchFor width) width) : Prop)
+  ensures ensures_40: ((Pure.pieceAt res.line 0).text = (if ¬(colour) ∧ selected = 0 then "[" else "") : Prop)
+  ensures ensures_41: ((Pure.pieceAt res.line 0).tone = "plain" : Prop)
+  ensures ensures_42: ((Pure.pieceAt res.line 30).text = (if ¬(colour) ∧ selected = 7 then "]" else "") : Prop)
+  ensures ensures_43: ((Pure.pieceAt res.line 30).tone = "plain" : Prop)
+  ensures ensures_44: (∀ k : Nat, k < 8 → (Pure.pieceAt res.line (1 + 4 * k)).tone = (if selected = k then "selected" else Pure.statusAt statuses k) : Prop)
+  ensures ensures_45: (∀ k : Nat, k < 7 → (Pure.pieceAt res.line (2 + 4 * k)).text = (if ¬(colour) ∧ selected = k then "]" else if ¬(colour) ∧ pitchFor width < 3 ∧ selected = k + 1 then "[" else lineGlyph (Pure.statusAt statuses (k + 1) ≠ "to-do") ascii) : Prop)
+  ensures ensures_46: (∀ k : Nat, k < 7 → (Pure.pieceAt res.line (3 + 4 * k)).text = (if pitchFor width ≥ 3 then JSString.slice (Pure.lineRun (Pure.statusAt statuses (k + 1) ≠ "to-do") ascii) 0 (pitchFor width - 3) else "") : Prop)
+  ensures ensures_47: (∀ k : Nat, k < 7 → (Pure.pieceAt res.line (4 + 4 * k)).text = (if pitchFor width < 3 then "" else if ¬(colour) ∧ selected = k + 1 then "[" else lineGlyph (Pure.statusAt statuses (k + 1) ≠ "to-do") ascii) : Prop)
+  ensures ensures_48: (∀ k : Nat, k < 7 → (Pure.pieceAt res.line (2 + 4 * k)).tone = (if (Pure.pieceAt res.line (2 + 4 * k)).text = "[" ∨ (Pure.pieceAt res.line (2 + 4 * k)).text = "]" then "plain" else if Pure.statusAt statuses (k + 1) ≠ "to-do" then "done" else "muted") : Prop)
+  ensures ensures_49: (∀ k : Nat, k < 7 → (Pure.pieceAt res.line (3 + 4 * k)).tone = (if Pure.statusAt statuses (k + 1) ≠ "to-do" then "done" else "muted") : Prop)
+  ensures ensures_50: (∀ k : Nat, k < 7 → (Pure.pieceAt res.line (4 + 4 * k)).tone = (if (Pure.pieceAt res.line (4 + 4 * k)).text = "[" then "plain" else if Pure.statusAt statuses (k + 1) ≠ "to-do" then "done" else "muted") : Prop)
+  ensures ensures_51: (∀ k : Nat, k < 8 → (Pure.pieceAt res.hooks (3 * k + 1)).text ≠ "" → (Pure.pieceAt res.hooks (3 * k + 1)).row = res.hookRows - 1 - Pure.hookRowAt (hookRows redone redoneTexts (pitchFor width) width) k : Prop)
+  ensures ensures_52: (∀ k : Nat, k < 8 → (Pure.pieceAt res.hooks (3 * k + 2)).col = 2 + pitchFor width * k + ((Pure.pieceAt res.hooks (3 * k + 1)).text).length : Prop)
+  ensures ensures_53: (∀ k : Nat, k < 8 → (Pure.pieceAt res.hooks (3 * k)).text = (if ¬(colour) ∧ Pure.flagAt chosen k ∧ (Pure.pieceAt res.hooks (3 * k + 1)).text ≠ "" then "[" else "") ∧ (Pure.pieceAt res.hooks (3 * k + 2)).text = (if ¬(colour) ∧ Pure.flagAt chosen k ∧ (Pure.pieceAt res.hooks (3 * k + 1)).text ≠ "" then "]" else "") : Prop)
+  ensures ensures_54: (∀ k : Nat, k < 8 → (Pure.pieceAt res.hooks (3 * k)).tone = "plain" ∧ (Pure.pieceAt res.hooks (3 * k + 2)).tone = "plain" ∧ (Pure.pieceAt res.hooks (3 * k + 1)).tone = (if Pure.flagAt chosen k then "selected" else "done") : Prop)
+  ensures ensures_55: ((Pure.pieceAt res.label 0).text = (Pure.labelFor (milestoneShortName (runStation statuses)) (Pure.pickWords words (runStation statuses)) (width - (2 + pitchFor width * runStation statuses)) ascii).head : Prop)
+  ensures ensures_56: ((Pure.pieceAt res.label 1).text = (Pure.labelFor (milestoneShortName (runStation statuses)) (Pure.pickWords words (runStation statuses)) (width - (2 + pitchFor width * runStation statuses)) ascii).tail : Prop)
+  ensures ensures_57: ((Pure.pieceAt res.label 0).tone = (if Pure.statusAt statuses (runStation statuses) = "now" then "strong" else if Pure.statusAt statuses (runStation statuses) = "to-do" then "muted" else "plain") : Prop)
+  ensures ensures_58: ((Pure.pieceAt res.label 1).tone = (if Pure.statusAt statuses (runStation statuses) = "to-do" then "muted" else Pure.statusAt statuses (runStation statuses)) : Prop)
+  ensures ensures_59: ((Pure.pieceAt res.stages 0).text = (if (stagesShown (pitchFor width) width (stageOf (runStation statuses))).plan then "Plan" else "") : Prop)
+  ensures ensures_60: ((Pure.pieceAt res.stages 0).col = 2 : Prop)
+  ensures ensures_61: ((Pure.pieceAt res.stages 1).text = (if (stagesShown (pitchFor width) width (stageOf (runStation statuses))).prove then "Prove" else "") : Prop)
+  ensures ensures_62: ((Pure.pieceAt res.stages 1).col = 2 + pitchFor width * 5 : Prop)
+  ensures ensures_63: ((Pure.pieceAt res.stages 2).text = (if (stagesShown (pitchFor width) width (stageOf (runStation statuses))).ship then "Ship" else "") : Prop)
+  ensures ensures_64: ((Pure.pieceAt res.stages 2).col = 2 + pitchFor width * 7 : Prop)
+  ensures ensures_65: (∀ i : Nat, i < 3 → (Pure.pieceAt res.stages i).tone = (if isRunAt (Pure.statusAt statuses (runStation statuses)) ∧ stageOf (runStation statuses) = i then "strong" else "muted") : Prop)
   do
     return Pure.compactDrawing statuses redone redoneTexts words selected chosen width ascii colour
-
-method spotReviewersMarkColumn  returns (res : Int)
-  ensures ensures_1: (res = 10 : Prop)
-  do
-    return Pure.spotReviewersMarkColumn
-
-method spotReviewersMarkText  returns (res : String)
-  ensures ensures_1: (res = "●" : Prop)
-  do
-    return Pure.spotReviewersMarkText
-
-method spotShipColumnNarrowest  returns (res : Int)
-  ensures ensures_1: (res = 16 : Prop)
-  do
-    return Pure.spotShipColumnNarrowest
-
-method spotContractsHookText  returns (res : String)
-  ensures ensures_1: (res = "↩×1" : Prop)
-  do
-    return Pure.spotContractsHookText
-
-method spotContractsHookColumn  returns (res : Int)
-  ensures ensures_1: (res = 6 : Prop)
-  do
-    return Pure.spotContractsHookColumn
-
-method spotIntentHookText  returns (res : String)
-  ensures ensures_1: (res = "" : Prop)
-  do
-    return Pure.spotIntentHookText
-
-method spotLabelColumn  returns (res : Int)
-  ensures ensures_1: (res = 10 : Prop)
-  do
-    return Pure.spotLabelColumn
-
-method spotLabelName  returns (res : String)
-  ensures ensures_1: (res = "reviewers" : Prop)
-  do
-    return Pure.spotLabelName
-
-method spotSelectedTone  returns (res : String)
-  ensures ensures_1: (res = "selected" : Prop)
-  do
-    return Pure.spotSelectedTone
-
-method spotUnselectedTone  returns (res : String)
-  ensures ensures_1: (res = "done" : Prop)
-  do
-    return Pure.spotUnselectedTone
-
-method spotNoBracketWithColour  returns (res : String)
-  ensures ensures_1: (res = "" : Prop)
-  do
-    return Pure.spotNoBracketWithColour

@@ -101,7 +101,8 @@ lean_lib CommitLinkRules where
 -- src/progress/compact.ts and its tests
 lean_lib Compact where
   srcDir := "src/progress"
-  roots := #[`«compact.types», `«compact.def», `«compact.spec», `«compact.proof», `«compact.test.def»]
+  roots := #[`«compact.types», `«compact.def», `«compact.spec», `«compact.proof», `«compact.test.types», `«compact.test.def»,
+    `«compact.test.proof»]
 
 -- src/progress/compact-rules.ts and its tests
 lean_lib CompactRules where

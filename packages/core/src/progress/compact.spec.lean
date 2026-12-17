@@ -45,6 +45,60 @@ theorem pitch_facts (width : Int) (h : 20 ≤ width) :
   have := pitchFor_spec width
   omega
 
+/-- No words are nothing in parentheses. -/
+theorem wordsIn_none (words : Array String) : Pure.wordsIn (words.extract 0 0) = "" := by
+  unfold Pure.wordsIn; simp
+
+/-- The words tailFor keeps: the first m of the first `kept`, which fit after the name, with m + 1 not fitting unless
+m is all `kept`. -/
+theorem tailFor_spec (name : String) (words : Array String) (room : Int) (hn : (name.length : Int) ≤ room) :
+    ∀ kept : Nat, ∃ m : Nat, m ≤ kept ∧ Pure.tailFor name words room kept = Pure.wordsIn (words.extract 0 m) ∧
+      (name.length : Int) + ((Pure.wordsIn (words.extract 0 m)).length : Int) ≤ room ∧
+      (m = kept ∨ (name.length : Int) + ((Pure.wordsIn (words.extract 0 (m + 1))).length : Int) > room) := by
+  intro kept
+  induction kept with
+  | zero =>
+    refine ⟨0, le_refl _, ?_, ?_, Or.inl rfl⟩
+    · unfold Pure.tailFor Pure.wordsIn; simp
+    · rw [wordsIn_none]; simpa using hn
+  | succ n ih =>
+    unfold Pure.tailFor
+    simp only [Nat.add_one_ne_zero, ↓reduceIte, Nat.add_sub_cancel]
+    split_ifs with hfit
+    · exact ⟨n + 1, le_refl _, rfl, hfit, Or.inl rfl⟩
+    · obtain ⟨m, hm, he, hf, hor⟩ := ih
+      refine ⟨m, by omega, he, hf, Or.inr ?_⟩
+      rcases hor with h | h
+      · subst h; omega
+      · exact h
+
+/-- The label's promises, about the definition the drawing calls. -/
+theorem labelFor_post (name : String) (words : Array String) (room : Int) (ascii : Bool) (h : room ≥ 1) :
+    ((Pure.labelFor name words room ascii).head.length : Int) + ((Pure.labelFor name words room ascii).tail.length : Int) ≤ room ∧
+    ((name.length : Int) ≤ room → (Pure.labelFor name words room ascii).head = name) ∧
+    ((name.length : Int) > room → (Pure.labelFor name words room ascii).tail = "" ∧
+      (Pure.labelFor name words room ascii).head = JSString.slice name 0 (room - 1) ++ Pure.cutMark ascii) ∧
+    ((name.length : Int) ≤ room → ∃ m : Nat, m ≤ words.size ∧ (Pure.labelFor name words room ascii).tail = Pure.wordsIn (words.extract 0 m) ∧
+      (m = words.size ∨ (name.length : Int) + ((Pure.wordsIn (words.extract 0 (m + 1))).length : Int) > room)) := by
+  unfold Pure.labelFor
+  by_cases hc : (name.length : Int) > room
+  · rw [if_pos hc]
+    have hs := slice_prefix_length name (room - 1) (by omega) (by omega)
+    have hm : (Pure.cutMark ascii).length = 1 := by unfold Pure.cutMark; split_ifs <;> decide
+    refine ⟨?_, fun h' => by exfalso; omega, fun _ => ⟨rfl, rfl⟩, fun h' => by exfalso; omega⟩
+    dsimp only
+    simp only [String.length_append, String.length_empty, Nat.cast_add, Nat.cast_zero, hm, Nat.cast_one]
+    omega
+  · rw [if_neg hc]
+    obtain ⟨m, hm, he, hf, hor⟩ := tailFor_spec name words room (by omega) words.size
+    exact ⟨by dsimp only; rw [he]; exact hf, fun _ => rfl, fun h' => absurd h' hc, fun _ => ⟨m, hm, he, hor⟩⟩
+
+/-- For eight statuses, the status read at a literal index is the one statusAt reads. -/
+theorem pick_eq (st : Array String) (k : Int) (h : st.size = 8) (h0 : 0 ≤ k) (h8 : k < 8) :
+    Pure.pickStatus st k = Pure.statusAt st k := by
+  have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 := by omega
+  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [Pure.pickStatus, Pure.statusAt, h]
+
 @[simp] theorem open_length : "[".length = 1 := by decide
 @[simp] theorem close_length : "]".length = 1 := by decide
 
@@ -92,6 +146,36 @@ theorem gap_text1 (hc : c = true) : (Pure.gapPiece st k 1 row p sel a c).text = 
 theorem gap_text3 (hc : c = true) : (Pure.gapPiece st k 3 row p sel a c).text = if 3 ≤ p then lineGlyph (Pure.statusAt st (k + 1) ≠ "to-do") a else "" := by
   simp only [Pure.gapPiece, show (3 : Int) ≠ 1 by decide, show (3 : Int) ≠ 2 by decide, ↓reduceIte, hc]; split_ifs <;> simp_all <;> omega
 
+/-- Each gap slot's text and tone, whatever the selection and colour. -/
+theorem gap_text1_eq : (Pure.gapPiece st k 1 row p sel a c).text =
+    (if ¬c = true ∧ sel = (k : Int) then "]" else if ¬c = true ∧ p < 3 ∧ sel = (k : Int) + 1 then "["
+      else lineGlyph (decide (Pure.statusAt st ((k : Int) + 1) ≠ "to-do")) a) := by
+  simp only [Pure.gapPiece, ↓reduceIte]; split_ifs <;> rfl
+theorem gap_text2_eq : (Pure.gapPiece st k 2 row p sel a c).text =
+    (if p ≥ 3 then JSString.slice (Pure.lineRun (decide (Pure.statusAt st ((k : Int) + 1) ≠ "to-do")) a) 0 (p - 3) else "") := by
+  simp only [Pure.gapPiece, show (2 : Int) ≠ 1 by decide, ↓reduceIte]
+theorem gap_text3_eq : (Pure.gapPiece st k 3 row p sel a c).text =
+    (if p < 3 then "" else if ¬c = true ∧ sel = (k : Int) + 1 then "["
+      else lineGlyph (decide (Pure.statusAt st ((k : Int) + 1) ≠ "to-do")) a) := by
+  simp only [Pure.gapPiece, show (3 : Int) ≠ 1 by decide, show (3 : Int) ≠ 2 by decide, ↓reduceIte]; split_ifs <;> rfl
+theorem glyph_not_bracket (r a : Bool) : ¬(lineGlyph r a = "[" ∨ lineGlyph r a = "]") := by
+  rw [(lineGlyph_spec r a).1]; cases r <;> cases a <;> decide
+theorem gap_tone1_eq : (Pure.gapPiece st k 1 row p sel a c).tone =
+    (if (Pure.gapPiece st k 1 row p sel a c).text = "[" ∨ (Pure.gapPiece st k 1 row p sel a c).text = "]" then "plain"
+      else if Pure.statusAt st ((k : Int) + 1) ≠ "to-do" then "done" else "muted") := by
+  have g := glyph_not_bracket (decide (Pure.statusAt st ((k : Int) + 1) ≠ "to-do")) a
+  simp only [Pure.gapPiece, ↓reduceIte]
+  split_ifs <;> simp_all
+theorem gap_tone2_eq : (Pure.gapPiece st k 2 row p sel a c).tone =
+    (if Pure.statusAt st ((k : Int) + 1) ≠ "to-do" then "done" else "muted") := by
+  simp only [Pure.gapPiece, show (2 : Int) ≠ 1 by decide, ↓reduceIte]
+theorem gap_tone3_eq : (Pure.gapPiece st k 3 row p sel a c).tone =
+    (if (Pure.gapPiece st k 3 row p sel a c).text = "[" then "plain"
+      else if Pure.statusAt st ((k : Int) + 1) ≠ "to-do" then "done" else "muted") := by
+  have g := glyph_not_bracket (decide (Pure.statusAt st ((k : Int) + 1) ≠ "to-do")) a
+  simp only [Pure.gapPiece, show (3 : Int) ≠ 1 by decide, show (3 : Int) ≠ 2 by decide, ↓reduceIte]
+  split_ifs <;> simp_all
+
 end pieces
 
 section hooks
@@ -100,7 +184,7 @@ variable (rows : Array Int) (texts : Array String) (ch : Array Bool) (k : Nat) (
 /-- A station's hook: its three slots share a row, the brackets stand either side of the hook, and only the hook can be selected. -/
 @[simp] theorem hook_row (slot : Int) : (Pure.hookPiece rows texts ch k slot h p a c).row = h - 1 - Pure.hookRowAt rows k := by
   simp only [Pure.hookPiece]; split_ifs <;> rfl
-@[simp] theorem hook_col0 : (Pure.hookPiece rows texts ch k 0 h p a c).col = 2 + p * k - 1 := by simp [Pure.hookPiece]
+@[simp] theorem hook_col0 : (Pure.hookPiece rows texts ch k 0 h p a c).col = 2 + p * k - 1 := by simp [Pure.hookPiece]; try omega
 @[simp] theorem hook_col1 : (Pure.hookPiece rows texts ch k 1 h p a c).col = 2 + p * k := by simp [Pure.hookPiece]
 @[simp] theorem hook_col2 : (Pure.hookPiece rows texts ch k 2 h p a c).col = 2 + p * k + (Pure.hookText rows texts k a).length := by simp [Pure.hookPiece]
 @[simp] theorem hook_text1 : (Pure.hookPiece rows texts ch k 1 h p a c).text = Pure.hookText rows texts k a := by simp [Pure.hookPiece]

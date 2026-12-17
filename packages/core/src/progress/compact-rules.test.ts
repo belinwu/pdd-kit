@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hookRows, labelFor, lineFits, panelDrawing, pitchFor, runStation, stagesShown, type LabelText, type StagesShown } from "./compact-rules.ts";
+import { hookRows, lineFits, panelDrawing, pitchFor, runStation, stagesShown, type StagesShown } from "./compact-rules.ts";
 
 // The contracts of compact-rules.ts name only their parameters, so these spots hold through them alone.
 
@@ -64,18 +64,6 @@ export function spotNoHook(): number[] {
   return hookRows([0, 2], ["0", "2"], 4, 40);
 }
 
-// pdd_spot: A name that fits its room is the label's head, whole.
-//@ ensures \result === "reviewers"
-export function spotLabelName(): string {
-  return labelFor("reviewers", ["now", "try 2 of 5"], 15, false).head;
-}
-
-// pdd_spot: A name longer than its room is cut to the room, and no words follow it.
-//@ ensures \result.head.length === 6 && \result.tail === ""
-export function spotLabelCut(): LabelText {
-  return labelFor("security", ["now"], 6, false);
-}
-
 // pdd_spot: At the narrowest gap, a run in Prove keeps Prove's name, and Ship's is left out.
 //@ ensures \result.plan && \result.prove && !\result.ship
 export function spotStagesProve(): StagesShown {
@@ -128,8 +116,6 @@ test("spotRunFinished", () => assert.equal(spotRunFinished(), 2));
 test("spotRunNotStarted", () => assert.equal(spotRunNotStarted(), 0));
 test("spotHooksStack", () => assert.deepEqual(spotHooksStack(), [0, 1]));
 test("spotNoHook", () => assert.deepEqual(spotNoHook(), [-1, 0]));
-test("spotLabelName", () => assert.equal(spotLabelName(), "reviewers"));
-test("spotLabelCut", () => assert.deepEqual(spotLabelCut(), { head: "secur…", tail: "" }));
 test("spotStagesProve", () => assert.deepEqual(spotStagesProve(), { plan: true, prove: true, ship: false }));
 test("spotStagesShip", () => assert.deepEqual(spotStagesShip(), { plan: true, prove: false, ship: true }));
 test("spotChosenFits", () => assert.equal(spotChosenFits(), "flow"));
@@ -171,13 +157,6 @@ export function refuteHooksStack(): number[] {
 //@ ensures \result.length === 2 && \result[0] === 0
 export function refuteNoHook(): number[] {
   return hookRows([0, 2], ["0", "2"], 4, 40);
-}
-
-// pdd_refute: cut_label_passes_its_room
-//@ skip
-//@ ensures \result.head.length === 7
-export function refuteLabelCut(): LabelText {
-  return labelFor("security", ["now"], 6, false);
 }
 
 // pdd_refute: ship_name_touches_prove

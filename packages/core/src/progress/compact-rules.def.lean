@@ -3,7 +3,6 @@
   Do not edit — re-run `lsc gen` to regenerate.
 -/
 import «compact-rules.spec»
-import LemmaScript.JSString
 
 set_option velvet.semantics.termination "total"
 
@@ -64,12 +63,6 @@ method hookGlyph (ascii : Bool) returns (res : String)
   do
     return Pure.hookGlyph ascii
 
-method cutMark (ascii : Bool) returns (res : String)
-  ensures ensures_1: (res = (if ascii then "." else "…") : Prop)
-  ensures ensures_2: (res.length = 1 : Prop)
-  do
-    return Pure.cutMark ascii
-
 method isRunAt (status : String) returns (res : Bool)
   ensures ensures_1: (res ↔ status = "now" ∨ status = "stopped" : Prop)
   do
@@ -106,38 +99,6 @@ method runStation (statuses : Array String) returns (res : Int)
       j := j + 1
     return last
 
-method wordAt (words : Array String) (k : Nat) returns (res : String)
-  do
-    return Pure.wordAt words k
-
-method joinWords (words : Array String) (count : Nat) returns (res : String)
-  do
-    return Pure.joinWords words count
-
-method wordsAfter (words : Array String) (count : Nat) returns (res : String)
-  do
-    return Pure.wordsAfter words count
-
-method labelFor (name : String) (words : Array String) (room : Int) (ascii : Bool) returns (res : LabelText)
-  requires require_1: (room ≥ 1 : Prop)
-  ensures ensures_1: ((res.head).length + (res.tail).length ≤ room : Prop)
-  ensures ensures_2: (name.length ≤ room → res.head = name : Prop)
-  ensures ensures_3: (name.length > room → res.tail = "" ∧ (res.head).length = room : Prop)
-  do
-    if name.length > room then
-      let _t0 ← cutMark ascii
-      return { head := JSString.slice name 0 (room - 1) ++ _t0, tail := "" }
-    let mut kept : Nat := words.size
-    let _t1 ← wordsAfter words kept
-    let mut tail : String := _t1
-    while kept > 0 && name.length + tail.length > room
-      invariant invariant_1: (kept ≤ words.size : Prop)
-      decreasing kept
-    do
-      kept := kept - 1
-      tail ← wordsAfter words kept
-    return { head := name, tail := if name.length + tail.length ≤ room then tail else "" }
-
 method stageOf (station : Int) returns (res : Int)
   ensures ensures_1: (res = (if station < 5 then 0 else if station < 7 then 1 else 2) : Prop)
   do
@@ -173,6 +134,7 @@ method hooksMeet (a : Int) (k : Int) (text : String) (pitch : Int) returns (res 
 
 method rowClear (rows : Array Int) (texts : Array String) (r : Int) (k : Int) (pitch : Int) (a : Nat) returns (res : Bool)
   ensures ensures_1: (res = Pure.rowClear rows texts r k pitch a : Prop)
+  ensures ensures_2: (res ↔ (∀ i : Nat, i < a → ¬(Pure.rowAt rows i = r ∧ 2 + pitch * i + 3 + (Pure.textAt texts i).length ≥ 2 + pitch * k - 1)) : Prop)
   do
     return Pure.rowClear rows texts r k pitch a
 
@@ -192,15 +154,15 @@ method hookRows (counts : Array Int) (texts : Array String) (pitch : Int) (width
       invariant invariant_2: (rows.size = k : Prop)
       invariant invariant_3: (∀ i : Nat, i < k → (rows[i]! ≥ 0 ↔ counts[i]! > 0 ∧ 2 + pitch * i + 3 + (texts[i]!).length < width) : Prop)
       invariant invariant_4: (∀ i : Nat, i < k → rows[i]! ≥ -1 ∧ rows[i]! ≤ i : Prop)
-      invariant invariant_5: (∀ a : Nat, ∀ b : Nat, a < b → b < k → rows[a]! ≥ 0 → rows[a]! = rows[b]! → 2 + pitch * a + 3 + (texts[a]!).length < 2 + pitch * b - 1 : Prop)
+      invariant invariant_5: (∀ a : Nat, ∀ b : Nat, a < b → b < k → a < rows.size → a < texts.size → rows[a]! ≥ 0 → rows[a]! = rows[b]! → 2 + pitch * a + 3 + (texts[a]!).length < 2 + pitch * b - 1 : Prop)
       invariant invariant_6: (∀ b : Nat, ∀ r : Nat, b < k → r < rows[b]! → ∃ a : Nat, a < b ∧ rows[a]! = r ∧ 2 + pitch * a + 3 + (texts[a]!).length ≥ 2 + pitch * b - 1 : Prop)
       decreasing counts.size - k
     do
       if counts[k]! > 0 && 2 + pitch * k + 3 + (texts[k]!).length < width then
         let mut r : Nat := 0
         let mut row : Int := 0
-        let _t2 ← rowClear rows texts row k pitch k
-        let mut clear : Bool := _t2
+        let _t0 ← rowClear rows texts row k pitch k
+        let mut clear : Bool := _t0
         while r < k && !(clear)
           invariant invariant_7: (r ≤ k : Prop)
           invariant invariant_8: (row = r : Prop)
