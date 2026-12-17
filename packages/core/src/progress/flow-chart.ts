@@ -88,7 +88,7 @@ export function put(row: Part[], col: number, text: string, tone: string, item: 
   //@ ensures col < rowEnd(row) || col < 0 ==> \result === row
   // Note: a part put goes after the row's parts, which stay as they were.
   //@ ensures col >= rowEnd(row) && col >= 0 ==> \result.length === row.length + 1 && \result[row.length].col === col && \result[row.length].text === text && \result[row.length].tone === tone && \result[row.length].item === item && \result[row.length].box === box
-  //@ ensures col >= rowEnd(row) && col >= 0 ==> forall(k: nat, k < row.length ==> \result[k] === row[k])
+  //@ ensures col >= rowEnd(row) && col >= 0 ==> forall(k: nat, k < row.length && k < \result.length ==> \result[k] === row[k])
   if (col < rowEnd(row) || col < 0) return row;
   return [...row, { col, text, tone, item, box }];
 }
@@ -118,7 +118,7 @@ export function cat(piece: Part[], text: string, tone: string, item: number, box
   //@ ensures ordered(piece) ==> rowEnd(\result) === rowEnd(piece) + text.length
   // Note: the text is a part of its own after the piece's parts, which stay as they were.
   //@ ensures ordered(piece) ==> \result.length === piece.length + 1 && \result[piece.length].text === text && \result[piece.length].tone === tone && \result[piece.length].item === item && \result[piece.length].box === box
-  //@ ensures ordered(piece) ==> forall(k: nat, k < piece.length ==> \result[k] === piece[k])
+  //@ ensures ordered(piece) ==> forall(k: nat, k < piece.length && k < \result.length ==> \result[k] === piece[k])
   return put(piece, rowEnd(piece), text, tone, item, box);
 }
 

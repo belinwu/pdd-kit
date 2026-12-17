@@ -65,7 +65,7 @@ prove_correct cat by
     | (intro h; exact cat_ordered _ _ _ _ _ h)
     | (intro h; exact cat_rowEnd _ _ _ _ _ h)
     | (intro h; have := put_last piece (Pure.rowEnd piece) text tone item box (le_refl _) (rowEnd_nonneg piece h); unfold Pure.cat; exact ⟨this.1, this.2.2.1, this.2.2.2.1, this.2.2.2.2.1, this.2.2.2.2.2⟩)
-    | (intro h; unfold Pure.cat; exact put_prefix _ _ _ _ _ _ (le_refl _) (rowEnd_nonneg piece h))
+    | (intro h k hk _; unfold Pure.cat; exact put_prefix _ _ _ _ _ _ (le_refl _) (rowEnd_nonneg piece h) k hk)
 
 prove_correct blank by
   velvet_vcgen [blank] with (expose_names; try finish)

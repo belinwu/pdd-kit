@@ -30,7 +30,7 @@ method put (row : Array Part) (col : Int) (text : String) (tone : String) (item 
   ensures ensures_2: (col ≥ Pure.rowEnd row → col ≥ 0 → Pure.rowEnd res = col + text.length : Prop)
   ensures ensures_3: (col < Pure.rowEnd row ∨ col < 0 → res = row : Prop)
   ensures ensures_4: (col ≥ Pure.rowEnd row → col ≥ 0 → res.size = row.size + 1 ∧ (res[row.size]!).col = col ∧ (res[row.size]!).text = text ∧ (res[row.size]!).tone = tone ∧ (res[row.size]!).item = item ∧ (res[row.size]!).box = box : Prop)
-  ensures ensures_5: (col ≥ Pure.rowEnd row → col ≥ 0 → ∀ k : Nat, k < row.size → res[k]! = row[k]! : Prop)
+  ensures ensures_5: (col ≥ Pure.rowEnd row → col ≥ 0 → ∀ k : Nat, k < row.size → k < res.size → res[k]! = row[k]! : Prop)
   do
     return Pure.put row col text tone item box
 
@@ -52,7 +52,7 @@ method cat (piece : Array Part) (text : String) (tone : String) (item : Int) (bo
   ensures ensures_1: (Pure.ordered piece → Pure.ordered res : Prop)
   ensures ensures_2: (Pure.ordered piece → Pure.rowEnd res = Pure.rowEnd piece + text.length : Prop)
   ensures ensures_3: (Pure.ordered piece → res.size = piece.size + 1 ∧ (res[piece.size]!).text = text ∧ (res[piece.size]!).tone = tone ∧ (res[piece.size]!).item = item ∧ (res[piece.size]!).box = box : Prop)
-  ensures ensures_4: (Pure.ordered piece → ∀ k : Nat, k < piece.size → res[k]! = piece[k]! : Prop)
+  ensures ensures_4: (Pure.ordered piece → ∀ k : Nat, k < piece.size → k < res.size → res[k]! = piece[k]! : Prop)
   do
     return Pure.cat piece text tone item box
 
