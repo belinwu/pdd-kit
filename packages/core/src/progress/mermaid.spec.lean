@@ -60,6 +60,30 @@ theorem clean_gap (pending : Bool) : Clean (if pending = true then " " else "") 
   · exact clean_space
   · exact clean_empty
 
+/-- Past the text's end, a label keeps nothing more. -/
+theorem labelFrom_end (text : String) (i : Nat) (started pending : Bool) (h : text.length ≤ i) :
+    Pure.labelFrom text i started pending = "" := by
+  rw [Pure.labelFrom.eq_1]; simp only [ge_iff_le, h, ↓reduceIte]
+
+/-- A character that counts as a space keeps nothing, and leaves a space pending once a character was kept. -/
+theorem labelFrom_blank (text : String) (i : Nat) (started pending : Bool) (h : i < text.length)
+    (hb : Pure.isLabelSpace (JSString.slice text i (i + 1)) = true ∨ Pure.isLabelSyntax (JSString.slice text i (i + 1)) = true) :
+    Pure.labelFrom text i started pending = Pure.labelFrom text (i + 1) started started := by
+  rw [Pure.labelFrom.eq_1]
+  have h' : ¬ (i ≥ text.length) := by omega
+  simp only [h', ↓reduceIte]
+  simp only [hb, ↓reduceIte]
+
+/-- Any other character is kept, after the space pending before it. -/
+theorem labelFrom_kept (text : String) (i : Nat) (started pending : Bool) (h : i < text.length)
+    (hb : ¬ (Pure.isLabelSpace (JSString.slice text i (i + 1)) = true ∨ Pure.isLabelSyntax (JSString.slice text i (i + 1)) = true)) :
+    Pure.labelFrom text i started pending
+      = (if pending = true then " " else "") ++ JSString.slice text i (i + 1) ++ Pure.labelFrom text (i + 1) true false := by
+  rw [Pure.labelFrom.eq_1]
+  have h' : ¬ (i ≥ text.length) := by omega
+  simp only [h', ↓reduceIte]
+  simp only [hb, ↓reduceIte]
+
 /-- Every character of the cleaned label passes isLabelSyntax's test. -/
 theorem labelFrom_clean (text : String) (i : Nat) (started pending : Bool) :
     Clean (Pure.labelFrom text i started pending) := by
@@ -85,6 +109,40 @@ theorem clean_slices {s : String} (hs : Clean s) (k : Nat) (hk : k < s.length) :
   rw [slice_one s k hk]
   exact hs _ (List.getElem_mem _)
 
+/-- A station's text, with the decisions spelled out as stationText's contract states it. -/
+theorem stationText_eq (s : Station) :
+    Pure.stationText s = ((statusMarkOf s.status false ++ " " ++ milestoneShortName s.milestone ++
+          if s.milestone = 2 ∨ s.milestone = 4 ∨ s.milestone = 6 then "?" else "") ++
+        if s.tries = "" then "" else " · " ++ s.tries) ++
+      if 0 < s.redone then " · redone ×" ++ toString s.redone else "" := by
+  unfold Pure.stationText Pure.isDecision; simp
+
+/-- A text that stationNode's two contract clauses describe is the station's node. -/
+theorem stationNode_of (s : Station) (label a : String)
+    (h1 : s.milestone = 2 ∨ s.milestone = 4 ∨ s.milestone = 6 → a = "m" ++ toString s.milestone ++ "{\"" ++ label ++ "\"}:::" ++ Pure.mermaidClass s.status)
+    (h2 : ¬(s.milestone = 2 ∨ s.milestone = 4 ∨ s.milestone = 6) → a = "m" ++ toString s.milestone ++ "([\"" ++ label ++ "\"]):::" ++ Pure.mermaidClass s.status) :
+    a = Pure.stationNode s label := by
+  by_cases h : s.milestone = 2 ∨ s.milestone = 4 ∨ s.milestone = 6
+  · rw [h1 h]; unfold Pure.stationNode Pure.isDecision; simp [h]
+  · rw [h2 h]; unfold Pure.stationNode Pure.isDecision; simp only [decide_eq_true_eq, h, ↓reduceIte]
+
+/-- A text that answerOf's three contract clauses describe is the answer the step's arrow carries. -/
+theorem answer_of (m : Int) (a : String) (h1 : m = 2 ∨ m = 4 → a = "|yes|") (h2 : m = 6 → a = "|proven|")
+    (h3 : ¬(m = 2 ∨ m = 4 ∨ m = 6) → a = "") :
+    a = (if m = 6 then "|proven|" else if m = 2 ∨ m = 4 then "|yes|" else "") := by
+  by_cases h6 : m = 6
+  · rw [h2 h6]; simp [h6]
+  · by_cases h24 : m = 2 ∨ m = 4
+    · rw [h1 h24]; simp [h6, h24]
+    · rw [h3 (by omega)]; simp [h6, h24]
+
+/-- A text that backAnswer's two contract clauses describe is the move back's answer. -/
+theorem back_of (m : Int) (a : String) (h1 : m = 2 ∨ m = 4 → a = "no") (h2 : ¬(m = 2 ∨ m = 4) → a = "edit") :
+    a = (if m = 2 ∨ m = 4 then "no" else "edit") := by
+  by_cases h : m = 2 ∨ m = 4
+  · rw [h1 h]; simp [h]
+  · rw [h2 h]; simp [h]
+
 /-- Each status's Unicode mark, by marks.ts's contract. -/
 theorem mark_done : statusMarkOf "done" false = "✓" := (statusMarkOf_spec "done" false).1 rfl
 theorem mark_now : statusMarkOf "now" false = "●" := (statusMarkOf_spec "now" false).2.1 rfl
@@ -100,8 +158,8 @@ macro "label_eval" : tactic =>
 /-- Computes a chart's node, arrow or label on literal stations: the proof tests' answers. -/
 macro "chart_eval" : tactic =>
   `(tactic| (
-    simp only [Pure.stepLine, Pure.answerOf, Pure.moveLine, Pure.stationNode, Pure.stationText, Pure.isDecision,
-      Pure.mermaidClass, Pure.mermaidLabel, Mermaid.mark_done, Mermaid.mark_now, Mermaid.mark_todo, Mermaid.mark_stopped,
+    try simp only [Pure.answerOf, Pure.stationNode, Pure.stationText, Pure.isDecision,
+      Pure.mermaidClass, Pure.stationLabel, Pure.backAnswer, Mermaid.mark_done, Mermaid.mark_now, Mermaid.mark_todo, Mermaid.mark_stopped,
       milestoneShortName_spec]
     all_goals (try simp +decide only [↓reduceIte])
     all_goals (try label_eval)))

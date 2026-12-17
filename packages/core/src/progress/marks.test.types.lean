@@ -9,6 +9,9 @@ opaque statusMarkOf (status : String) (ascii : Bool) : String
 opaque milestoneShortName (index : Int) : String
 @[grind] axiom milestoneShortName_spec (index : Int) : (milestoneShortName index = (if index = 0 then "intent" else if index = 1 then "contracts" else if index = 2 then "reviewers" else if index = 3 then "plan" else if index = 4 then "approval" else if index = 5 then "code+proof" else if index = 6 then "security" else if index = 7 then "ship" else ""))
 
+opaque milestoneLabel (index : Int) : String
+@[grind] axiom milestoneLabel_spec (index : Int) : (milestoneLabel index = (if index = 0 then "What it should do, and how to check it" else if index = 1 then "Contracts written and checked" else if index = 2 then "Reviewers agree with the contracts" else if index = 3 then "Plan written for you to read" else if index = 4 then "You approve the plan" else if index = 5 then "Code and its proof" else if index = 6 then "Proof passes security testing" else if index = 7 then "Build and CI check the proof" else ""))
+
 namespace Pure
 
 def spotAsciiNow  : String :=
@@ -22,5 +25,24 @@ def spotSixthMilestone  : String :=
 
 def spotPastTheLast  : String :=
   milestoneShortName 8
+
+def spotUnicodeDone  : String :=
+  statusMarkOf "done" false
+
+def spotAsciiToDo  : String :=
+  statusMarkOf "to-do" true
+
+def spotFirstLabel  : String :=
+  milestoneLabel 0
+
+def spotSeventhLabel  : String :=
+  milestoneLabel 6
+
+def spotLabelPastTheLast  : String :=
+  milestoneLabel 8
+
+def spotLabelBeforeTheFirst  : String :=
+  let before := -1
+  milestoneLabel before
 
 end Pure

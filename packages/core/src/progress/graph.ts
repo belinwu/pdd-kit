@@ -35,14 +35,16 @@ export function progressGraph(record: ProgressRecord, titles: BackendTitles = {}
 /**
  * The focused plan as a Mermaid flow chart, for a pull request or a plan: each milestone a box, the three that decide
  * something a diamond, done steps and the moves back drawn solid, steps still ahead dotted, and each move back an arrow
- * labelled with its time. Undefined when there is no plan. mermaid.ts draws it, proven: this reads the record, takes the
- * stations and moves back from progressGroups with every fold open, and prints each move back's time.
+ * labelled with its answer and its time. Undefined when the checklist draws no plan, the inline check's or a plan it
+ * can't read: the stations come from progressGroups, with every fold open, so the two always agree, and mermaid.ts,
+ * proven, draws no chart for no stations. This prints each move back's time.
  */
 export function mermaidGraph(record: ProgressRecord, titles: BackendTitles = {}): string | undefined {
   const plan = focusPlan(record);
-  if (plan === undefined || record.active?.kind === "quick") return undefined;
-  const items = progressGroups(record, titles, { expanded: new Set(milestones.map((_, index) => `fold:plan:${plan.slug}:${index}`)) }).flatMap(group => group.items);
+  const folds = plan === undefined ? [] : milestones.map((_, index) => `fold:plan:${plan.slug}:${index}`);
+  const items = progressGroups(record, titles, { expanded: new Set(folds) }).flatMap(group => group.items);
   const stations: Station[] = items.flatMap(item => item.milestone === undefined ? [] : [{ milestone: item.milestone, status: item.status, tries: item.tries ?? "", redone: item.redone ?? 0 }]);
   const moves: MoveBack[] = items.flatMap(item => item.jump === undefined ? [] : [{ from: item.jump.from, to: item.jump.to, clock: clockOf(item.jump.at) }]);
-  return mermaidChart(stations, moves).join("\n");
+  const lines = mermaidChart(stations, moves);
+  return lines.length === 0 ? undefined : lines.join("\n");
 }

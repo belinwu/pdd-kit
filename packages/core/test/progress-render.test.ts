@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { applyClaim, emptyRecord, progressFile, type ProgressRecord } from "../src/progress/progress-record.ts";
-import { progressBar, progressChecklist, progressGroups, progressLine, progressNowNext, progressPercent, progressTitle, terminalStyle, type Tone } from "../src/progress/render.ts";
+import { focusPlan, progressBar, progressChecklist, progressGroups, progressLine, progressNowNext, progressPercent, progressTitle, terminalStyle, timeRank, type Tone } from "../src/progress/render.ts";
 import { graphDrawings, graphPanelRows, panelRows, progressDisplay, progressViewAt } from "../src/progress/view.ts";
 import { eventually } from "./support/eventually.ts";
 import { mermaidGraph, progressGraph } from "../src/progress/graph.ts";
@@ -531,7 +531,7 @@ test("show --format mermaid draws the plan as a Mermaid flow chart: a node per m
     ] }],
   };
   assert.equal(mermaidGraph(record, { verus: "Verus" }), [
-    "flowchart TD",
+    "flowchart LR",
     "  m0([\"✓ intent\"]):::done --> m1([\"✓ contracts · redone ×1\"]):::done",
     "  m1([\"✓ contracts · redone ×1\"]):::done --> m2{\"● reviewers? · try 2 of 5\"}:::now",
     "  m2{\"● reviewers? · try 2 of 5\"}:::now -.->|yes| m3([\"○ plan\"]):::todo",
@@ -539,8 +539,8 @@ test("show --format mermaid draws the plan as a Mermaid flow chart: a node per m
     "  m4{\"○ approval?\"}:::todo -.->|yes| m5([\"○ code+proof\"]):::todo",
     "  m5([\"○ code+proof\"]):::todo -.-> m6{\"○ security?\"}:::todo",
     "  m6{\"○ security?\"}:::todo -.->|proven| m7([\"○ ship\"]):::todo",
-    "  m6 -.->|blocked or failed| stop([\"stops\"]):::todo",
-    "  m2 ==>|\"↩ 14:02\"| m1",
+    "  m6 -.->|blocked or failed| x([\"stops\"]):::todo",
+    "  m2 ==>|\"no · ↩ 14:02\"| m1",
     "  classDef done fill:#dafbe1,stroke:#1a7f37,color:#1a7f37",
     "  classDef now fill:#fff1e5,stroke:#bc4c00,color:#bc4c00,stroke-width:3px",
     "  classDef stopped fill:#ffebe9,stroke:#cf222e,color:#cf222e",
@@ -548,4 +548,30 @@ test("show --format mermaid draws the plan as a Mermaid flow chart: a node per m
   ].join("\n"));
   assert.equal(mermaidGraph({ version: 1, setup: [], plans: [] }), undefined, "a record with no plan has no chart");
   assert.equal(mermaidGraph({ ...record, active: { kind: "quick" }, quick: { step: "quick.checking", at: time("15:00") } }), undefined, "an inline check has no chart");
+});
+
+test("the chart and the checklist draw the same plan: a quick entry with no inline check draws the plan in both, and a plan the record can't count in neither", () => {
+  const time = (hm: string) => `2026-12-16T${hm}:00.000Z`;
+  const plan = { slug: "refunds", step: "ship.done" as const, tries: { review: 0, attack: 0 }, backends: ["verus"], history: [{ step: "ship.done" as const, at: time("10:00") }] };
+  const setup = [{ backend: "verus", step: "setup.ready" as const, at: time("09:00") }];
+  const quickWithout: ProgressRecord = { version: 1, setup, active: { kind: "quick" }, plans: [plan] };
+  assert.deepEqual(progressGroups(quickWithout).map(group => group.label), ["Set up", "Plan", "Prove", "Ship"]);
+  assert.ok(mermaidGraph(quickWithout)?.startsWith("flowchart LR\n"), "a quick entry with no inline check still draws the plan, as the checklist does");
+  const uncounted: ProgressRecord = { version: 1, setup, active: { kind: "plan", slug: "refunds" }, plans: [{ ...plan, tries: { review: Number.NaN, attack: 0 } }] };
+  assert.deepEqual(progressGroups(uncounted).map(group => group.label), ["Set up"], "a plan whose tries aren't whole counts draws no plan, and the setup stays");
+  assert.equal(mermaidGraph(uncounted), undefined, "and no chart, rather than one with no stations");
+});
+
+test("the plan that moved last is chosen by the times of the plans' last steps, and a time that doesn't read ranks below every time that does", () => {
+  const entry = (at: string) => ({ step: "plan.intent" as const, at });
+  const plan = (slug: string, at: string) => ({ slug, step: "plan.intent" as const, tries: { review: 0, attack: 0 }, backends: [], history: [entry(at)] });
+  const record = (...plans: ReturnType<typeof plan>[]): ProgressRecord => ({ version: 1, setup: [], plans });
+  assert.equal(focusPlan(record(plan("a", "2026-12-16T10:00:00.000Z"), plan("b", "2026-12-16T09:00:00.000Z")))?.slug, "a");
+  assert.equal(focusPlan(record(plan("a", "2026-12-16T10:00:00.000Z"), plan("b", "2026-12-16T11:00:00+02:00")))?.slug, "a", "an offset time is read as the time it names");
+  assert.equal(focusPlan(record(plan("a", "not a time"), plan("b", "2026-12-16T09:00:00.000Z")))?.slug, "b");
+  assert.equal(focusPlan(record(plan("a", "not a time"), plan("b", "")))?.slug, "a", "between two times that don't read, the first plan");
+  assert.equal(focusPlan(record(plan("a", "\u{10000}"), plan("b", "\uE000")))?.slug, "a", "text outside the Basic Multilingual Plane is no time, not an order of characters");
+  assert.equal(focusPlan(record(plan("a", "2026-12-16T10:00:00.000Z"), plan("b", "2026-12-16T10:00:00.000Z")))?.slug, "a", "a tie keeps the first plan");
+  assert.equal(timeRank("2026-12-16T10:00:00.000Z"), Date.UTC(2026, 11, 16, 10));
+  assert.equal(timeRank("not a time"), Number.MIN_SAFE_INTEGER);
 });
