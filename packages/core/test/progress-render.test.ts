@@ -602,6 +602,17 @@ test("show --format mermaid draws every move back, the folded ones too: five mov
   assert.equal(progressGroups(record)[0]!.items.filter(item => item.jump !== undefined).length, 3, "the checklist still folds the two oldest");
 });
 
+test("show --format mermaid draws all five moves back from shipping to the contracts, the two the checklist folds included", () => {
+  const history: HistoryEntry[] = [{ step: "plan.spec", at: "2026-12-15T13:00:00.000Z" }];
+  for (let n = 0; n < 5; n++) {
+    for (const step of ["plan.ready", "approved", "prove.implement", "proved", "ship.build"] as const) history.push({ step, at: `2026-12-15T13:${n}${history.length % 10}:00.000Z` });
+    history.push({ step: "plan.spec", at: `2026-12-15T14:0${n}:00.000Z` });
+  }
+  const record: ProgressRecord = { version: 1, setup: [], active: { kind: "plan", slug: "refunds" }, plans: [{ slug: "refunds", step: "plan.spec", tries: { review: 0, attack: 0 }, backends: [], history }] };
+  const edges = (mermaidGraph(record) ?? "").split("\n").filter(line => line.includes("==>"));
+  assert.deepEqual(edges, [0, 1, 2, 3, 4].map(n => `  m7 ==>|"edit · ↩ 14:0${n}"| m1`));
+});
+
 test("an item opens the recorded steps it names at their places in the whole history, a quick entry between them included, with their chats", () => {
   const time = (hm: string) => `2026-12-16T${hm}:00.000Z`;
   const chat = { marker: "pk1", at: time("12:00"), sessions: [{ agent: "pi" as const, session: "s1" }] };
