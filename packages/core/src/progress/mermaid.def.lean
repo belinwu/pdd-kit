@@ -8,10 +8,12 @@ import LemmaScript.JSString
 set_option velvet.semantics.termination "total"
 
 method isLabelSpace (c : String) returns (res : Bool)
+  ensures ensures_1: (res = Pure.isLabelSpace c : Prop)
   do
     return Pure.isLabelSpace c
 
 method isLabelSyntax (c : String) returns (res : Bool)
+  ensures ensures_1: (res = Pure.isLabelSyntax c : Prop)
   do
     return Pure.isLabelSyntax c
 
@@ -21,39 +23,103 @@ method labelFrom (text : String) (i : Nat) (started : Bool) (pending : Bool) ret
 
 method mermaidLabel (text : String) returns (res : String)
   ensures ensures_1: (∀ k : Nat, k < res.length → ¬(Pure.isLabelSyntax (JSString.slice res k (k + 1))) : Prop)
+  ensures ensures_2: (res = Pure.labelFrom text 0 false false : Prop)
   do
-    return Pure.mermaidLabel text
+    let mut out : String := ""
+    let mut i : Nat := 0
+    let mut started : Bool := false
+    let mut pending : Bool := false
+    while i < text.length
+      invariant invariant_1: (i ≤ text.length : Prop)
+      invariant invariant_2: (out ++ Pure.labelFrom text i started pending = Pure.labelFrom text 0 false false : Prop)
+      decreasing text.length - i
+    do
+      let c := JSString.slice text i (i + 1)
+      let _t0 ← isLabelSpace c
+      let mut _branch0 : Bool := _t0
+      if !(_branch0) then
+        let _t1 ← isLabelSyntax c
+        _branch0 := _t1
+      if _branch0 then
+        pending := started
+      else
+        out := out ++ (if pending then " " else "") ++ c
+        started := true
+        pending := false
+      i := i + 1
+    return out
 
 method isDecision (milestone : Int) returns (res : Bool)
+  ensures ensures_1: (res ↔ milestone = 2 ∨ milestone = 4 ∨ milestone = 6 : Prop)
   do
     return Pure.isDecision milestone
 
 method mermaidClass (status : String) returns (res : String)
+  ensures ensures_1: (status = "done" → res = "done" : Prop)
+  ensures ensures_2: (status = "now" → res = "now" : Prop)
+  ensures ensures_3: (status = "stopped" → res = "stopped" : Prop)
+  ensures ensures_4: (status = "to-do" → res = "todo" : Prop)
   do
     return Pure.mermaidClass status
 
 method stationText (station : Station) returns (res : String)
+  ensures ensures_1: (res = statusMarkOf station.status false ++ " " ++ milestoneShortName station.milestone ++ (if station.milestone = 2 ∨ station.milestone = 4 ∨ station.milestone = 6 then "?" else "") ++ (if station.tries = "" then "" else " · " ++ station.tries) ++ (if station.redone > 0 then " · redone ×" ++ toString station.redone else "") : Prop)
   do
     return Pure.stationText station
 
-method stationNode (station : Station) returns (res : String)
-  ensures ensures_1: (res = Pure.stationNode station : Prop)
+method stationLabel (station : Station) returns (res : String)
   do
-    return Pure.stationNode station
+    return Pure.stationLabel station
+
+method stationNode (station : Station) (label : String) returns (res : String)
+  ensures ensures_1: (station.milestone = 2 ∨ station.milestone = 4 ∨ station.milestone = 6 → res = "m" ++ toString station.milestone ++ "{\"" ++ label ++ "\"}:::" ++ Pure.mermaidClass station.status : Prop)
+  ensures ensures_2: (¬(station.milestone = 2 ∨ station.milestone = 4 ∨ station.milestone = 6) → res = "m" ++ toString station.milestone ++ "([\"" ++ label ++ "\"]):::" ++ Pure.mermaidClass station.status : Prop)
+  do
+    return Pure.stationNode station label
 
 method answerOf (milestone : Int) returns (res : String)
+  ensures ensures_1: (milestone = 2 ∨ milestone = 4 → res = "|yes|" : Prop)
+  ensures ensures_2: (milestone = 6 → res = "|proven|" : Prop)
+  ensures ensures_3: (¬(milestone = 2 ∨ milestone = 4 ∨ milestone = 6) → res = "" : Prop)
   do
     return Pure.answerOf milestone
 
-method stepLine (station : Station) (next : Station) returns (res : String)
-  ensures ensures_1: (res = Pure.stepLine station next : Prop)
+method backAnswer (milestone : Int) returns (res : String)
+  ensures ensures_1: (milestone = 2 ∨ milestone = 4 → res = "no" : Prop)
+  ensures ensures_2: (¬(milestone = 2 ∨ milestone = 4) → res = "edit" : Prop)
   do
-    return Pure.stepLine station next
+    return Pure.backAnswer milestone
+
+method stepLine (station : Station) (next : Station) returns (res : String)
+  ensures ensures_1: (res = "  " ++ Pure.stationNode station (Pure.stationLabel station) ++ " " ++ (if next.status = "to-do" then "-.->" else "-->") ++ (if station.milestone = 6 then "|proven|" else if station.milestone = 2 ∨ station.milestone = 4 then "|yes|" else "") ++ " " ++ Pure.stationNode next (Pure.stationLabel next) : Prop)
+  do
+    let _t3 ← stationText station
+    let _t2 ← mermaidLabel _t3
+    let label := _t2
+    let _t5 ← stationText next
+    let _t4 ← mermaidLabel _t5
+    let nextLabel := _t4
+    let _t6 ← stationNode station label
+    let _t7 ← answerOf station.milestone
+    let _t8 ← stationNode next nextLabel
+    return "  " ++ _t6 ++ " " ++ (if next.status = "to-do" then "-.->" else "-->") ++ _t7 ++ " " ++ _t8
+
+method nodeLine (station : Station) returns (res : String)
+  ensures ensures_1: (res = "  " ++ Pure.stationNode station (Pure.stationLabel station) : Prop)
+  do
+    let _t10 ← stationText station
+    let _t9 ← mermaidLabel _t10
+    let label := _t9
+    let _t11 ← stationNode station label
+    return "  " ++ _t11
 
 method moveLine (move : MoveBack) returns (res : String)
-  ensures ensures_1: (res = Pure.moveLine move : Prop)
+  ensures ensures_1: (res = "  m" ++ toString move.«from» ++ " ==>|\"" ++ Pure.labelFrom ((if move.«from» = 2 ∨ move.«from» = 4 then "no" else "edit") ++ " · ↩ " ++ move.clock) 0 false false ++ "\"| m" ++ toString move.«to» : Prop)
   do
-    return Pure.moveLine move
+    let _t13 ← backAnswer move.«from»
+    let _t12 ← mermaidLabel (_t13 ++ " · ↩ " ++ move.clock)
+    let label := _t12
+    return "  m" ++ toString move.«from» ++ " ==>|\"" ++ label ++ "\"| m" ++ toString move.«to»
 
 method stepCount (stations : Nat) returns (res : Nat)
   do
@@ -64,47 +130,53 @@ method lineAt (lines : Array String) (i : Nat) returns (res : String)
     return Pure.lineAt lines i
 
 method mermaidChart (stations : Array Station) (moves : Array MoveBack) returns (res : Array String)
-  ensures ensures_1: (res.size = 6 + Pure.stepCount stations.size + moves.size : Prop)
-  ensures ensures_2: (res[0]! = "flowchart TD" : Prop)
-  ensures ensures_3: (∀ k : Nat, k + 1 < stations.size → 1 + k < res.size ∧ res[1 + k]! = Pure.stepLine stations[k]! stations[k + 1]! : Prop)
-  ensures ensures_4: (stations.size = 1 → 1 < res.size ∧ res[1]! = "  " ++ Pure.stationNode stations[0]! : Prop)
-  ensures ensures_5: (res[1 + Pure.stepCount stations.size]! = "  m6 -.->|blocked or failed| stop([\"stops\"]):::todo" : Prop)
-  ensures ensures_6: (∀ k : Nat, k < moves.size → Pure.lineAt res (2 + Pure.stepCount stations.size + k) = Pure.moveLine moves[k]! : Prop)
-  ensures ensures_7: (res[2 + Pure.stepCount stations.size + moves.size]! = "  classDef done fill:#dafbe1,stroke:#1a7f37,color:#1a7f37" : Prop)
-  ensures ensures_8: (res[3 + Pure.stepCount stations.size + moves.size]! = "  classDef now fill:#fff1e5,stroke:#bc4c00,color:#bc4c00,stroke-width:3px" : Prop)
-  ensures ensures_9: (res[4 + Pure.stepCount stations.size + moves.size]! = "  classDef stopped fill:#ffebe9,stroke:#cf222e,color:#cf222e" : Prop)
-  ensures ensures_10: (res[5 + Pure.stepCount stations.size + moves.size]! = "  classDef todo fill:#ffffff,stroke:#8c959f,color:#57606a,stroke-dasharray:4 3" : Prop)
+  ensures ensures_1: (stations.size = 0 → res.size = 0 : Prop)
+  ensures ensures_2: (stations.size > 0 → res.size = 6 + Pure.stepCount stations.size + moves.size : Prop)
+  ensures ensures_3: (stations.size > 0 → res[0]! = "flowchart LR" : Prop)
+  ensures ensures_4: (∀ k : Nat, k + 1 < stations.size → 1 + k < res.size ∧ res[1 + k]! = "  " ++ Pure.stationNode stations[k]! (Pure.stationLabel stations[k]!) ++ " " ++ (if (stations[k + 1]!).status = "to-do" then "-.->" else "-->") ++ (if (stations[k]!).milestone = 6 then "|proven|" else if (stations[k]!).milestone = 2 ∨ (stations[k]!).milestone = 4 then "|yes|" else "") ++ " " ++ Pure.stationNode stations[k + 1]! (Pure.stationLabel stations[k + 1]!) : Prop)
+  ensures ensures_5: (stations.size = 1 → 1 < res.size ∧ res[1]! = "  " ++ Pure.stationNode stations[0]! (Pure.stationLabel stations[0]!) : Prop)
+  ensures ensures_6: (stations.size > 0 → res[1 + Pure.stepCount stations.size]! = "  m6 -.->|blocked or failed| x([\"stops\"]):::todo" : Prop)
+  ensures ensures_7: (stations.size > 0 → ∀ k : Nat, k < moves.size → Pure.lineAt res (2 + Pure.stepCount stations.size + k) = "  m" ++ toString (moves[k]!).«from» ++ " ==>|\"" ++ Pure.labelFrom ((if (moves[k]!).«from» = 2 ∨ (moves[k]!).«from» = 4 then "no" else "edit") ++ " · ↩ " ++ (moves[k]!).clock) 0 false false ++ "\"| m" ++ toString (moves[k]!).«to» : Prop)
+  ensures ensures_8: (stations.size > 0 → res[2 + Pure.stepCount stations.size + moves.size]! = "  classDef done fill:#dafbe1,stroke:#1a7f37,color:#1a7f37" : Prop)
+  ensures ensures_9: (stations.size > 0 → res[3 + Pure.stepCount stations.size + moves.size]! = "  classDef now fill:#fff1e5,stroke:#bc4c00,color:#bc4c00,stroke-width:3px" : Prop)
+  ensures ensures_10: (stations.size > 0 → res[4 + Pure.stepCount stations.size + moves.size]! = "  classDef stopped fill:#ffebe9,stroke:#cf222e,color:#cf222e" : Prop)
+  ensures ensures_11: (stations.size > 0 → res[5 + Pure.stepCount stations.size + moves.size]! = "  classDef todo fill:#ffffff,stroke:#8c959f,color:#57606a,stroke-dasharray:4 3" : Prop)
   do
     let mut lines : Array String := #[]
-    lines := Array.push lines "flowchart TD"
+    if stations.size = 0 then
+      return lines
+    lines := Array.push lines "flowchart LR"
     let mut «at» : Nat := 0
     while «at» + 1 < stations.size
       invariant invariant_1: («at» + 1 ≤ stations.size ∨ «at» = 0 : Prop)
       invariant invariant_2: (lines.size = 1 + «at» : Prop)
-      invariant invariant_3: (lines[0]! = "flowchart TD" : Prop)
-      invariant invariant_4: (∀ k : Nat, k < «at» → k + 1 < stations.size ∧ 1 + k < lines.size ∧ lines[1 + k]! = Pure.stepLine stations[k]! stations[k + 1]! : Prop)
+      invariant invariant_3: (lines[0]! = "flowchart LR" : Prop)
+      invariant invariant_4: (∀ k : Nat, k < «at» → k + 1 < stations.size ∧ 1 + k < lines.size ∧ lines[1 + k]! = "  " ++ Pure.stationNode stations[k]! (Pure.stationLabel stations[k]!) ++ " " ++ (if (stations[k + 1]!).status = "to-do" then "-.->" else "-->") ++ (if (stations[k]!).milestone = 6 then "|proven|" else if (stations[k]!).milestone = 2 ∨ (stations[k]!).milestone = 4 then "|yes|" else "") ++ " " ++ Pure.stationNode stations[k + 1]! (Pure.stationLabel stations[k + 1]!) : Prop)
       decreasing stations.size - «at»
     do
-      let _t0 ← stepLine stations[«at»]! stations[«at» + 1]!
-      lines := Array.push lines _t0
+      let _t14 ← stepLine stations[«at»]! stations[«at» + 1]!
+      let step := _t14
+      lines := Array.push lines step
       «at» := «at» + 1
     if stations.size = 1 then
-      let _t1 ← stationNode stations[0]!
-      lines := Array.push lines ("  " ++ _t1)
-    lines := Array.push lines "  m6 -.->|blocked or failed| stop([\"stops\"]):::todo"
+      let _t15 ← nodeLine stations[0]!
+      let alone := _t15
+      lines := Array.push lines alone
+    lines := Array.push lines "  m6 -.->|blocked or failed| x([\"stops\"]):::todo"
     let mut j : Nat := 0
     while j < moves.size
       invariant invariant_5: (j ≤ moves.size : Prop)
       invariant invariant_6: (lines.size = 2 + Pure.stepCount stations.size + j : Prop)
-      invariant invariant_7: (lines[0]! = "flowchart TD" : Prop)
-      invariant invariant_8: (∀ k : Nat, k + 1 < stations.size → 1 + k < lines.size ∧ lines[1 + k]! = Pure.stepLine stations[k]! stations[k + 1]! : Prop)
-      invariant invariant_9: (stations.size = 1 → 1 < lines.size ∧ lines[1]! = "  " ++ Pure.stationNode stations[0]! : Prop)
-      invariant invariant_10: (lines[1 + Pure.stepCount stations.size]! = "  m6 -.->|blocked or failed| stop([\"stops\"]):::todo" : Prop)
-      invariant invariant_11: (∀ k : Nat, k < j → k < moves.size ∧ Pure.lineAt lines (2 + Pure.stepCount stations.size + k) = Pure.moveLine moves[k]! : Prop)
+      invariant invariant_7: (lines[0]! = "flowchart LR" : Prop)
+      invariant invariant_8: (∀ k : Nat, k + 1 < stations.size → 1 + k < lines.size ∧ lines[1 + k]! = "  " ++ Pure.stationNode stations[k]! (Pure.stationLabel stations[k]!) ++ " " ++ (if (stations[k + 1]!).status = "to-do" then "-.->" else "-->") ++ (if (stations[k]!).milestone = 6 then "|proven|" else if (stations[k]!).milestone = 2 ∨ (stations[k]!).milestone = 4 then "|yes|" else "") ++ " " ++ Pure.stationNode stations[k + 1]! (Pure.stationLabel stations[k + 1]!) : Prop)
+      invariant invariant_9: (stations.size = 1 → 1 < lines.size ∧ lines[1]! = "  " ++ Pure.stationNode stations[0]! (Pure.stationLabel stations[0]!) : Prop)
+      invariant invariant_10: (lines[1 + Pure.stepCount stations.size]! = "  m6 -.->|blocked or failed| x([\"stops\"]):::todo" : Prop)
+      invariant invariant_11: (∀ k : Nat, k < j → k < moves.size ∧ Pure.lineAt lines (2 + Pure.stepCount stations.size + k) = "  m" ++ toString (moves[k]!).«from» ++ " ==>|\"" ++ Pure.labelFrom ((if (moves[k]!).«from» = 2 ∨ (moves[k]!).«from» = 4 then "no" else "edit") ++ " · ↩ " ++ (moves[k]!).clock) 0 false false ++ "\"| m" ++ toString (moves[k]!).«to» : Prop)
       decreasing moves.size - j
     do
-      let _t2 ← moveLine moves[j]!
-      lines := Array.push lines _t2
+      let _t16 ← moveLine moves[j]!
+      let back := _t16
+      lines := Array.push lines back
       j := j + 1
     lines := Array.push lines "  classDef done fill:#dafbe1,stroke:#1a7f37,color:#1a7f37"
     lines := Array.push lines "  classDef now fill:#fff1e5,stroke:#bc4c00,color:#bc4c00,stroke-width:3px"
@@ -113,45 +185,108 @@ method mermaidChart (stations : Array Station) (moves : Array MoveBack) returns 
     return lines
 
 method spotReviewersDiamond  returns (res : String)
-  ensures ensures_1: (res = "m2{\"● reviewers? · try 2 of 5\"}:::now" : Prop)
+  ensures ensures_1: (res = "  m2{\"● reviewers? · try 2 of 5\"}:::now" : Prop)
   do
-    return Pure.spotReviewersDiamond
+    let _t17 ← nodeLine { milestone := 2, status := "now", tries := "try 2 of 5", redone := 0 }
+    return _t17
+
+method spotApprovalDiamond  returns (res : String)
+  ensures ensures_1: (res = "  m4{\"○ approval?\"}:::todo" : Prop)
+  do
+    let _t18 ← nodeLine { milestone := 4, status := "to-do", tries := "", redone := 0 }
+    return _t18
 
 method spotRedoneBox  returns (res : String)
-  ensures ensures_1: (res = "m1([\"✓ contracts · redone ×2\"]):::done" : Prop)
+  ensures ensures_1: (res = "  m1([\"✓ contracts · redone ×2\"]):::done" : Prop)
   do
-    return Pure.spotRedoneBox
+    let _t19 ← nodeLine { milestone := 1, status := "done", tries := "", redone := 2 }
+    return _t19
 
 method spotStoppedSecurity  returns (res : String)
-  ensures ensures_1: (res = "m6{\"✗ security? · try 3 of 10\"}:::stopped" : Prop)
+  ensures ensures_1: (res = "  m6{\"✗ security? · try 3 of 10\"}:::stopped" : Prop)
   do
-    return Pure.spotStoppedSecurity
+    let _t20 ← nodeLine { milestone := 6, status := "stopped", tries := "try 3 of 10", redone := 0 }
+    return _t20
 
 method spotDottedAhead  returns (res : String)
   ensures ensures_1: (res = "  m2{\"● reviewers? · try 2 of 5\"}:::now -.->|yes| m3([\"○ plan\"]):::todo" : Prop)
   do
-    return Pure.spotDottedAhead
+    let _t21 ← stepLine { milestone := 2, status := "now", tries := "try 2 of 5", redone := 0 } { milestone := 3, status := "to-do", tries := "", redone := 0 }
+    return _t21
+
+method spotApprovalAnswersYes  returns (res : String)
+  ensures ensures_1: (res = "  m4{\"● approval?\"}:::now -.->|yes| m5([\"○ code+proof\"]):::todo" : Prop)
+  do
+    let _t22 ← stepLine { milestone := 4, status := "now", tries := "", redone := 0 } { milestone := 5, status := "to-do", tries := "", redone := 0 }
+    return _t22
 
 method spotSolidProven  returns (res : String)
   ensures ensures_1: (res = "  m6{\"✓ security? · 2 tries\"}:::done -->|proven| m7([\"● ship\"]):::now" : Prop)
   do
-    return Pure.spotSolidProven
+    let _t23 ← stepLine { milestone := 6, status := "done", tries := "2 tries", redone := 0 } { milestone := 7, status := "now", tries := "", redone := 0 }
+    return _t23
+
+method spotDoneToDone  returns (res : String)
+  ensures ensures_1: (res = "  m0([\"✓ intent\"]):::done --> m1([\"✓ contracts\"]):::done" : Prop)
+  do
+    let _t24 ← stepLine { milestone := 0, status := "done", tries := "", redone := 0 } { milestone := 1, status := "done", tries := "", redone := 0 }
+    return _t24
+
+method spotDoneToStopped  returns (res : String)
+  ensures ensures_1: (res = "  m5([\"✓ code+proof\"]):::done --> m6{\"✗ security? · try 3 of 10\"}:::stopped" : Prop)
+  do
+    let _t25 ← stepLine { milestone := 5, status := "done", tries := "", redone := 0 } { milestone := 6, status := "stopped", tries := "try 3 of 10", redone := 0 }
+    return _t25
 
 method spotMoveBack  returns (res : String)
-  ensures ensures_1: (res = "  m2 ==>|\"↩ 14:02\"| m1" : Prop)
+  ensures ensures_1: (res = "  m2 ==>|\"no · ↩ 14:02\"| m1" : Prop)
   do
-    return Pure.spotMoveBack
+    let _t26 ← moveLine { «from» := 2, «to» := 1, clock := "14:02" }
+    return _t26
+
+method spotEditBack  returns (res : String)
+  ensures ensures_1: (res = "  m6 ==>|\"edit · ↩ 16:40\"| m1" : Prop)
+  do
+    let _t27 ← moveLine { «from» := 6, «to» := 1, clock := "16:40" }
+    return _t27
+
+method spotClockCleaned  returns (res : String)
+  ensures ensures_1: (res = "  m1 ==>|\"edit · ↩ 14:02 m0 evil pwn\"| m0" : Prop)
+  do
+    let _t28 ← moveLine { «from» := 1, «to» := 0, clock := "14:02\"| m0\n  evil[\"pwn" }
+    return _t28
 
 method spotLabelCleaned  returns (res : String)
   ensures ensures_1: (res = "a b c" : Prop)
   do
-    return Pure.spotLabelCleaned
+    let _t29 ← mermaidLabel "  a \"b\"\n[c] "
+    return _t29
+
+method spotLabelKeeps  returns (res : String)
+  ensures ensures_1: (res = "✓ é·x+y" : Prop)
+  do
+    let _t30 ← mermaidLabel "	✓  é·x+y "
+    return _t30
 
 method spotTwoStations  returns (res : Array String)
   ensures ensures_1: (res.size = 8 : Prop)
-  ensures ensures_2: (res[1]! = "  m0([\"✓ intent\"]):::done --> m1([\"● contracts · redone ×1\"]):::now" : Prop)
-  ensures ensures_3: (res[2]! = "  m6 -.->|blocked or failed| stop([\"stops\"]):::todo" : Prop)
-  ensures ensures_4: (res[3]! = "  m1 ==>|\"↩ 14:02\"| m0" : Prop)
+  ensures ensures_2: (res[0]! = "flowchart LR" : Prop)
+  ensures ensures_3: (res[1]! = "  m0([\"✓ intent\"]):::done --> m1([\"● contracts · redone ×1\"]):::now" : Prop)
+  ensures ensures_4: (res[2]! = "  m6 -.->|blocked or failed| x([\"stops\"]):::todo" : Prop)
+  ensures ensures_5: (res[3]! = "  m1 ==>|\"edit · ↩ 14:02\"| m0" : Prop)
   do
-    let _t3 ← mermaidChart #[{ milestone := 0, status := "done", tries := "", redone := 0 }, { milestone := 1, status := "now", tries := "", redone := 1 }] #[{ «from» := 1, «to» := 0, clock := "14:02" }]
-    return _t3
+    let _t31 ← mermaidChart #[{ milestone := 0, status := "done", tries := "", redone := 0 }, { milestone := 1, status := "now", tries := "", redone := 1 }] #[{ «from» := 1, «to» := 0, clock := "14:02" }]
+    return _t31
+
+method spotOneStation  returns (res : Array String)
+  ensures ensures_1: (res.size = 7 : Prop)
+  ensures ensures_2: (res[1]! = "  m0([\"● intent\"]):::now" : Prop)
+  do
+    let _t32 ← mermaidChart #[{ milestone := 0, status := "now", tries := "", redone := 0 }] #[]
+    return _t32
+
+method spotNoStations  returns (res : Array String)
+  ensures ensures_1: (res.size = 0 : Prop)
+  do
+    let _t33 ← mermaidChart #[] #[{ «from» := 2, «to» := 1, clock := "14:02" }]
+    return _t33

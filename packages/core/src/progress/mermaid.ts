@@ -1,7 +1,7 @@
 /**
  * The plan as a Mermaid flow chart, on plain values, proven with LemmaScript: each milestone a node, the three that decide
  * something a diamond, each step to the next an arrow (solid once the next is under way, dotted while it is ahead), each
- * move back a thick arrow labelled with its time, and every label cleaned so it can't end its node. graph.ts's
+ * move back a thick arrow labelled with its answer and its time, and every label cleaned so it can't end its node. graph.ts's
  * mermaidGraph reads the record, takes the stations and moves back from progressGroups, and joins these lines.
  *
  * The contracts name the pure helpers below, which lsc carries only within this file, so the proof tests live here too.
@@ -20,6 +20,8 @@ export interface MoveBack { from: number; to: number; clock: string }
 /** Whether `c` is white space as JavaScript's `\s` and `trim` read it. */
 //@ pure
 export function isLabelSpace(c: string): boolean {
+  // Note: the call is the function itself, the white space characters written out above, which mermaid.test.ts checks against JavaScript's \s on every character of the Basic Multilingual Plane.
+  //@ ensures \result === isLabelSpace(c)
   return c === " " || c === "\t" || c === "\n" || c === "\u000b" || c === "\u000c" || c === "\r" || c === "\u00a0" || c === "\u1680"
     || (c >= "\u2000" && c <= "\u200a") || c === "\u2028" || c === "\u2029" || c === "\u202f" || c === "\u205f" || c === "\u3000" || c === "\ufeff";
 }
@@ -27,14 +29,17 @@ export function isLabelSpace(c: string): boolean {
 /** Whether `c` could end a quoted Mermaid label or its node: a quote, a line break, a backslash, a bracket, `<`, `>`, `|`, `#` or `;`. */
 //@ pure
 export function isLabelSyntax(c: string): boolean {
+  // Note: the call is the function itself, the characters written out below: lsc's clauses read no \r, and mermaid.test.ts checks the class against the regular expression it replaced on every character of the Basic Multilingual Plane.
+  //@ ensures \result === isLabelSyntax(c)
   return c === "\"" || c === "\r" || c === "\n" || c === "\\" || c === "[" || c === "]" || c === "{" || c === "}" || c === "(" || c === ")"
     || c === "<" || c === ">" || c === "|" || c === "#" || c === ";";
 }
 
 /**
- * The cleaned label of `text` from its character `i` on: each character that could end the node counts as a space, each
- * run of spaces becomes one, and none starts or ends it. `started` says a character was kept before `i`, and `pending`
- * that a space came after it.
+ * What a label keeps of `text` from its character `i` on, as the contracts below define it: each character that could
+ * end the node counts as a space, each run of spaces becomes one, none starts or ends the label, and every other
+ * character is kept in order. `started` says a character was kept before `i`, and `pending` that a space came after it.
+ * It recurses once per character, so only the proofs read it: mermaidLabel computes the same text with a loop.
  */
 //@ pure
 export function labelFrom(text: string, i: number, started: boolean, pending: boolean): string {
@@ -47,62 +52,123 @@ export function labelFrom(text: string, i: number, started: boolean, pending: bo
 }
 
 /** `text` as Mermaid shows it inside a quoted label: no quote, no line break, and no character that could close the node. */
-//@ pure
 export function mermaidLabel(text: string): string {
+  //@ type i nat
   // Labels are quoted, so a slug can't break the flowchart
   //@ ensures forall(k: nat, k < \result.length ==> !isLabelSyntax(\result.slice(k, k + 1)))
-  return labelFrom(text, 0, false, false);
+  // Note: white space and every character that could end the node close up into single spaces, none starts or ends the label, and every other character is kept in order.
+  //@ ensures \result === labelFrom(text, 0, false, false)
+  let out = "";
+  let i = 0;
+  let started = false;
+  let pending = false;
+  while (i < text.length) {
+    //@ invariant i <= text.length
+    //@ invariant out + labelFrom(text, i, started, pending) === labelFrom(text, 0, false, false)
+    //@ decreases text.length - i
+    const c = text.slice(i, i + 1);
+    if (isLabelSpace(c) || isLabelSyntax(c)) {
+      pending = started;
+    } else {
+      out = out + (pending ? " " : "") + c;
+      started = true;
+      pending = false;
+    }
+    i = i + 1;
+  }
+  return out;
 }
 
 /** Whether milestone `milestone` decides something: the reviewers', the person's approval and security testing. */
 //@ pure
 export function isDecision(milestone: number): boolean {
+  // Note: the reviewers (2), the person's approval (4) and security testing (6) decide, and no other milestone does.
+  //@ ensures \result <==> (milestone === 2 || milestone === 4 || milestone === 6)
   return milestone === 2 || milestone === 4 || milestone === 6;
 }
 
 /** The Mermaid class a status draws with: its own name, and todo for to do. */
 //@ pure
 export function mermaidClass(status: "done" | "now" | "to-do" | "stopped"): string {
+  // Note: each status draws with its own class, and to do with todo.
+  //@ ensures status === "done" ==> \result === "done"
+  //@ ensures status === "now" ==> \result === "now"
+  //@ ensures status === "stopped" ==> \result === "stopped"
+  //@ ensures status === "to-do" ==> \result === "todo"
   return status === "done" ? "done" : status === "now" ? "now" : status === "stopped" ? "stopped" : "todo";
 }
 
 /** What a station's label says before it is cleaned: its mark, its short name, a question mark on a decision, its tries and its redos. */
 //@ pure
 export function stationText(station: Station): string {
+  // Note: the label is the station's mark, its short name, a question mark on a decision, its tries, and how often it was redone.
+  //@ ensures \result === statusMarkOf(station.status, false) + " " + milestoneShortName(station.milestone) + (station.milestone === 2 || station.milestone === 4 || station.milestone === 6 ? "?" : "") + (station.tries === "" ? "" : " · " + station.tries) + (station.redone > 0 ? " · redone ×" + station.redone : "")
   return statusMarkOf(station.status, false) + " " + milestoneShortName(station.milestone) + (isDecision(station.milestone) ? "?" : "")
     + (station.tries === "" ? "" : " · " + station.tries) + (station.redone > 0 ? " · redone ×" + station.redone : "");
 }
 
-/** A station as a Mermaid node: a diamond for a decision and a rounded box for every other milestone, with its label and class. */
+/** A station's label as the chart prints it: its text, cleaned as mermaidLabel cleans it. */
 //@ pure
-export function stationNode(station: Station): string {
-  // Note: the call is the function itself, which mermaidChart's proof relies on.
-  //@ ensures \result === stationNode(station)
+export function stationLabel(station: Station): string {
+  return labelFrom(stationText(station), 0, false, false);
+}
+
+/** A station as a Mermaid node, with its cleaned `label`: a diamond for a decision and a rounded box for every other milestone, with its class. */
+//@ pure
+export function stationNode(station: Station, label: string): string {
+  // The three milestones that decide something are diamonds, every other milestone a rounded box, each in its status's class
+  //@ ensures (station.milestone === 2 || station.milestone === 4 || station.milestone === 6) ==> \result === "m" + station.milestone + "{\"" + label + "\"}:::" + mermaidClass(station.status)
+  //@ ensures !(station.milestone === 2 || station.milestone === 4 || station.milestone === 6) ==> \result === "m" + station.milestone + "([\"" + label + "\"]):::" + mermaidClass(station.status)
   return isDecision(station.milestone)
-    ? "m" + station.milestone + "{\"" + mermaidLabel(stationText(station)) + "\"}:::" + mermaidClass(station.status)
-    : "m" + station.milestone + "([\"" + mermaidLabel(stationText(station)) + "\"]):::" + mermaidClass(station.status);
+    ? "m" + station.milestone + "{\"" + label + "\"}:::" + mermaidClass(station.status)
+    : "m" + station.milestone + "([\"" + label + "\"]):::" + mermaidClass(station.status);
 }
 
 /** The answer a decision's arrow to the next station carries: proven after security testing, yes after the other two. */
 //@ pure
 export function answerOf(milestone: number): string {
+  // Note: the arrow out of the reviewers or the approval answers yes, the one out of security testing proven, and no other carries an answer.
+  //@ ensures (milestone === 2 || milestone === 4) ==> \result === "|yes|"
+  //@ ensures milestone === 6 ==> \result === "|proven|"
+  //@ ensures !(milestone === 2 || milestone === 4 || milestone === 6) ==> \result === ""
   return isDecision(milestone) ? (milestone === 6 ? "|proven|" : "|yes|") : "";
 }
 
-/** The arrow from a station to the next: solid once the next is under way, dotted while it is still to do. */
+/** The answer a move back takes out of the milestone it left, as the flow chart labels it: no from a question that can refuse, else an edit. */
 //@ pure
-export function stepLine(station: Station, next: Station): string {
-  // Note: the call is the function itself, which mermaidChart's proof relies on.
-  //@ ensures \result === stepLine(station, next)
-  return "  " + stationNode(station) + " " + (next.status === "to-do" ? "-.->" : "-->") + answerOf(station.milestone) + " " + stationNode(next);
+export function backAnswer(milestone: number): string {
+  // Note: a move back out of the reviewers or the approval answers no, and any other is an edit.
+  //@ ensures (milestone === 2 || milestone === 4) ==> \result === "no"
+  //@ ensures !(milestone === 2 || milestone === 4) ==> \result === "edit"
+  return milestone === 2 || milestone === 4 ? "no" : "edit";
 }
 
-/** A move back as a thick arrow from the milestone it left to the one it went back to, labelled with its time. */
-//@ pure
+/** The arrow from a station to the next: solid once the next is under way, dotted while it is still to do. */
+export function stepLine(station: Station, next: Station): string {
+  // Each step leads to the next: dotted while the next is to do, solid once it is under way, answering yes out of the reviewers and the approval and proven out of security testing
+  //@ ensures \result === "  " + stationNode(station, stationLabel(station)) + " " + (next.status === "to-do" ? "-.->" : "-->") + (station.milestone === 6 ? "|proven|" : station.milestone === 2 || station.milestone === 4 ? "|yes|" : "") + " " + stationNode(next, stationLabel(next))
+  const label = mermaidLabel(stationText(station));
+  const nextLabel = mermaidLabel(stationText(next));
+  return "  " + stationNode(station, label) + " " + (next.status === "to-do" ? "-.->" : "-->") + answerOf(station.milestone) + " " + stationNode(next, nextLabel);
+}
+
+/** A station alone, as the chart draws it when it is the only one. */
+export function nodeLine(station: Station): string {
+  // Note: a lone station is its node on a line of its own.
+  //@ ensures \result === "  " + stationNode(station, stationLabel(station))
+  const label = mermaidLabel(stationText(station));
+  return "  " + stationNode(station, label);
+}
+
+/**
+ * A move back as a thick arrow from the milestone it left to the one it went back to, labelled with its answer and its
+ * time, as `no · ↩ 14:02`, the label cleaned like any other.
+ */
 export function moveLine(move: MoveBack): string {
-  // Note: the call is the function itself, which mermaidChart's proof relies on.
-  //@ ensures \result === moveLine(move)
-  return "  m" + move.from + " ==>|\"↩ " + move.clock + "\"| m" + move.to;
+  // Each move back is an arrow from the milestone it left to the one it went back to, labelled no or edit and its time
+  //@ ensures \result === "  m" + move.from + " ==>|\"" + labelFrom((move.from === 2 || move.from === 4 ? "no" : "edit") + " · ↩ " + move.clock, 0, false, false) + "\"| m" + move.to
+  const label = mermaidLabel(backAnswer(move.from) + " · ↩ " + move.clock);
+  return "  m" + move.from + " ==>|\"" + label + "\"| m" + move.to;
 }
 
 /** How many lines the stations take: one per arrow between them, or one for a station alone. */
@@ -124,52 +190,61 @@ export function lineAt(lines: string[], i: number): string {
 }
 
 /**
- * The plan as the lines of a Mermaid flow chart: its heading, each station's arrow to the next, the way out of security
- * testing when it stops, each move back in order, and the four classes the nodes use.
+ * The plan as the lines of a Mermaid flow chart, read left to right: its heading, each station's arrow to the next, the
+ * way out of security testing when it stops, each move back in order, and the four classes the nodes use. No stations
+ * draw no chart.
  */
 export function mermaidChart(stations: Station[], moves: MoveBack[]): string[] {
   //@ type at nat
   //@ type j nat
-  // Note: the chart is a top-down flow chart.
-  //@ ensures \result.length === 6 + stepCount(stations.length) + moves.length
-  //@ ensures \result[0] === "flowchart TD"
+  // Note: no stations draw no chart.
+  //@ ensures stations.length === 0 ==> \result.length === 0
+  // Note: a chart is a left-to-right flow chart.
+  //@ ensures stations.length > 0 ==> \result.length === 6 + stepCount(stations.length) + moves.length
+  //@ ensures stations.length > 0 ==> \result[0] === "flowchart LR"
   // Each milestone is one node, drawn the same wherever the chart names it, and each step leads to the next
-  //@ ensures forall(k: nat, k + 1 < stations.length ==> 1 + k < \result.length && \result[1 + k] === stepLine(stations[k], stations[k + 1]))
-  //@ ensures stations.length === 1 ==> 1 < \result.length && \result[1] === "  " + stationNode(stations[0])
+  //@ ensures forall(k: nat, k + 1 < stations.length ==> 1 + k < \result.length && \result[1 + k] === "  " + stationNode(stations[k], stationLabel(stations[k])) + " " + (stations[k + 1].status === "to-do" ? "-.->" : "-->") + (stations[k].milestone === 6 ? "|proven|" : stations[k].milestone === 2 || stations[k].milestone === 4 ? "|yes|" : "") + " " + stationNode(stations[k + 1], stationLabel(stations[k + 1])))
+  //@ ensures stations.length === 1 ==> 1 < \result.length && \result[1] === "  " + stationNode(stations[0], stationLabel(stations[0]))
   // Security testing can stop the plan when it is blocked or fails
-  //@ ensures \result[1 + stepCount(stations.length)] === "  m6 -.->|blocked or failed| stop([\"stops\"]):::todo"
-  // Each move back is an arrow from the milestone it left to the one it went back to, labelled with its time
-  //@ ensures forall(k: nat, k < moves.length ==> lineAt(\result, 2 + stepCount(stations.length) + k) === moveLine(moves[k]))
+  //@ ensures stations.length > 0 ==> \result[1 + stepCount(stations.length)] === "  m6 -.->|blocked or failed| x([\"stops\"]):::todo"
+  // Each move back is an arrow from the milestone it left to the one it went back to, labelled no or edit and its time
+  //@ ensures stations.length > 0 ==> forall(k: nat, k < moves.length ==> lineAt(\result, 2 + stepCount(stations.length) + k) === "  m" + moves[k].from + " ==>|\"" + labelFrom((moves[k].from === 2 || moves[k].from === 4 ? "no" : "edit") + " · ↩ " + moves[k].clock, 0, false, false) + "\"| m" + moves[k].to)
   // Note: the four classes the nodes use.
-  //@ ensures \result[2 + stepCount(stations.length) + moves.length] === "  classDef done fill:#dafbe1,stroke:#1a7f37,color:#1a7f37"
-  //@ ensures \result[3 + stepCount(stations.length) + moves.length] === "  classDef now fill:#fff1e5,stroke:#bc4c00,color:#bc4c00,stroke-width:3px"
-  //@ ensures \result[4 + stepCount(stations.length) + moves.length] === "  classDef stopped fill:#ffebe9,stroke:#cf222e,color:#cf222e"
-  //@ ensures \result[5 + stepCount(stations.length) + moves.length] === "  classDef todo fill:#ffffff,stroke:#8c959f,color:#57606a,stroke-dasharray:4 3"
+  //@ ensures stations.length > 0 ==> \result[2 + stepCount(stations.length) + moves.length] === "  classDef done fill:#dafbe1,stroke:#1a7f37,color:#1a7f37"
+  //@ ensures stations.length > 0 ==> \result[3 + stepCount(stations.length) + moves.length] === "  classDef now fill:#fff1e5,stroke:#bc4c00,color:#bc4c00,stroke-width:3px"
+  //@ ensures stations.length > 0 ==> \result[4 + stepCount(stations.length) + moves.length] === "  classDef stopped fill:#ffebe9,stroke:#cf222e,color:#cf222e"
+  //@ ensures stations.length > 0 ==> \result[5 + stepCount(stations.length) + moves.length] === "  classDef todo fill:#ffffff,stroke:#8c959f,color:#57606a,stroke-dasharray:4 3"
   const lines: string[] = [];
-  lines.push("flowchart TD");
+  if (stations.length === 0) return lines;
+  lines.push("flowchart LR");
   let at = 0;
   while (at + 1 < stations.length) {
     //@ invariant at + 1 <= stations.length || at === 0
     //@ invariant lines.length === 1 + at
-    //@ invariant lines[0] === "flowchart TD"
-    //@ invariant forall(k: nat, k < at ==> k + 1 < stations.length && 1 + k < lines.length && lines[1 + k] === stepLine(stations[k], stations[k + 1]))
+    //@ invariant lines[0] === "flowchart LR"
+    //@ invariant forall(k: nat, k < at ==> k + 1 < stations.length && 1 + k < lines.length && lines[1 + k] === "  " + stationNode(stations[k], stationLabel(stations[k])) + " " + (stations[k + 1].status === "to-do" ? "-.->" : "-->") + (stations[k].milestone === 6 ? "|proven|" : stations[k].milestone === 2 || stations[k].milestone === 4 ? "|yes|" : "") + " " + stationNode(stations[k + 1], stationLabel(stations[k + 1])))
     //@ decreases stations.length - at
-    lines.push(stepLine(stations[at]!, stations[at + 1]!));
+    const step = stepLine(stations[at]!, stations[at + 1]!);
+    lines.push(step);
     at = at + 1;
   }
-  if (stations.length === 1) lines.push("  " + stationNode(stations[0]!));
-  lines.push("  m6 -.->|blocked or failed| stop([\"stops\"]):::todo");
+  if (stations.length === 1) {
+    const alone = nodeLine(stations[0]!);
+    lines.push(alone);
+  }
+  lines.push("  m6 -.->|blocked or failed| x([\"stops\"]):::todo");
   let j = 0;
   while (j < moves.length) {
     //@ invariant j <= moves.length
     //@ invariant lines.length === 2 + stepCount(stations.length) + j
-    //@ invariant lines[0] === "flowchart TD"
-    //@ invariant forall(k: nat, k + 1 < stations.length ==> 1 + k < lines.length && lines[1 + k] === stepLine(stations[k], stations[k + 1]))
-    //@ invariant stations.length === 1 ==> 1 < lines.length && lines[1] === "  " + stationNode(stations[0])
-    //@ invariant lines[1 + stepCount(stations.length)] === "  m6 -.->|blocked or failed| stop([\"stops\"]):::todo"
-    //@ invariant forall(k: nat, k < j ==> k < moves.length && lineAt(lines, 2 + stepCount(stations.length) + k) === moveLine(moves[k]))
+    //@ invariant lines[0] === "flowchart LR"
+    //@ invariant forall(k: nat, k + 1 < stations.length ==> 1 + k < lines.length && lines[1 + k] === "  " + stationNode(stations[k], stationLabel(stations[k])) + " " + (stations[k + 1].status === "to-do" ? "-.->" : "-->") + (stations[k].milestone === 6 ? "|proven|" : stations[k].milestone === 2 || stations[k].milestone === 4 ? "|yes|" : "") + " " + stationNode(stations[k + 1], stationLabel(stations[k + 1])))
+    //@ invariant stations.length === 1 ==> 1 < lines.length && lines[1] === "  " + stationNode(stations[0], stationLabel(stations[0]))
+    //@ invariant lines[1 + stepCount(stations.length)] === "  m6 -.->|blocked or failed| x([\"stops\"]):::todo"
+    //@ invariant forall(k: nat, k < j ==> k < moves.length && lineAt(lines, 2 + stepCount(stations.length) + k) === "  m" + moves[k].from + " ==>|\"" + labelFrom((moves[k].from === 2 || moves[k].from === 4 ? "no" : "edit") + " · ↩ " + moves[k].clock, 0, false, false) + "\"| m" + moves[k].to)
     //@ decreases moves.length - j
-    lines.push(moveLine(moves[j]!));
+    const back = moveLine(moves[j]!);
+    lines.push(back);
     j = j + 1;
   }
   lines.push("  classDef done fill:#dafbe1,stroke:#1a7f37,color:#1a7f37");
@@ -181,21 +256,27 @@ export function mermaidChart(stations: Station[], moves: MoveBack[]): string[] {
 
 // The proof tests of the chart live here: their contracts name the helpers above, which lsc carries only within this file.
 // pdd_spot: The reviewers, on their second try, are a diamond marked now, with the question mark and the try.
-//@ ensures \result === "m2{\"● reviewers? · try 2 of 5\"}:::now"
+//@ ensures \result === "  m2{\"● reviewers? · try 2 of 5\"}:::now"
 export function spotReviewersDiamond(): string {
-  return stationNode({ milestone: 2, status: "now", tries: "try 2 of 5", redone: 0 });
+  return nodeLine({ milestone: 2, status: "now", tries: "try 2 of 5", redone: 0 });
+}
+
+// pdd_spot: The person's approval is a diamond too, with its question mark, still to do.
+//@ ensures \result === "  m4{\"○ approval?\"}:::todo"
+export function spotApprovalDiamond(): string {
+  return nodeLine({ milestone: 4, status: "to-do", tries: "", redone: 0 });
 }
 
 // pdd_spot: A redone milestone that decides nothing is a rounded box that says how often it was redone.
-//@ ensures \result === "m1([\"✓ contracts · redone ×2\"]):::done"
+//@ ensures \result === "  m1([\"✓ contracts · redone ×2\"]):::done"
 export function spotRedoneBox(): string {
-  return stationNode({ milestone: 1, status: "done", tries: "", redone: 2 });
+  return nodeLine({ milestone: 1, status: "done", tries: "", redone: 2 });
 }
 
 // pdd_spot: Stopped security testing is a diamond in the stopped class, with its tries.
-//@ ensures \result === "m6{\"✗ security? · try 3 of 10\"}:::stopped"
+//@ ensures \result === "  m6{\"✗ security? · try 3 of 10\"}:::stopped"
 export function spotStoppedSecurity(): string {
-  return stationNode({ milestone: 6, status: "stopped", tries: "try 3 of 10", redone: 0 });
+  return nodeLine({ milestone: 6, status: "stopped", tries: "try 3 of 10", redone: 0 });
 }
 
 // pdd_spot: The step from the reviewers to a plan still to do is dotted and answers yes.
@@ -204,16 +285,46 @@ export function spotDottedAhead(): string {
   return stepLine({ milestone: 2, status: "now", tries: "try 2 of 5", redone: 0 }, { milestone: 3, status: "to-do", tries: "", redone: 0 });
 }
 
+// pdd_spot: The step out of the approval answers yes.
+//@ ensures \result === "  m4{\"● approval?\"}:::now -.->|yes| m5([\"○ code+proof\"]):::todo"
+export function spotApprovalAnswersYes(): string {
+  return stepLine({ milestone: 4, status: "now", tries: "", redone: 0 }, { milestone: 5, status: "to-do", tries: "", redone: 0 });
+}
+
 // pdd_spot: Once shipping is under way, the step from security testing is solid and answers proven.
 //@ ensures \result === "  m6{\"✓ security? · 2 tries\"}:::done -->|proven| m7([\"● ship\"]):::now"
 export function spotSolidProven(): string {
   return stepLine({ milestone: 6, status: "done", tries: "2 tries", redone: 0 }, { milestone: 7, status: "now", tries: "", redone: 0 });
 }
 
-// pdd_spot: A move back from the reviewers to the contracts is a thick arrow from m2 to m1 with its time.
-//@ ensures \result === "  m2 ==>|\"↩ 14:02\"| m1"
+// pdd_spot: A step between two done milestones is solid and, out of a box, answers nothing.
+//@ ensures \result === "  m0([\"✓ intent\"]):::done --> m1([\"✓ contracts\"]):::done"
+export function spotDoneToDone(): string {
+  return stepLine({ milestone: 0, status: "done", tries: "", redone: 0 }, { milestone: 1, status: "done", tries: "", redone: 0 });
+}
+
+// pdd_spot: The step into stopped security testing is solid.
+//@ ensures \result === "  m5([\"✓ code+proof\"]):::done --> m6{\"✗ security? · try 3 of 10\"}:::stopped"
+export function spotDoneToStopped(): string {
+  return stepLine({ milestone: 5, status: "done", tries: "", redone: 0 }, { milestone: 6, status: "stopped", tries: "try 3 of 10", redone: 0 });
+}
+
+// pdd_spot: A move back from the reviewers to the contracts is a thick arrow from m2 to m1, answering no, with its time.
+//@ ensures \result === "  m2 ==>|\"no · ↩ 14:02\"| m1"
 export function spotMoveBack(): string {
   return moveLine({ from: 2, to: 1, clock: "14:02" });
+}
+
+// pdd_spot: A move back from security testing is an edit.
+//@ ensures \result === "  m6 ==>|\"edit · ↩ 16:40\"| m1"
+export function spotEditBack(): string {
+  return moveLine({ from: 6, to: 1, clock: "16:40" });
+}
+
+// pdd_spot: A move back's time is cleaned like any label, so it can't end the arrow or start a node.
+//@ ensures \result === "  m1 ==>|\"edit · ↩ 14:02 m0 evil pwn\"| m0"
+export function spotClockCleaned(): string {
+  return moveLine({ from: 1, to: 0, clock: "14:02\"| m0\n  evil[\"pwn" });
 }
 
 // pdd_spot: A label loses its quotes, brackets and line breaks, and its spaces close up.
@@ -222,8 +333,26 @@ export function spotLabelCleaned(): string {
   return mermaidLabel("  a \"b\"\n[c] ");
 }
 
+// pdd_spot: A label keeps every other character as it is, in order.
+//@ ensures \result === "✓ é·x+y"
+export function spotLabelKeeps(): string {
+  return mermaidLabel("\t✓  é·x+y ");
+}
+
 // pdd_spot: Two stations and a move back make a chart of eight lines: the step, the way out, the move back, then the classes.
-//@ ensures \result.length === 8 && \result[1] === "  m0([\"✓ intent\"]):::done --> m1([\"● contracts · redone ×1\"]):::now" && \result[2] === "  m6 -.->|blocked or failed| stop([\"stops\"]):::todo" && \result[3] === "  m1 ==>|\"↩ 14:02\"| m0"
+//@ ensures \result.length === 8 && \result[0] === "flowchart LR" && \result[1] === "  m0([\"✓ intent\"]):::done --> m1([\"● contracts · redone ×1\"]):::now" && \result[2] === "  m6 -.->|blocked or failed| x([\"stops\"]):::todo" && \result[3] === "  m1 ==>|\"edit · ↩ 14:02\"| m0"
 export function spotTwoStations(): string[] {
   return mermaidChart([{ milestone: 0, status: "done", tries: "", redone: 0 }, { milestone: 1, status: "now", tries: "", redone: 1 }], [{ from: 1, to: 0, clock: "14:02" }]);
+}
+
+// pdd_spot: A station alone is drawn as its node on a line of its own.
+//@ ensures \result.length === 7 && \result[1] === "  m0([\"● intent\"]):::now"
+export function spotOneStation(): string[] {
+  return mermaidChart([{ milestone: 0, status: "now", tries: "", redone: 0 }], []);
+}
+
+// pdd_spot: No stations draw no chart, even with a move back.
+//@ ensures \result.length === 0
+export function spotNoStations(): string[] {
+  return mermaidChart([], [{ from: 2, to: 1, clock: "14:02" }]);
 }

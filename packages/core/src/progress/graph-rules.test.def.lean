@@ -50,3 +50,13 @@ method spotActivePlanGone  returns (res : Int)
   ensures ensures_1: (res = -1 : Prop)
   do
     return Pure.spotActivePlanGone
+
+method spotTiedPlansFocusTheFirst  returns (res : Int)
+  ensures ensures_1: (res = 1 : Prop)
+  do
+    return Pure.spotTiedPlansFocusTheFirst
+
+method spotUnmovedPlanNeverLatest  returns (res : Int)
+  ensures ensures_1: (res = 1 : Prop)
+  do
+    return Pure.spotUnmovedPlanNeverLatest

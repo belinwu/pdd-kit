@@ -120,11 +120,37 @@ def lastTryIn (flags : Array Bool) (tries : Array Int) (n : Nat) : Int :=
       lastTryIn flags tries (n - 1)
 termination_by n
 
-def setCount (flags : Array Bool) (n : Nat) : Int :=
-  if n ≤ 0 ∨ n > flags.size then
+def reentryStart (ms : Array Int) (n : Nat) : Nat :=
+  if n ≤ 1 ∨ n > ms.size then
     0
   else
-    setCount flags (n - 1) + (if flags[n - 1]! then 1 else 0)
+    if ms[n - 1]! < 5 ∧ ms[n - 2]! ≥ 5 then
+      n - 1
+    else
+      reentryStart ms (n - 1)
+termination_by n
+
+def loopStart (ms : Array Int) (index : Int) : Nat :=
+  if index = 6 then
+    roundStart ms ms.size
+  else
+    reentryStart ms ms.size
+
+def lastTryFrom (flags : Array Bool) (tries : Array Int) («from» : Nat) (n : Nat) : Int :=
+  if n ≤ «from» ∨ n > flags.size ∨ n > tries.size then
+    0
+  else
+    if flags[n - 1]! then
+      tries[n - 1]!
+    else
+      lastTryFrom flags tries «from» (n - 1)
+termination_by n
+
+def flagsBetween (flags : Array Bool) («from» : Nat) (n : Nat) : Int :=
+  if n ≤ «from» ∨ n > flags.size then
+    0
+  else
+    flagsBetween flags «from» (n - 1) + (if flags[n - 1]! then 1 else 0)
 termination_by n
 
 def atMilestone (ms : Array Int) (m : Int) (n : Nat) : Int :=
@@ -134,38 +160,35 @@ def atMilestone (ms : Array Int) (m : Int) (n : Nat) : Int :=
     atMilestone ms m (n - 1) + (if ms[n - 1]! = m then 1 else 0)
 termination_by n
 
-def shownTries (index : Int) (status : MilestoneStatus) (reviews : Array Bool) (attacks : Array Bool) (tries : Array Int) : Int :=
-  if (index = 2 ∨ index = 6) ∧ status = MilestoneStatus.done ∧ (lastTryIn (if index = 2 then reviews else attacks) tries (if index = 2 then reviews else attacks).size > 1 ∨ setCount (if index = 2 then reviews else attacks) (if index = 2 then reviews else attacks).size > 1) then
-    lastTryIn (if index = 2 then reviews else attacks) tries (if index = 2 then reviews else attacks).size
+def shownTries (index : Int) (status : MilestoneStatus) (ms : Array Int) (reviews : Array Bool) (attacks : Array Bool) (tries : Array Int) : Int :=
+  if (index = 2 ∨ index = 6) ∧ status = MilestoneStatus.done ∧ (lastTryFrom (if index = 2 then reviews else attacks) tries (loopStart ms index) (if index = 2 then reviews else attacks).size > 1 ∨ flagsBetween (if index = 2 then reviews else attacks) (loopStart ms index) (if index = 2 then reviews else attacks).size > 1) then
+    lastTryFrom (if index = 2 then reviews else attacks) tries (loopStart ms index) (if index = 2 then reviews else attacks).size
   else
     0
 
-def triesWords (index : Int) (status : MilestoneStatus) (step : String) (reviewTries : Int) (attackTries : Int) (reviews : Array Bool) (attacks : Array Bool) (tries : Array Int) : String :=
-  if status = MilestoneStatus.now ∧ step = "plan.review" then
+def triesWords (index : Int) (status : MilestoneStatus) (step : String) (reviewTries : Int) (attackTries : Int) (ms : Array Int) (reviews : Array Bool) (attacks : Array Bool) (tries : Array Int) : String :=
+  if status = MilestoneStatus.now ∧ index = 2 ∧ step = "plan.review" then
     "try " ++ toString reviewTries ++ " of 5"
   else
-    if status = MilestoneStatus.now ∧ step = "prove.attack" then
+    if status = MilestoneStatus.now ∧ index = 6 ∧ step = "prove.attack" then
       "try " ++ toString attackTries ++ " of 10"
     else
-      if shownTries index status reviews attacks tries > 0 then
-        toString (shownTries index status reviews attacks tries) ++ (if shownTries index status reviews attacks tries = 1 then " try" else " tries")
+      if shownTries index status ms reviews attacks tries > 0 then
+        toString (shownTries index status ms reviews attacks tries) ++ (if shownTries index status ms reviews attacks tries = 1 then " try" else " tries")
       else
         ""
 
 def foldKey (slug : String) (m : Int) : String :=
   "fold:plan:" ++ slug ++ ":" ++ toString m
 
-def moveWords (steps : Array String) (ats : Array String) (k : Int) : String :=
-  if k ≥ 1 ∧ k < steps.size ∧ k < ats.size then
-    steps[(k - 1).toNat]! ++ ">" ++ steps[k.toNat]! ++ "@" ++ ats[k.toNat]!
-  else
-    ""
+def sameMove (steps : Array String) (ats : Array String) (j : Nat) (k : Nat) : Bool :=
+  j ≥ 1 ∧ k ≥ 1 ∧ j < steps.size ∧ k < steps.size ∧ j < ats.size ∧ k < ats.size ∧ steps[j - 1]! = steps[k - 1]! ∧ steps[j]! = steps[k]! ∧ ats[j]! = ats[k]!
 
-def sameMovesBefore (ms : Array Int) (legal : Array Bool) (steps : Array String) (ats : Array String) (m : Int) (k : Int) (n : Nat) : Int :=
+def sameMovesBefore (ms : Array Int) (legal : Array Bool) (steps : Array String) (ats : Array String) (m : Int) (k : Nat) (n : Nat) : Int :=
   if n ≤ 0 ∨ n > ms.size then
     0
   else
-    sameMovesBefore ms legal steps ats m k (n - 1) + (if n ≥ 2 ∧ isJump ms legal (n - 1) ∧ ms[n - 2]! = m ∧ moveWords steps ats (n - 1) = moveWords steps ats k then 1 else 0)
+    sameMovesBefore ms legal steps ats m k (n - 1) + (if n ≥ 2 ∧ isJump ms legal (n - 1) ∧ ms[n - 2]! = m ∧ sameMove steps ats (n - 1) k then 1 else 0)
 termination_by n
 
 def movesOutOf (ms : Array Int) (legal : Array Bool) (m : Int) (n : Nat) : Nat :=
@@ -197,13 +220,13 @@ def itemAt (items : Array GroupItem) (i : Int) : GroupItem :=
     { kind := ItemKind.quick, status := MilestoneStatus.«to-do», label := "", tries := "", key := "", entries := #[], milestone := -1, redone := 0, repairs := 0, «from» := -1, «to» := -1, «at» := "", folded := 0, stop := "", entry := -1 }
 
 def isMilestoneItem (item : GroupItem) (slug : String) (index : Int) (step : String) («at» : Int) (finished : Bool) (reviewTries : Int) (attackTries : Int) (ms : Array Int) (legal : Array Bool) (reviews : Array Bool) (attacks : Array Bool) (repairs : Array Bool) (tries : Array Int) : Bool :=
-  item.kind = ItemKind.milestone ∧ item.milestone = index ∧ item.status = milestoneStatus index «at» finished (step = "blocked" ∨ step = "failed") ∧ item.label = milestoneLabel index ∧ item.tries = triesWords index item.status step reviewTries attackTries reviews attacks tries ∧ item.redone = jumpsInto ms legal index ms.size ∧ item.repairs = (if index = 6 ∧ item.status ≠ MilestoneStatus.«to-do» then repairsBetween repairs (roundStart ms ms.size) ms.size else 0) ∧ (item.entries).size = atMilestone ms index ms.size ∧ item.key = (if (item.entries).size > 0 then "plan:" ++ slug ++ ":" ++ toString index else "") ∧ item.stop = (if item.status = MilestoneStatus.stopped ∧ (step = "blocked" ∨ step = "failed") then step else "") ∧ item.«from» = -1 ∧ item.«to» = -1 ∧ item.«at» = "" ∧ item.folded = 0 ∧ item.entry = -1
+  item.kind = ItemKind.milestone ∧ item.milestone = index ∧ item.status = milestoneStatus index «at» finished (step = "blocked" ∨ step = "failed") ∧ item.label = milestoneLabel index ∧ item.tries = triesWords index item.status step reviewTries attackTries ms reviews attacks tries ∧ item.redone = jumpsInto ms legal index ms.size ∧ item.repairs = (if index = 6 ∧ item.status ≠ MilestoneStatus.«to-do» then repairsBetween repairs (roundStart ms ms.size) ms.size else 0) ∧ (item.entries).size = atMilestone ms index ms.size ∧ item.key = (if (item.entries).size > 0 then "plan:" ++ slug ++ ":" ++ toString index else "") ∧ item.stop = (if item.status = MilestoneStatus.stopped ∧ (step = "blocked" ∨ step = "failed") then step else "") ∧ item.«from» = -1 ∧ item.«to» = -1 ∧ item.«at» = "" ∧ item.folded = 0 ∧ item.entry = -1
 
 def isFoldItem (item : GroupItem) (slug : String) (m : Int) («open» : Bool) (folded : Int) : Bool :=
   item.kind = ItemKind.fold ∧ item.status = MilestoneStatus.done ∧ item.folded = folded ∧ item.label = (if «open» then if folded = 1 then "fold the earlier move back" else "fold the " ++ toString folded ++ " earlier moves back" else toString folded ++ " earlier move" ++ (if folded = 1 then "" else "s") ++ " back") ∧ item.key = foldKey slug m ∧ (item.entries).size = folded ∧ item.tries = "" ∧ item.milestone = -1 ∧ item.redone = 0 ∧ item.repairs = 0 ∧ item.«from» = -1 ∧ item.«to» = -1 ∧ item.«at» = "" ∧ item.stop = "" ∧ item.entry = -1
 
 def isMoveItem (item : GroupItem) (slug : String) (m : Int) (k : Nat) (ms : Array Int) (legal : Array Bool) (steps : Array String) (ats : Array String) (origin : Array Int) : Bool :=
-  k ≥ 1 ∧ k < ms.size ∧ k < ats.size ∧ k < origin.size ∧ isJump ms legal k ∧ ms[k - 1]! = m ∧ item.kind = ItemKind.move ∧ item.status = MilestoneStatus.done ∧ item.entry = k ∧ item.«from» = m ∧ item.«to» = ms[k]! ∧ item.«at» = ats[k]! ∧ item.label = "back to the " ++ milestoneShortName ms[k]! ∧ item.key = "jump:plan:" ++ slug ++ ":" ++ toString m ++ ":" ++ moveWords steps ats k ++ "#" ++ toString (sameMovesBefore ms legal steps ats m k k) ∧ (item.entries).size = 1 ∧ item.entries[0]! = origin[k]! ∧ item.tries = "" ∧ item.milestone = -1 ∧ item.redone = 0 ∧ item.repairs = 0 ∧ item.folded = 0 ∧ item.stop = ""
+  k ≥ 1 ∧ k < ms.size ∧ k < steps.size ∧ k < ats.size ∧ k < origin.size ∧ isJump ms legal k ∧ ms[k - 1]! = m ∧ item.kind = ItemKind.move ∧ item.status = MilestoneStatus.done ∧ item.entry = k ∧ item.«from» = m ∧ item.«to» = ms[k]! ∧ item.«at» = ats[k]! ∧ item.label = "back to the " ++ milestoneShortName ms[k]! ∧ item.key = "jump:plan:" ++ slug ++ ":" ++ toString m ++ ":" ++ steps[k - 1]! ++ ">" ++ steps[k]! ++ "@" ++ ats[k]! ++ "#" ++ toString (sameMovesBefore ms legal steps ats m k k) ∧ (item.entries).size = 1 ∧ item.entries[0]! = origin[k]! ∧ item.tries = "" ∧ item.milestone = -1 ∧ item.redone = 0 ∧ item.repairs = 0 ∧ item.folded = 0 ∧ item.stop = ""
 
 def itemsBetween (ms : Array Int) (legal : Array Bool) (slug : String) (expanded : Array String) («from» : Nat) («to» : Nat) : Nat :=
   if «to» ≤ «from» then

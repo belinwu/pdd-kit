@@ -181,8 +181,20 @@ prove_correct spotNoTries by
   all_goals (simp_all [Pure.jumpsInto, Pure.isJump, Pure.lastTryIn])
 
 
-prove_correct setCount by
-  velvet_vcgen [setCount] with finish
+prove_correct reentryStart by
+  velvet_vcgen [reentryStart] with finish
+
+prove_correct loopStart by
+  velvet_vcgen [loopStart] with finish
+
+prove_correct lastTryFrom by
+  velvet_vcgen [lastTryFrom] with finish
+
+prove_correct flagsBetween by
+  velvet_vcgen [flagsBetween] with finish
+
+prove_correct sameMove by
+  velvet_vcgen [sameMove] with finish
 
 prove_correct atMilestone by
   velvet_vcgen [atMilestone] with finish
@@ -195,9 +207,6 @@ prove_correct triesWords by
 
 prove_correct foldKey by
   velvet_vcgen [foldKey] with finish
-
-prove_correct moveWords by
-  velvet_vcgen [moveWords] with finish
 
 prove_correct sameMovesBefore by
   velvet_vcgen [sameMovesBefore] with finish
@@ -287,20 +296,45 @@ prove_correct milestoneEntries by
                 | (have h := holdsNumber_push_at (xs := out) if_cond.2; exact_mod_cast h))
            | (exfalso; apply if_cond; simp only [Bool.and_eq_true, decide_eq_true_eq]; exact ⟨hmj, by omega⟩))
 
-prove_correct setTotal by
-  velvet_vcgen [setTotal] with (expose_names; try finish)
+prove_correct planningRoundStart by
+  velvet_vcgen [planningRoundStart] with (expose_names; try finish)
   all_goals first
-    | exact (setCount_zero flags).symm
-    | (rw [setCount_succ flags k h_loop]; split_ifs <;> simp_all <;> omega)
+    | exact (roundStart_zero ms).symm
+    | (rw [roundStart_succ ms i h_loop]; simp_all)
 
+prove_correct reentry by
+  velvet_vcgen [reentry] with (expose_names; try finish)
+  all_goals first
+    | exact (reentryStart_zero ms).symm
+    | (rw [reentryStart_succ ms i h_loop]; split_ifs <;> simp_all <;> omega)
+
+prove_correct lastTryAfter by
+  velvet_vcgen [lastTryAfter] with (expose_names; try finish)
+  all_goals first
+    | exact (lastTryFrom_zero flags tries «from»).symm
+    | (rw [lastTryFrom_succ flags tries «from» k h_loop (by omega)]; split_ifs <;> simp_all <;> omega)
+
+prove_correct flagsAfter by
+  velvet_vcgen [flagsAfter] with (expose_names; try finish)
+  all_goals first
+    | exact (flagsBetween_zero flags «from»).symm
+    | (rw [flagsBetween_succ flags «from» k h_loop]; split_ifs <;> simp_all <;> omega)
+
+set_option maxHeartbeats 1600000 in
 prove_correct milestoneItem by
   velvet_vcgen [milestoneItem] with (expose_names)
   all_goals (try (split_ifs <;> omega))
   all_goals (try (simp only [Pure.holdsEntry]; exact ensures_2_1))
   all_goals (have hs := milestoneStatus_eq ensures_1 ensures_2 ensures_3 ensures_4)
-  all_goals (subst_vars; try simp only [Pure.isMilestoneItem, Pure.triesWords, Pure.shownTries, decide_eq_true_eq, Bool.and_eq_true, Bool.decide_or])
+  all_goals (subst_vars; try simp only [Pure.isMilestoneItem, Pure.triesWords, Pure.shownTries, Pure.loopStart, decide_eq_true_eq, Bool.and_eq_true, Bool.decide_or])
   all_goals (repeat' apply And.intro)
-  all_goals first | trivial | rfl | (simp only [Bool.or_eq_true, decide_eq_true_eq, gt_iff_lt, and_assoc]; done)
+  all_goals first
+    | trivial
+    | rfl
+    | (simp only [Bool.or_eq_true, decide_eq_true_eq, gt_iff_lt, and_assoc]; done)
+    | (simp only [if_cond, ↓reduceIte, and_assoc, Bool.or_eq_true, decide_eq_true_eq, gt_iff_lt]; done)
+    | (simp (config := { decide := true }) only [if_cond, ↓reduceIte, and_assoc, Bool.or_eq_true, decide_eq_true_eq, gt_iff_lt, true_and, and_true, and_false, false_and, true_or, or_false, false_or]; done)
+    | (simp (config := { decide := true }) only [↓reduceIte, and_assoc, Bool.or_eq_true, decide_eq_true_eq, gt_iff_lt, true_and, and_true, and_false, false_and, true_or, or_false, false_or]; done)
 
 prove_correct sameMoves by
   velvet_vcgen [sameMoves] with (expose_names; try finish)
@@ -311,20 +345,18 @@ prove_correct sameMoves by
   all_goals (simp only [Bool.and_eq_true, decide_eq_true_eq] at h_loop
              rw [sameMovesBefore_succ ms legal steps ats m k n h_loop.2]
              subst invariant_3)
-  all_goals first
-    | (simp only [Bool.and_eq_true, decide_eq_true_eq] at if_cond if_cond_1
-       obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := if_cond
-       have hj : Pure.isJump ms legal n = true := by
-         simp only [Pure.isJump, decide_eq_true_eq]; exact ⟨by omega, h_loop.2, h2, h3, h4⟩
-       rw [if_pos ⟨hj, h5, by rw [← ensures_1, ← ensures_1_1]; exact if_cond_1⟩]; try simp; done)
-    | (have hc : ¬ (Pure.isJump ms legal n = true ∧ ms[n - 1]! = m ∧ Pure.moveWords steps ats n = Pure.moveWords steps ats k) := by
-         rintro ⟨hj, hm, hw⟩
-         simp only [Pure.isJump, decide_eq_true_eq] at hj
-         obtain ⟨h1, h2, h3, h4, h5⟩ := hj
-         first
-           | (apply if_cond; simp only [Bool.and_eq_true, decide_eq_true_eq]; exact ⟨⟨⟨⟨h1, h3⟩, h4⟩, h5⟩, hm⟩)
-           | (apply if_cond_1; simp only [decide_eq_true_eq]; rw [ensures_1, ensures_1_1]; exact hw)
-       rw [if_neg hc]; try simp; done)
+  all_goals (simp only [Bool.and_eq_true, decide_eq_true_eq] at if_cond)
+  all_goals (
+    have hiff : (Pure.isJump ms legal n = true ∧ ms[n - 1]! = m ∧ Pure.sameMove steps ats n k = true) ↔
+        ((((((((((((1 ≤ n ∧ n < legal.size) ∧ legal[n]! = true) ∧ ms[n]! < ms[n - 1]!) ∧ ms[n - 1]! = m) ∧ n < steps.size) ∧
+          n < ats.size) ∧ 1 ≤ k) ∧ k < steps.size) ∧ k < ats.size) ∧ steps[n - 1]! = steps[k - 1]!) ∧ steps[n]! = steps[k]!) ∧
+          ats[n]! = ats[k]!) := by
+      simp only [Pure.isJump, Pure.sameMove, decide_eq_true_eq, Bool.and_eq_true]
+      have := h_loop.2
+      constructor <;> intro h <;> tauto
+    first
+      | (rw [if_pos (hiff.mpr if_cond)])
+      | (rw [if_neg (fun h => if_cond (hiff.mp h))]; simp))
 
 set_option maxHeartbeats 1600000 in
 prove_correct moveItems by
@@ -418,7 +450,7 @@ prove_correct moveItems by
            first
            | (have hc' := if_cond_1
               simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true] at hc'
-              obtain ⟨⟨⟨⟨⟨⟨c1, c2⟩, c3⟩, c4⟩, c5⟩, c6⟩, c7⟩ := hc'
+              obtain ⟨⟨⟨⟨⟨⟨⟨c1, c2⟩, c2b⟩, c3⟩, c4⟩, c5⟩, c6⟩, c7⟩ := hc'
               have hjj : Pure.isJump ms legal j = true := by
                 simp only [Pure.isJump, decide_eq_true_eq]; exact ⟨c1, h_loop, by omega, c4, c5⟩
               rw [if_pos ⟨hjj, c6⟩] at hs
@@ -468,7 +500,7 @@ prove_correct moveItems by
                 apply if_cond_1
                 simp only [Pure.isJump, decide_eq_true_eq] at hjj
                 simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true]
-                exact ⟨⟨⟨⟨⟨⟨hjj.1, by omega⟩, by omega⟩, hjj.2.2.2.1⟩, hjj.2.2.2.2⟩, hm⟩, ho⟩
+                exact ⟨⟨⟨⟨⟨⟨⟨hjj.1, by omega⟩, by omega⟩, by omega⟩, hjj.2.2.2.1⟩, hjj.2.2.2.2⟩, hm⟩, ho⟩
               by_cases hjm : Pure.isJump ms legal j = true ∧ ms[j - 1]! = m
               · rw [if_pos hjm] at hs
                 have hno : «open» = false ∧ j < a := by
@@ -543,7 +575,7 @@ prove_correct focusIndex by
              refine ⟨hmp, ?_⟩
              intro j hj hmj
              by_cases hjp : j = p
-             · subst hjp; exact ⟨String.lt_irrefl _, by omega⟩
+             · subst hjp; exact ⟨lt_irrefl _, by omega⟩
              · have hjp' : j < p := by omega
                rcases hcase with hb | ⟨⟨⟨h0, h1⟩, h2⟩, hlt⟩
                · rw [if_pos hb] at invariant_8; exact absurd hmj (invariant_8 j hjp')
@@ -551,7 +583,7 @@ prove_correct focusIndex by
                  rw [if_neg hb] at invariant_8
                  obtain ⟨_, hall⟩ := invariant_8
                  obtain ⟨hA, _⟩ := hall j hjp' hmj
-                 exact ⟨fun h => hA (String.lt_trans hlt h), fun _ => str_lt_of_not_lt_of_lt hA hlt⟩)
+                 exact ⟨fun h => hA (lt_trans hlt h), fun _ => by omega⟩)
 
 prove_correct planItems by
   velvet_vcgen [planItems] with (expose_names)
@@ -836,7 +868,7 @@ prove_correct spotReviewersOnTheirTry by
        have hs := ensures_1.2.2.1
        have ht := ensures_1.2.2.2.2.1
        rw [ht, hs]
-       simp (config := { decide := true }) [Pure.shownTries, Pure.lastTryIn, Pure.setCount]
+       simp (config := { decide := true }) [Pure.shownTries, Pure.loopStart, Pure.reentryStart, Pure.roundStart, Pure.lastTryFrom, Pure.flagsBetween]
        done)
 
 prove_correct spotFinishedLoopTries by
@@ -847,12 +879,24 @@ prove_correct spotFinishedLoopTries by
        have hs := ensures_1.2.2.1
        have ht := ensures_1.2.2.2.2.1
        rw [ht, hs]
-       simp (config := { decide := true }) [Pure.milestoneStatus, Pure.triesWords, Pure.shownTries, Pure.lastTryIn, Pure.setCount]
+       simp (config := { decide := true }) [Pure.milestoneStatus, Pure.triesWords, Pure.shownTries, Pure.loopStart, Pure.reentryStart, Pure.roundStart, Pure.lastTryFrom, Pure.flagsBetween]
        done)
+
+/-- setupItem's contract, as its proof shows it holds for every setup entry. -/
+theorem setupItem_contract (title step backend : String) (place : Int) :
+    Pure.isSetupItem (Pure.setupItem title step backend place) title step backend place = true := by
+  unfold Pure.isSetupItem Pure.setupItem
+  simp only [decide_eq_true_eq, Bool.and_eq_true]
+  repeat' apply And.intro
+  all_goals first | trivial | rfl | (simp; done)
 
 prove_correct spotSetupInstalling by
   velvet_vcgen [spotSetupInstalling] with (expose_names)
-  all_goals (simp only [Pure.spotSetupInstalling]; rfl)
+  all_goals (
+    have h := setupItem_contract "Verus" "setup.install" "verus" 0
+    simp only [Pure.isSetupItem, decide_eq_true_eq, Bool.and_eq_true] at h
+    simp only [Pure.spotSetupInstalling]
+    simp (config := { decide := true }) only [h, ↓reduceIte])
 
 prove_correct spotNoPlanNoPlanGroups by
   velvet_vcgen [spotNoPlanNoPlanGroups] with (expose_names)
@@ -865,3 +909,146 @@ prove_correct spotPlanAddsItsStages by
   all_goals first
     | rfl
     | (simp at ensures_1; simp [ensures_1]; done)
+
+prove_correct spotNoStaleAttacks by
+  velvet_vcgen [spotNoStaleAttacks] with (expose_names)
+  all_goals first
+    | rfl
+    | (simp only [Pure.isMilestoneItem, decide_eq_true_eq] at ensures_1
+       have hs := ensures_1.2.2.1
+       have ht := ensures_1.2.2.2.2.1
+       rw [ht, hs]
+       simp (config := { decide := true }) [Pure.milestoneStatus, Pure.triesWords, Pure.shownTries, Pure.loopStart, Pure.reentryStart, Pure.roundStart, Pure.lastTryFrom, Pure.flagsBetween]
+       done)
+
+prove_correct spotReviewersNewRound by
+  velvet_vcgen [spotReviewersNewRound] with (expose_names)
+  all_goals first
+    | rfl
+    | (simp only [Pure.isMilestoneItem, decide_eq_true_eq] at ensures_1
+       have hs := ensures_1.2.2.1
+       have ht := ensures_1.2.2.2.2.1
+       rw [ht, hs]
+       simp (config := { decide := true }) [Pure.milestoneStatus, Pure.triesWords, Pure.shownTries, Pure.loopStart, Pure.reentryStart, Pure.roundStart, Pure.lastTryFrom, Pure.flagsBetween]
+       done)
+
+prove_correct spotReviewTryOnItsMilestone by
+  velvet_vcgen [spotReviewTryOnItsMilestone] with (expose_names)
+  all_goals first
+    | rfl
+    | (simp only [Pure.isMilestoneItem, decide_eq_true_eq] at ensures_1
+       have hs := ensures_1.2.2.1
+       have ht := ensures_1.2.2.2.2.1
+       rw [ht, hs]
+       simp (config := { decide := true }) [Pure.milestoneStatus, Pure.triesWords, Pure.shownTries, Pure.loopStart, Pure.reentryStart, Pure.roundStart, Pure.lastTryFrom, Pure.flagsBetween]
+       done)
+
+prove_correct spotRoundRepairs by
+  velvet_vcgen [spotRoundRepairs] with (expose_names)
+  all_goals first
+    | rfl
+    | (simp only [Pure.isMilestoneItem, decide_eq_true_eq] at ensures_1
+       have hs := ensures_1.2.2.1
+       have hr := ensures_1.2.2.2.2.2.2.1
+       rw [hr, hs]
+       simp (config := { decide := true }) [Pure.milestoneStatus, Pure.repairsBetween, Pure.roundStart]
+       done)
+
+prove_correct spotStoppedOnBlocked by
+  velvet_vcgen [spotStoppedOnBlocked] with (expose_names)
+  all_goals first
+    | rfl
+    | (simp only [Pure.isMilestoneItem, decide_eq_true_eq] at ensures_1
+       have hs := ensures_1.2.2.1
+       have hp := ensures_1.2.2.2.2.2.2.2.2.2.1
+       rw [hp, hs]
+       simp (config := { decide := true }) [Pure.milestoneStatus]
+       done)
+
+prove_correct spotQuickCheckShown by
+  velvet_vcgen [spotQuickCheckShown] with (expose_names)
+  all_goals first
+    | rfl
+    | (simp at ensures_1; simp [ensures_1]; done)
+
+
+set_option maxRecDepth 20000 in
+prove_correct spotFoldShut by
+  velvet_vcgen [spotFoldShut] with (expose_names)
+  all_goals first
+    | (simp; done)
+    | (have h2 := ensures_2 (by simp (config := { decide := true }) [Pure.foldedMoves, Pure.jumpsOutOf, Pure.isJump])
+       simp (config := { decide := true }) [Pure.isFoldItem, Pure.foldedMoves, Pure.jumpsOutOf, Pure.isJump] at h2
+       subst ensures_1_1
+       simp (config := { decide := true }) only [h2, ↓reduceIte])
+
+set_option maxRecDepth 20000 in
+prove_correct spotFoldOpen by
+  velvet_vcgen [spotFoldOpen] with (expose_names)
+  all_goals first
+    | (simp; done)
+    | (have h2 := ensures_2 (by simp (config := { decide := true }) [Pure.foldedMoves, Pure.jumpsOutOf, Pure.isJump])
+       simp (config := { decide := true }) [Pure.isFoldItem, Pure.foldedMoves, Pure.jumpsOutOf, Pure.isJump] at h2
+       subst ensures_1_1
+       simp (config := { decide := true }) only [h2, ↓reduceIte])
+
+set_option maxRecDepth 20000 in
+prove_correct spotFoldShutShowsThree by
+  velvet_vcgen [spotFoldShutShowsThree] with (expose_names)
+  all_goals first
+    | (simp; done)
+    | (rw [ensures_1]
+       simp (config := { decide := true }) [Pure.foldedMoves, Pure.jumpsOutOf, Pure.isJump, Pure.shownMoves, Pure.movesOutOf])
+
+set_option maxRecDepth 20000 in
+prove_correct spotFoldOpenShowsAll by
+  velvet_vcgen [spotFoldOpenShowsAll] with (expose_names)
+  all_goals first
+    | (simp; done)
+    | (rw [ensures_1]
+       simp (config := { decide := true }) [Pure.foldedMoves, Pure.jumpsOutOf, Pure.isJump, Pure.shownMoves, Pure.movesOutOf])
+
+set_option maxRecDepth 20000 in
+prove_correct spotFirstSameMove by
+  velvet_vcgen [spotFirstSameMove] with (expose_names)
+  all_goals first
+    | (simp; done)
+    | (have h := ensures_4 2 (by decide) (by decide) (by simp (config := { decide := true }) [Pure.isJump]) (by decide)
+         (Or.inr (by simp (config := { decide := true }) [Pure.foldedMoves, Pure.jumpsOutOf, Pure.isJump]))
+       simp (config := { decide := true }) [Pure.isMoveItem, Pure.foldedMoves, Pure.jumpsOutOf, Pure.isJump, Pure.sameMovesBefore, Pure.sameMove] at h
+       subst ensures_1_1
+       simp (config := { decide := true }) only [h])
+
+set_option maxRecDepth 20000 in
+prove_correct spotSecondSameMove by
+  velvet_vcgen [spotSecondSameMove] with (expose_names)
+  all_goals first
+    | (simp; done)
+    | (have h := ensures_4 4 (by decide) (by decide) (by simp (config := { decide := true }) [Pure.isJump]) (by decide)
+         (Or.inr (by simp (config := { decide := true }) [Pure.foldedMoves, Pure.jumpsOutOf, Pure.isJump]))
+       simp (config := { decide := true }) [Pure.isMoveItem, Pure.foldedMoves, Pure.jumpsOutOf, Pure.isJump, Pure.sameMovesBefore, Pure.sameMove] at h
+       subst ensures_1_1
+       simp (config := { decide := true }) only [h])
+
+set_option maxRecDepth 20000 in
+prove_correct spotOtherSourceMove by
+  velvet_vcgen [spotOtherSourceMove] with (expose_names)
+  all_goals first
+    | (simp; done)
+    | (have h := ensures_4 4 (by decide) (by decide) (by simp (config := { decide := true }) [Pure.isJump]) (by decide)
+         (Or.inr (by simp (config := { decide := true }) [Pure.foldedMoves, Pure.jumpsOutOf, Pure.isJump]))
+       simp (config := { decide := true }) [Pure.isMoveItem, Pure.foldedMoves, Pure.jumpsOutOf, Pure.isJump, Pure.sameMovesBefore, Pure.sameMove] at h
+       subst ensures_1_1
+       simp (config := { decide := true }) only [h])
+
+prove_correct spotStoppedGroup by
+  velvet_vcgen [spotStoppedGroup] with (expose_names)
+  all_goals first
+    | (simp; done)
+    | (rw [ensures_5]; simp (config := { decide := true }) [Pure.groupStatus, Pure.statusFrom, Pure.stepsFrom, Pure.isMoveKind])
+
+prove_correct spotGroupCountsSteps by
+  velvet_vcgen [spotGroupCountsSteps] with (expose_names)
+  all_goals first
+    | (simp; done)
+    | (rw [ensures_7]; simp (config := { decide := true }) [Pure.stepsFrom, Pure.isMoveKind])

@@ -1,25 +1,50 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mermaidLabel, spotDottedAhead, spotLabelCleaned, spotMoveBack, spotRedoneBox, spotReviewersDiamond, spotSolidProven, spotStoppedSecurity, spotTwoStations } from "./mermaid.ts";
+import { mermaidChart, mermaidLabel, spotApprovalAnswersYes, spotApprovalDiamond, spotClockCleaned, spotDoneToDone, spotDoneToStopped, spotDottedAhead, spotEditBack, spotLabelCleaned, spotLabelKeeps, spotMoveBack, spotNoStations, spotOneStation, spotRedoneBox, spotReviewersDiamond, spotSolidProven, spotStoppedSecurity, spotTwoStations } from "./mermaid.ts";
 
 // The proof tests are in mermaid.ts, beside the helpers their contracts name; these run them and refute their wrong twins.
-test("spotReviewersDiamond", () => assert.equal(spotReviewersDiamond(), "m2{\"● reviewers? · try 2 of 5\"}:::now"));
-test("spotRedoneBox", () => assert.equal(spotRedoneBox(), "m1([\"✓ contracts · redone ×2\"]):::done"));
-test("spotStoppedSecurity", () => assert.equal(spotStoppedSecurity(), "m6{\"✗ security? · try 3 of 10\"}:::stopped"));
+test("spotReviewersDiamond", () => assert.equal(spotReviewersDiamond(), "  m2{\"● reviewers? · try 2 of 5\"}:::now"));
+test("spotApprovalDiamond", () => assert.equal(spotApprovalDiamond(), "  m4{\"○ approval?\"}:::todo"));
+test("spotRedoneBox", () => assert.equal(spotRedoneBox(), "  m1([\"✓ contracts · redone ×2\"]):::done"));
+test("spotStoppedSecurity", () => assert.equal(spotStoppedSecurity(), "  m6{\"✗ security? · try 3 of 10\"}:::stopped"));
 test("spotDottedAhead", () => assert.equal(spotDottedAhead(), "  m2{\"● reviewers? · try 2 of 5\"}:::now -.->|yes| m3([\"○ plan\"]):::todo"));
+test("spotApprovalAnswersYes", () => assert.equal(spotApprovalAnswersYes(), "  m4{\"● approval?\"}:::now -.->|yes| m5([\"○ code+proof\"]):::todo"));
 test("spotSolidProven", () => assert.equal(spotSolidProven(), "  m6{\"✓ security? · 2 tries\"}:::done -->|proven| m7([\"● ship\"]):::now"));
-test("spotMoveBack", () => assert.equal(spotMoveBack(), "  m2 ==>|\"↩ 14:02\"| m1"));
+test("spotDoneToDone", () => assert.equal(spotDoneToDone(), "  m0([\"✓ intent\"]):::done --> m1([\"✓ contracts\"]):::done"));
+test("spotDoneToStopped", () => assert.equal(spotDoneToStopped(), "  m5([\"✓ code+proof\"]):::done --> m6{\"✗ security? · try 3 of 10\"}:::stopped"));
+test("spotMoveBack", () => assert.equal(spotMoveBack(), "  m2 ==>|\"no · ↩ 14:02\"| m1"));
+test("spotEditBack", () => assert.equal(spotEditBack(), "  m6 ==>|\"edit · ↩ 16:40\"| m1"));
+test("spotClockCleaned", () => assert.equal(spotClockCleaned(), "  m1 ==>|\"edit · ↩ 14:02 m0 evil pwn\"| m0"));
 test("spotLabelCleaned", () => assert.equal(spotLabelCleaned(), "a b c"));
+test("spotLabelKeeps", () => assert.equal(spotLabelKeeps(), "✓ é·x+y"));
 test("spotTwoStations", () => assert.deepEqual(spotTwoStations(), [
-  "flowchart TD",
+  "flowchart LR",
   "  m0([\"✓ intent\"]):::done --> m1([\"● contracts · redone ×1\"]):::now",
-  "  m6 -.->|blocked or failed| stop([\"stops\"]):::todo",
-  "  m1 ==>|\"↩ 14:02\"| m0",
+  "  m6 -.->|blocked or failed| x([\"stops\"]):::todo",
+  "  m1 ==>|\"edit · ↩ 14:02\"| m0",
   "  classDef done fill:#dafbe1,stroke:#1a7f37,color:#1a7f37",
   "  classDef now fill:#fff1e5,stroke:#bc4c00,color:#bc4c00,stroke-width:3px",
   "  classDef stopped fill:#ffebe9,stroke:#cf222e,color:#cf222e",
   "  classDef todo fill:#ffffff,stroke:#8c959f,color:#57606a,stroke-dasharray:4 3",
 ]));
+test("spotOneStation", () => assert.deepEqual(spotOneStation(), [
+  "flowchart LR",
+  "  m0([\"● intent\"]):::now",
+  "  m6 -.->|blocked or failed| x([\"stops\"]):::todo",
+  "  classDef done fill:#dafbe1,stroke:#1a7f37,color:#1a7f37",
+  "  classDef now fill:#fff1e5,stroke:#bc4c00,color:#bc4c00,stroke-width:3px",
+  "  classDef stopped fill:#ffebe9,stroke:#cf222e,color:#cf222e",
+  "  classDef todo fill:#ffffff,stroke:#8c959f,color:#57606a,stroke-dasharray:4 3",
+]));
+test("spotNoStations", () => assert.deepEqual(spotNoStations(), []));
+
+// A label of any length is cleaned in one pass: the old regular expressions took 20,000 characters, and so does the loop.
+test("mermaidLabel cleans a 20,000-character label", () => {
+  const long = "a".repeat(20_000);
+  assert.equal(mermaidLabel(long), long);
+  assert.equal(mermaidLabel(` ${"ab \n".repeat(20_000)}`), Array.from({ length: 20_000 }, () => "ab").join(" "));
+  assert.equal(mermaidChart([{ milestone: 1, status: "now", tries: "x".repeat(30_000), redone: 0 }], [])[1], `  m1([\"● contracts · ${"x".repeat(30_000)}\"]):::now`);
+});
 
 // mermaidLabel cleans as the regular expressions it replaced did, on every character of the Basic Multilingual Plane
 // and on strings built from the characters that matter: lsc's Lean reads a string as its characters, so the proof says
@@ -46,21 +71,28 @@ test("mermaidLabel cleans as the regular expressions did", () => {
 
 // pdd_refute: decision_drawn_as_box
 //@ skip
-//@ ensures \result === "m2([\"● reviewers? · try 2 of 5\"]):::now"
+//@ ensures \result === "  m2([\"● reviewers? · try 2 of 5\"]):::now"
 export function refuteReviewersDiamond(): string {
   return spotReviewersDiamond();
 }
 
+// pdd_refute: approval_drawn_as_box
+//@ skip
+//@ ensures \result === "  m4([\"○ approval?\"]):::todo"
+export function refuteApprovalDiamond(): string {
+  return spotApprovalDiamond();
+}
+
 // pdd_refute: redone_count_dropped
 //@ skip
-//@ ensures \result === "m1([\"✓ contracts\"]):::done"
+//@ ensures \result === "  m1([\"✓ contracts\"]):::done"
 export function refuteRedoneBox(): string {
   return spotRedoneBox();
 }
 
 // pdd_refute: stopped_drawn_as_now
 //@ skip
-//@ ensures \result === "m6{\"✗ security? · try 3 of 10\"}:::now"
+//@ ensures \result === "  m6{\"✗ security? · try 3 of 10\"}:::now"
 export function refuteStoppedSecurity(): string {
   return spotStoppedSecurity();
 }
@@ -72,6 +104,13 @@ export function refuteDottedAhead(): string {
   return spotDottedAhead();
 }
 
+// pdd_refute: approval_answers_nothing
+//@ skip
+//@ ensures \result === "  m4{\"● approval?\"}:::now -.-> m5([\"○ code+proof\"]):::todo"
+export function refuteApprovalAnswersYes(): string {
+  return spotApprovalAnswersYes();
+}
+
 // pdd_refute: security_answers_yes
 //@ skip
 //@ ensures \result === "  m6{\"✓ security? · 2 tries\"}:::done -->|yes| m7([\"● ship\"]):::now"
@@ -79,11 +118,39 @@ export function refuteSolidProven(): string {
   return spotSolidProven();
 }
 
-// pdd_refute: move_back_reversed
+// pdd_refute: done_step_drawn_dotted
 //@ skip
-//@ ensures \result === "  m1 ==>|\"↩ 14:02\"| m2"
+//@ ensures \result === "  m0([\"✓ intent\"]):::done -.-> m1([\"✓ contracts\"]):::done"
+export function refuteDoneToDone(): string {
+  return spotDoneToDone();
+}
+
+// pdd_refute: stopped_step_drawn_dotted
+//@ skip
+//@ ensures \result === "  m5([\"✓ code+proof\"]):::done -.-> m6{\"✗ security? · try 3 of 10\"}:::stopped"
+export function refuteDoneToStopped(): string {
+  return spotDoneToStopped();
+}
+
+// pdd_refute: move_back_without_its_answer
+//@ skip
+//@ ensures \result === "  m2 ==>|\"↩ 14:02\"| m1"
 export function refuteMoveBack(): string {
   return spotMoveBack();
+}
+
+// pdd_refute: security_move_back_answers_no
+//@ skip
+//@ ensures \result === "  m6 ==>|\"no · ↩ 16:40\"| m1"
+export function refuteEditBack(): string {
+  return spotEditBack();
+}
+
+// pdd_refute: clock_left_raw
+//@ skip
+//@ ensures \result === "  m1 ==>|\"edit · ↩ 14:02\"| m0\n  evil[\"pwn\"| m0"
+export function refuteClockCleaned(): string {
+  return spotClockCleaned();
 }
 
 // pdd_refute: label_keeps_quotes
@@ -93,9 +160,30 @@ export function refuteLabelCleaned(): string {
   return spotLabelCleaned();
 }
 
+// pdd_refute: label_drops_what_it_should_keep
+//@ skip
+//@ ensures \result === ""
+export function refuteLabelKeeps(): string {
+  return spotLabelKeeps();
+}
+
 // pdd_refute: move_back_before_the_way_out
 //@ skip
-//@ ensures \result[2] === "  m1 ==>|\"↩ 14:02\"| m0"
+//@ ensures \result[2] === "  m1 ==>|\"edit · ↩ 14:02\"| m0"
 export function refuteTwoStations(): string[] {
   return spotTwoStations();
+}
+
+// pdd_refute: lone_station_not_drawn
+//@ skip
+//@ ensures \result.length === 6
+export function refuteOneStation(): string[] {
+  return spotOneStation();
+}
+
+// pdd_refute: no_stations_still_draw_the_way_out
+//@ skip
+//@ ensures \result.length === 7
+export function refuteNoStations(): string[] {
+  return spotNoStations();
 }
