@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { focusIndex, milestoneStatus, spotAllowedMoveRedone, spotCodeEntryIsNotPlanning, spotEqualMilestonesNotLeft, spotEqualMilestonesNotRedone, spotFinishedLoopTries, spotFirstEntryNotRedone, spotFirstSameMove, spotFoldOpen, spotFoldOpenShowsAll, spotFoldShut, spotFoldShutShowsThree, spotFourJumpsFoldToThirdMostRecent, spotGroupCountsSteps, spotJumpsLandingOnMilestone, spotJumpsLeavingMilestone, spotNoPlanNoPlanGroups, spotNoStaleAttacks, spotNoTries, spotOtherSourceMove, spotPlanAddsItsStages, spotQuickCheckShown, spotRefusedMoveNotRedone, spotRepairsAfterLastPlanningEntry, spotRepairsWithoutPlanning, spotReviewersNewRound, spotReviewersOnTheirTry, spotReviewTryOnItsMilestone, spotRoundRepairs, spotSecondSameMove, spotSetupInstalling, spotSingleEntryNotLeft, spotStoppedGroup, spotStoppedOnBlocked, spotThreeJumpsDoNotFold, spotTriesAfterRestart, type MilestoneStatus } from "./graph-rules.ts";
+import { focusIndex, milestoneStatus, spotAllowedMoveRedone, spotApprovedBackNoReview, spotApprovedBackToContracts, spotApprovedOnIntoProving, spotCodeEntryIsNotPlanning, spotEqualMilestonesNotLeft, spotEqualMilestonesNotRedone, spotFinishedLoopTries, spotFirstEntryNotRedone, spotFirstSameMove, spotFoldOpen, spotFoldOpenShowsAll, spotFoldShut, spotFoldShutShowsThree, spotFourJumpsFoldToThirdMostRecent, spotGroupCountsSteps, spotJumpsLandingOnMilestone, spotJumpsLeavingMilestone, spotNoPlanNoPlanGroups, spotNoStaleAttacks, spotNoTries, spotOtherSourceMove, spotPlanAddsItsStages, spotQuickCheckShown, spotRefusedMoveNotRedone, spotRefusedReentryKeepsAttacks, spotRefusedReentryKeepsRepairs, spotRefusedReentryKeepsReviews, spotRepairsAfterLastPlanningEntry, spotRepairsWithoutPlanning, spotReviewersNewRound, spotReviewersOnTheirTry, spotReviewTryOnItsMilestone, spotRoundRepairs, spotSecondSameMove, spotSetupInstalling, spotSingleEntryNotLeft, spotStoppedGroup, spotStoppedOnBlocked, spotThreeJumpsDoNotFold, spotTriesAfterRestart, type MilestoneStatus } from "./graph-rules.ts";
 
 
 // milestoneStatus's contract names only its parameters, so these spots hold through it alone.
@@ -160,6 +160,12 @@ test("spotStoppedGroup", () => assert.equal(spotStoppedGroup(), "stopped"));
 test("spotGroupCountsSteps", () => assert.equal(spotGroupCountsSteps(), 2));
 test("spotTiedPlansFocusTheFirst", () => assert.equal(spotTiedPlansFocusTheFirst(), 1));
 test("spotUnmovedPlanNeverLatest", () => assert.equal(spotUnmovedPlanNeverLatest(), 1));
+test("spotApprovedBackToContracts", () => assert.equal(spotApprovedBackToContracts(), ""));
+test("spotApprovedBackNoReview", () => assert.equal(spotApprovedBackNoReview(), ""));
+test("spotApprovedOnIntoProving", () => assert.equal(spotApprovedOnIntoProving(), "2 tries"));
+test("spotRefusedReentryKeepsReviews", () => assert.equal(spotRefusedReentryKeepsReviews(), "2 tries"));
+test("spotRefusedReentryKeepsAttacks", () => assert.equal(spotRefusedReentryKeepsAttacks(), "2 tries"));
+test("spotRefusedReentryKeepsRepairs", () => assert.equal(spotRefusedReentryKeepsRepairs(), 1));
 test("spotNoPlanNoFocus", () => assert.equal(spotNoPlanNoFocus(), -1));
 test("spotActivePlanNoPlans", () => assert.equal(spotActivePlanNoPlans(), -1));
 test("spotLatestPlanFocused", () => assert.equal(spotLatestPlanFocused(), 1));
@@ -344,4 +350,46 @@ export function refuteTiedPlansFocusTheFirst(): number {
 //@ ensures \result === 0
 export function refuteUnmovedPlanNeverLatest(): number {
   return focusIndex("", "", ["ledger", "refunds", "payouts"], [99, 3, 3], [false, true, true]);
+}
+
+// pdd_refute: reviews_counted_across_approval
+//@ skip
+//@ ensures \result === "1 try"
+export function refuteApprovedBackToContracts(): string {
+  return spotApprovedBackToContracts();
+}
+
+// pdd_refute: old_review_round_shown_after_approval
+//@ skip
+//@ ensures \result === "2 tries"
+export function refuteApprovedBackNoReview(): string {
+  return spotApprovedBackNoReview();
+}
+
+// pdd_refute: approval_into_proving_restarts_reviews
+//@ skip
+//@ ensures \result === ""
+export function refuteApprovedOnIntoProving(): string {
+  return spotApprovedOnIntoProving();
+}
+
+// pdd_refute: refused_move_restarts_reviews
+//@ skip
+//@ ensures \result === ""
+export function refuteRefusedReentryKeepsReviews(): string {
+  return spotRefusedReentryKeepsReviews();
+}
+
+// pdd_refute: refused_move_restarts_security
+//@ skip
+//@ ensures \result === ""
+export function refuteRefusedReentryKeepsAttacks(): string {
+  return spotRefusedReentryKeepsAttacks();
+}
+
+// pdd_refute: refused_move_drops_repairs
+//@ skip
+//@ ensures \result === 0
+export function refuteRefusedReentryKeepsRepairs(): number {
+  return spotRefusedReentryKeepsRepairs();
 }

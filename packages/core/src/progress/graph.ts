@@ -3,6 +3,7 @@ import { fitColumns } from "./columns.ts";
 import { flowRows } from "./flow.ts";
 import { metroRows } from "./metro.ts";
 import { milestones } from "./progress-rules.ts";
+import { foldKey } from "./graph-rules.ts";
 import { mermaidChart, type MoveBack, type Station } from "./mermaid.ts";
 import { checklistHeading, checklistRows, clockOf, focusPlan, layoutRows, progressGroups, progressNowNext, recordFootnote, type BackendTitles, type RenderStyle, type Span } from "./render.ts";
 import type { ProgressRecord } from "./progress-record.ts";
@@ -40,7 +41,7 @@ export function progressGraph(record: ProgressRecord, titles: BackendTitles = {}
  */
 export function mermaidGraph(record: ProgressRecord, titles: BackendTitles = {}): string | undefined {
   const plan = focusPlan(record);
-  const folds = plan === undefined ? [] : milestones.map((_, index) => `fold:plan:${plan.slug}:${index}`);
+  const folds = plan === undefined ? [] : milestones.map((_, index) => foldKey(plan.slug, index));
   const items = progressGroups(record, titles, { expanded: new Set(folds) }).flatMap(group => group.items);
   const stations: Station[] = items.flatMap(item => item.milestone === undefined ? [] : [{ milestone: item.milestone, status: item.status, tries: item.tries ?? "", redone: item.redone ?? 0 }]);
   const moves: MoveBack[] = items.flatMap(item => item.jump === undefined ? [] : [{ from: item.jump.from, to: item.jump.to, clock: clockOf(item.jump.at) }]);
