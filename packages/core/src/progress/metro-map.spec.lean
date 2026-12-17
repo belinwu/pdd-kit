@@ -53,13 +53,16 @@ theorem shown_bound (natural width : Int) (h0 : 0 ≤ natural) :
 
 theorem snake_first (rows slots : Array Int) (start row : Int) (slot : Nat)
     (h0 : 0 ≤ start) (h13 : (rows.size : Int) = start + slot) (h14 : (slots.size : Int) = start + slot)
-    (h17 : start = 0 → row = 0) (h19 : 0 < start ∨ 0 < slot → rows[0]! = 0 ∧ slots[0]! = 0) :
-    0 < start ∨ 0 < slot + 1 → (rows.push row)[0]! = 0 ∧ (slots.push (slot : Int))[0]! = 0 := by
+    (h17 : start = 0 → row = 0)
+    (h19 : 0 < start ∨ 0 < slot → 0 < rows.size ∧ 0 < slots.size ∧ rows[0]! = 0 ∧ slots[0]! = 0) :
+    0 < start ∨ 0 < slot + 1 → 0 < (rows.push row).size ∧ 0 < (slots.push (slot : Int)).size ∧
+      (rows.push row)[0]! = 0 ∧ (slots.push (slot : Int))[0]! = 0 := by
   intro _
+  refine ⟨by simp, by simp, ?_⟩
   by_cases h : 0 < rows.size
   · have hs : 0 < slots.size := by omega
     rw [push_get_lt h, push_get_lt hs]
-    exact h19 (by omega)
+    exact (h19 (by omega)).2.2
   · have hr : 0 = rows.size := by omega
     have hs : 0 = slots.size := by omega
     rw [push_get_at hr, push_get_at hs]
@@ -69,12 +72,14 @@ theorem snake_first (rows slots : Array Int) (start row : Int) (slot : Nat)
 
 theorem snake_last (rows slots : Array Int) (start row : Int) (slot : Nat)
     (h13 : (rows.size : Int) = start + slot) (h14 : (slots.size : Int) = start + slot) :
-    0 < slot + 1 → (rows.push row)[(start + ((slot + 1 : Nat) : Int) - 1).toNat]! = row ∧
-      (slots.push (slot : Int))[(start + ((slot + 1 : Nat) : Int) - 1).toNat]! = ((slot + 1 : Nat) : Int) - 1 := by
+    0 < slot + 1 → 0 < (rows.push row).size ∧ 0 < (slots.push (slot : Int)).size ∧
+      (rows.push row)[(rows.push row).size - 1]! = row ∧
+      (slots.push (slot : Int))[(slots.push (slot : Int)).size - 1]! = ((slot + 1 : Nat) : Int) - 1 := by
   intro _
-  have hr : (start + ((slot + 1 : Nat) : Int) - 1).toNat = rows.size := by push_cast; omega
-  have hs : (start + ((slot + 1 : Nat) : Int) - 1).toNat = slots.size := by push_cast; omega
-  rw [push_get_at hr, push_get_at hs]
+  refine ⟨by simp, by simp, ?_⟩
+  have hr : (rows.push row).size - 1 = rows.size := by simp
+  have hs : (slots.push (slot : Int)).size - 1 = slots.size := by simp
+  rw [hr, hs, push_get_at rfl, push_get_at rfl]
   push_cast; omega
 
 theorem snake_before (rows : Array Int) (start row : Int) (slot : Nat)
@@ -87,7 +92,7 @@ theorem snake_before (rows : Array Int) (start row : Int) (slot : Nat)
 
 theorem snake_steps (rows slots : Array Int) (start row : Int) (slot : Nat)
     (h13 : (rows.size : Int) = start + slot) (h14 : (slots.size : Int) = start + slot)
-    (h20 : 0 < slot → rows[(start + (slot : Int) - 1).toNat]! = row ∧ slots[(start + (slot : Int) - 1).toNat]! = (slot : Int) - 1)
+    (h20 : 0 < slot → 0 < rows.size ∧ 0 < slots.size ∧ rows[rows.size - 1]! = row ∧ slots[slots.size - 1]! = (slot : Int) - 1)
     (h21 : 0 < start → rows[(start - 1).toNat]! = row - 1)
     (h22 : ∀ i : Nat, i + 1 < rows.size → i + 1 < slots.size →
       rows[i + 1]! = rows[i]! ∧ slots[i + 1]! = slots[i]! + 1 ∨ rows[i + 1]! = rows[i]! + 1 ∧ slots[i + 1]! = 0) :
@@ -107,9 +112,11 @@ theorem snake_steps (rows slots : Array Int) (start row : Int) (slot : Nat)
     have hs : i + 1 = slots.size := by omega
     rw [push_get_at hr, push_get_at hs]
     by_cases hz : 0 < slot
-    · obtain ⟨h1, h2⟩ := h20 hz
-      have : (start + (slot : Int) - 1).toNat = i := by omega
-      rw [this] at h1 h2
+    · obtain ⟨_, _, h1, h2⟩ := h20 hz
+      have e1 : rows.size - 1 = i := by omega
+      have e2 : slots.size - 1 = i := by omega
+      rw [e1] at h1
+      rw [e2] at h2
       left; constructor <;> omega
     · have : (start - 1).toNat = i := by omega
       have h1 := h21 (by omega)
@@ -136,7 +143,7 @@ theorem snake_rows (rows : Array Int) (row : Int) (h16 : 0 ≤ row) (h24 : ∀ i
 
 theorem snake_full (rows slots : Array Int) (start row perRow count : Int) (slot : Nat)
     (h15 : (rows.size : Int) = start + slot) (h16 : (slots.size : Int) = start + slot) (h17 : start < count)
-    (h22 : 0 < slot → rows[(start + (slot : Int) - 1).toNat]! = row ∧ slots[(start + (slot : Int) - 1).toNat]! = (slot : Int) - 1)
+    (h22 : 0 < slot → 0 < rows.size ∧ 0 < slots.size ∧ rows[rows.size - 1]! = row ∧ slots[slots.size - 1]! = (slot : Int) - 1)
     (h23 : 0 < start → rows[(start - 1).toNat]! = row - 1)
     (h27 : 0 < start → start < count → slots[(start - 1).toNat]! = perRow - 1)
     (h28 : ∀ i : Nat, i + 1 < rows.size → i + 1 < slots.size → rows[i + 1]! = rows[i]! + 1 → slots[i]! = perRow - 1) :
@@ -155,9 +162,9 @@ theorem snake_full (rows slots : Array Int) (start row perRow count : Int) (slot
   · have he : i + 1 = rows.size := by omega
     rw [push_get_at he] at hr
     by_cases hz : 0 < slot
-    · obtain ⟨h1, _⟩ := h22 hz
-      have : (start + (slot : Int) - 1).toNat = i := by omega
-      rw [this] at h1
+    · obtain ⟨_, _, h1, _⟩ := h22 hz
+      have e1 : rows.size - 1 = i := by omega
+      rw [e1] at h1
       omega
     · have : (start - 1).toNat = i := by omega
       exact this ▸ h27 (by omega) h17

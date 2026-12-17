@@ -96,6 +96,22 @@ prove_correct placeSnake by
   all_goals try exact snake_keep slots _ start perRow count (by omega) invariant_27
   all_goals try exact snake_first rows slots start row slot (by omega) invariant_15 invariant_16 invariant_19 invariant_21
   all_goals try (rw [natCast_def] at h_loop_1; rw [Int.toNat_lt_toNat (by omega)]; push_cast; omega)
+  all_goals first
+    | (intro h
+       obtain ⟨a, b, _⟩ := invariant_6 (by omega)
+       exact ⟨by omega, by omega, a, b⟩)
+    | (intro h
+       have hsl : (slot : Int) = rowLength start count perRow := by omega
+       obtain ⟨_, _, a, b⟩ := invariant_21 (by omega)
+       obtain ⟨_, _, c, _⟩ := invariant_22 (by omega)
+       have e : (start + rowLength start count perRow - 1).toNat = rows.size - 1 := by omega
+       rw [e]; exact ⟨a, b, by omega⟩)
+    | (intro h hc
+       have hsl : (slot : Int) = rowLength start count perRow := by omega
+       have hp := invariant_29 hc
+       obtain ⟨_, _, _, d⟩ := invariant_22 (by omega)
+       have e : (start + rowLength start count perRow - 1).toNat = slots.size - 1 := by omega
+       rw [e]; omega)
 
 
 
@@ -126,6 +142,7 @@ prove_correct tagCountText by
 prove_correct tagCounts by
   velvet_vcgen [tagCounts] with (expose_names; try finish)
 
+set_option maxHeartbeats 1600000 in
 prove_correct metroLayout by
   velvet_vcgen [metroLayout] with (expose_names; try finish)
   all_goals first

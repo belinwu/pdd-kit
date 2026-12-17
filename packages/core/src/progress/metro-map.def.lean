@@ -274,8 +274,8 @@ method placeSnake (count : Int) (perRow : Int) returns (res : SnakePlaces)
         invariant invariant_18: (row ≥ 0 : Prop)
         invariant invariant_19: (start = 0 → row = 0 : Prop)
         invariant invariant_20: (size ≥ 1 : Prop)
-        invariant invariant_21: (start > 0 ∨ slot > 0 → rows[0]! = 0 ∧ slots[0]! = 0 : Prop)
-        invariant invariant_22: (slot > 0 → rows[(start + slot - 1).toNat]! = row ∧ slots[(start + slot - 1).toNat]! = slot - 1 : Prop)
+        invariant invariant_21: (start > 0 ∨ slot > 0 → 0 < rows.size ∧ 0 < slots.size ∧ rows[0]! = 0 ∧ slots[0]! = 0 : Prop)
+        invariant invariant_22: (slot > 0 → 0 < rows.size ∧ 0 < slots.size ∧ rows[rows.size - 1]! = row ∧ slots[slots.size - 1]! = slot - 1 : Prop)
         invariant invariant_23: (start > 0 → rows[(start - 1).toNat]! = row - 1 : Prop)
         invariant invariant_24: (∀ i : Nat, i + 1 < rows.size → i + 1 < slots.size → rows[i + 1]! = rows[i]! ∧ slots[i + 1]! = slots[i]! + 1 ∨ rows[i + 1]! = rows[i]! + 1 ∧ slots[i + 1]! = 0 : Prop)
         invariant invariant_25: (∀ i : Nat, i < slots.size → slots[i]! ≥ 0 ∧ slots[i]! < perRow : Prop)
@@ -283,6 +283,8 @@ method placeSnake (count : Int) (perRow : Int) returns (res : SnakePlaces)
         invariant invariant_27: (start > 0 → start < count → slots[(start - 1).toNat]! = perRow - 1 : Prop)
         invariant invariant_28: (∀ i : Nat, i + 1 < rows.size → i + 1 < slots.size → rows[i + 1]! = rows[i]! + 1 → slots[i]! = perRow - 1 : Prop)
         invariant invariant_29: (start + size < count → size = perRow : Prop)
+        invariant invariant_30: (start ≤ rows.size : Prop)
+        invariant invariant_31: (start ≤ slots.size : Prop)
         decreasing (size - slot).toNat
       do
         rows := Array.push rows row
@@ -503,6 +505,15 @@ method tagCounts (tags : Array MapTag) (rows : Array Int) (xs : Array Int) (uni 
 
 method metroLayout (stations : Array MapStation) (moves : Array MapMove) (tags : Array MapTag) (width : Int) returns (res : MetroLayout)
   ensures ensures_1: (res.height ≥ 0 : Prop)
+  ensures ensures_2: (res.perRow ≥ 1 : Prop)
+  ensures ensures_3: ((res.stationRow).size = stations.size : Prop)
+  ensures ensures_4: ((res.stationSlot).size = stations.size : Prop)
+  ensures ensures_5: ((res.stationX).size = stations.size : Prop)
+  ensures ensures_6: (stations.size > 0 → res.stationRow[0]! = 0 ∧ res.stationSlot[0]! = 0 : Prop)
+  ensures ensures_7: (∀ i : Nat, i + 1 < (res.stationRow).size → i + 1 < (res.stationSlot).size → res.stationRow[i + 1]! = res.stationRow[i]! ∧ res.stationSlot[i + 1]! = res.stationSlot[i]! + 1 ∨ res.stationRow[i + 1]! = res.stationRow[i]! + 1 ∧ res.stationSlot[i + 1]! = 0 : Prop)
+  ensures ensures_8: (∀ i : Nat, i < (res.stationSlot).size → res.stationSlot[i]! ≥ 0 ∧ res.stationSlot[i]! < res.perRow : Prop)
+  ensures ensures_9: (∀ i : Nat, i + 1 < (res.stationRow).size → i + 1 < (res.stationSlot).size → res.stationRow[i + 1]! = res.stationRow[i]! + 1 → res.stationSlot[i]! = res.perRow - 1 : Prop)
+  ensures ensures_10: (∀ i : Nat, i < (res.stationX).size → i < (res.stationRow).size → i < (res.stationSlot).size → res.stationX[i]! = (if res.narrow then 0 else if Int.tmod res.stationRow[i]! 2 = 1 then 2 + 12 * (res.perRow - 1 - res.stationSlot[i]!) else 2 + 12 * res.stationSlot[i]!) : Prop)
   do
     let _t59 ← mapTexts stations moves tags width false
     let uni := _t59
@@ -844,24 +855,24 @@ method rowCommands (stations : Array MapStation) (moves : Array MapMove) (tags :
       let nextFirst := _t147
       let _t148 ← reached stations nextFirst
       let reachNext := _t148
-      let tone := if reachNext then "d" else "m"
+      let nextTone := if reachNext then "d" else "m"
       let mut _branch11 : String := (default : String)
       if reachNext then
         _branch11 := solid
       else
         let _t149 ← glyph "dotted" ascii
         _branch11 := _t149
-      let along := _branch11
-      let edge := turnAt r layout.turn
-      if edge = 0 then
+      let nextAlong := _branch11
+      let nextEdge := turnAt r layout.turn
+      if nextEdge = 0 then
         let _t151 ← glyph (if reachNext then "turnLeftTop" else "turnLeftDottedTop") ascii
-        let _t152 ← repeated along (lastX - 1)
-        let _t150 ← putCommand 0 line (_t151 ++ _t152) tone
+        let _t152 ← repeated nextAlong (lastX - 1)
+        let _t150 ← putCommand 0 line (_t151 ++ _t152) nextTone
         out := Array.push out _t150
       else
-        let _t154 ← repeated along (edge - lastX - 1)
+        let _t154 ← repeated nextAlong (nextEdge - lastX - 1)
         let _t155 ← glyph (if reachNext then "turnRightTop" else "turnRightDottedTop") ascii
-        let _t153 ← putCommand (lastX + 1) line (_t154 ++ _t155) tone
+        let _t153 ← putCommand (lastX + 1) line (_t154 ++ _t155) nextTone
         out := Array.push out _t153
     return out
 

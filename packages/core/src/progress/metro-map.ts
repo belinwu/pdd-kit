@@ -454,8 +454,8 @@ export function placeSnake(count: number, perRow: number): SnakePlaces {
     while (slot < size) {
       //@ invariant slot <= size && size <= perRow && start + size <= count && rows.length === start + slot && slots.length === start + slot
       //@ invariant start < count && row >= 0 && (start === 0 ==> row === 0) && size >= 1
-      //@ invariant (start > 0 || slot > 0) ==> (rows[0] === 0 && slots[0] === 0)
-      //@ invariant slot > 0 ==> (rows[start + slot - 1] === row && slots[start + slot - 1] === slot - 1)
+      //@ invariant (start > 0 || slot > 0) ==> (0 < rows.length && 0 < slots.length && rows[0] === 0 && slots[0] === 0)
+      //@ invariant slot > 0 ==> (0 < rows.length && 0 < slots.length && rows[rows.length - 1] === row && slots[slots.length - 1] === slot - 1)
       //@ invariant start > 0 ==> rows[start - 1] === row - 1
       //@ invariant forall(i: nat, i + 1 < rows.length && i + 1 < slots.length ==> ((rows[i + 1] === rows[i] && slots[i + 1] === slots[i] + 1) || (rows[i + 1] === rows[i] + 1 && slots[i + 1] === 0)))
       //@ invariant forall(i: nat, i < slots.length ==> (slots[i] >= 0 && slots[i] < perRow))
@@ -463,6 +463,7 @@ export function placeSnake(count: number, perRow: number): SnakePlaces {
       //@ invariant (start > 0 && start < count) ==> slots[start - 1] === perRow - 1
       //@ invariant forall(i: nat, i + 1 < rows.length && i + 1 < slots.length ==> (rows[i + 1] === rows[i] + 1 ==> slots[i] === perRow - 1))
       //@ invariant start + size < count ==> size === perRow
+      //@ invariant start <= rows.length && start <= slots.length
       //@ decreases (size - slot).toNat
       rows.push(row);
       slots.push(slot);
@@ -673,6 +674,13 @@ export function tagCounts(tags: MapTag[], rows: number[], xs: number[], uni: Map
  */
 export function metroLayout(stations: MapStation[], moves: MapMove[], tags: MapTag[], width: number): MetroLayout {
   //@ ensures \result.height >= 0
+  // Reading the rows in snake order visits the stations in milestone order, none dropped or repeated, and each station stands at its column on a row that runs its way
+  //@ ensures \result.perRow >= 1 && \result.stationRow.length === stations.length && \result.stationSlot.length === stations.length && \result.stationX.length === stations.length
+  //@ ensures stations.length > 0 ==> (\result.stationRow[0] === 0 && \result.stationSlot[0] === 0)
+  //@ ensures forall(i: nat, i + 1 < \result.stationRow.length && i + 1 < \result.stationSlot.length ==> ((\result.stationRow[i + 1] === \result.stationRow[i] && \result.stationSlot[i + 1] === \result.stationSlot[i] + 1) || (\result.stationRow[i + 1] === \result.stationRow[i] + 1 && \result.stationSlot[i + 1] === 0)))
+  //@ ensures forall(i: nat, i < \result.stationSlot.length ==> (\result.stationSlot[i] >= 0 && \result.stationSlot[i] < \result.perRow))
+  //@ ensures forall(i: nat, i + 1 < \result.stationRow.length && i + 1 < \result.stationSlot.length ==> (\result.stationRow[i + 1] === \result.stationRow[i] + 1 ==> \result.stationSlot[i] === \result.perRow - 1))
+  //@ ensures forall(i: nat, i < \result.stationX.length && i < \result.stationRow.length && i < \result.stationSlot.length ==> \result.stationX[i] === (\result.narrow ? 0 : (\result.stationRow[i] % 2 === 1 ? 2 + 12 * (\result.perRow - 1 - \result.stationSlot[i]) : 2 + 12 * \result.stationSlot[i])))
   //@ type j nat
   //@ type r nat
   //@ type t nat
@@ -890,11 +898,11 @@ export function rowCommands(stations: MapStation[], moves: MapMove[], tags: MapT
     const lastX = numberAt(layout.stationX, first + size - 1, 0);
     const nextFirst = numberAt(layout.rowStart, r + 1, 0);
     const reachNext = reached(stations, nextFirst);
-    const tone = reachNext ? "d" : "m";
-    const along = reachNext ? solid : glyph("dotted", ascii);
-    const edge = turnAt(r, layout.turn);
-    if (edge === 0) out.push(putCommand(0, line, glyph(reachNext ? "turnLeftTop" : "turnLeftDottedTop", ascii) + repeated(along, lastX - 1), tone));
-    else out.push(putCommand(lastX + 1, line, repeated(along, edge - lastX - 1) + glyph(reachNext ? "turnRightTop" : "turnRightDottedTop", ascii), tone));
+    const nextTone = reachNext ? "d" : "m";
+    const nextAlong = reachNext ? solid : glyph("dotted", ascii);
+    const nextEdge = turnAt(r, layout.turn);
+    if (nextEdge === 0) out.push(putCommand(0, line, glyph(reachNext ? "turnLeftTop" : "turnLeftDottedTop", ascii) + repeated(nextAlong, lastX - 1), nextTone));
+    else out.push(putCommand(lastX + 1, line, repeated(nextAlong, nextEdge - lastX - 1) + glyph(reachNext ? "turnRightTop" : "turnRightDottedTop", ascii), nextTone));
   }
   return out;
 }
