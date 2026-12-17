@@ -1451,7 +1451,8 @@ export function spotHalfOfFive(): number {
 // pdd_spot: A chart of one box draws the same rows in Unicode and in ASCII, and puts its box on one of them.
 //@ ensures \result === true
 export function spotOneBoxSameRows(): boolean {
-  const box: FlowBox = { milestone: 0, status: "now", item: 0, tries: "", redone: 0, repairs: 0, stop: "", stage: "Plan", stageStatus: "now", folded: 0, foldItem: 0 - 1 };
+  const noItem = noPart();
+  const box: FlowBox = { milestone: 0, status: "now", item: 0, tries: "", redone: 0, repairs: 0, stop: "", stage: "Plan", stageStatus: "now", folded: 0, foldItem: noItem };
   const jumps: FlowJump[] = [];
   const chart = flowChart([box], jumps, 1, 0);
   return chart.unicode.length === chart.ascii.length && chart.boxRows.length === 1;
@@ -1460,8 +1461,9 @@ export function spotOneBoxSameRows(): boolean {
 // pdd_spot: In a chart of two boxes the first box's row comes before the second's.
 //@ ensures \result === true
 export function spotTwoBoxesInOrder(): boolean {
-  const first: FlowBox = { milestone: 0, status: "done", item: 0, tries: "", redone: 0, repairs: 0, stop: "", stage: "Plan", stageStatus: "now", folded: 0, foldItem: 0 - 1 };
-  const second: FlowBox = { milestone: 1, status: "now", item: 1, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "now", folded: 0, foldItem: 0 - 1 };
+  const noItem = noPart();
+  const first: FlowBox = { milestone: 0, status: "done", item: 0, tries: "", redone: 0, repairs: 0, stop: "", stage: "Plan", stageStatus: "now", folded: 0, foldItem: noItem };
+  const second: FlowBox = { milestone: 1, status: "now", item: 1, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "now", folded: 0, foldItem: noItem };
   const jumps: FlowJump[] = [];
   const chart = flowChart([first, second], jumps, 40, 0 - 1);
   return chart.boxRows.length === 2 && chart.boxRows[0]! < chart.boxRows[1]!;
@@ -1470,7 +1472,8 @@ export function spotTwoBoxesInOrder(): boolean {
 // pdd_spot: At 3 columns the first row of a chart ends by column 3.
 //@ ensures \result <= 3
 export function spotChartFitsThree(): number {
-  const box: FlowBox = { milestone: 0, status: "now", item: 0, tries: "try 2 of 5", redone: 1, repairs: 0, stop: "", stage: "Plan", stageStatus: "now", folded: 0, foldItem: 0 - 1 };
+  const noItem = noPart();
+  const box: FlowBox = { milestone: 0, status: "now", item: 0, tries: "try 2 of 5", redone: 1, repairs: 0, stop: "", stage: "Plan", stageStatus: "now", folded: 0, foldItem: noItem };
   const jumps: FlowJump[] = [];
   const chart = flowChart([box], jumps, 3, 0);
   return chart.unicode.length > 0 ? rowEnd(chart.unicode[0]!) : 0;
@@ -1479,7 +1482,8 @@ export function spotChartFitsThree(): number {
 // pdd_spot: The reviewers are a question, drawn in angle brackets.
 //@ ensures \result === "< "
 export function spotQuestionInAngles(): string {
-  const box: FlowBox = { milestone: 2, status: "now", item: 2, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "now", folded: 0, foldItem: 0 - 1 };
+  const noItem = noPart();
+  const box: FlowBox = { milestone: 2, status: "now", item: 2, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "now", folded: 0, foldItem: noItem };
   const piece = boxPiece(box, 2, 0 - 1, false);
   return piece[0]!.text;
 }
@@ -1487,7 +1491,8 @@ export function spotQuestionInAngles(): string {
 // pdd_spot: The plan is a step, drawn in square brackets.
 //@ ensures \result === "[ "
 export function spotStepInSquareBrackets(): string {
-  const box: FlowBox = { milestone: 3, status: "to-do", item: 3, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "to-do", folded: 0, foldItem: 0 - 1 };
+  const noItem = noPart();
+  const box: FlowBox = { milestone: 3, status: "to-do", item: 3, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "to-do", folded: 0, foldItem: noItem };
   const piece = boxPiece(box, 3, 0 - 1, false);
   return piece[0]!.text;
 }
@@ -1495,7 +1500,8 @@ export function spotStepInSquareBrackets(): string {
 // pdd_spot: A done box's mark is [x] in ASCII.
 //@ ensures \result === "[x]"
 export function spotDoneMarkInAscii(): string {
-  const box: FlowBox = { milestone: 0, status: "done", item: 0, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "done", folded: 0, foldItem: 0 - 1 };
+  const noItem = noPart();
+  const box: FlowBox = { milestone: 0, status: "done", item: 0, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "done", folded: 0, foldItem: noItem };
   const piece = boxPiece(box, 0, 0 - 1, true);
   return piece[1]!.text;
 }
@@ -1503,7 +1509,8 @@ export function spotDoneMarkInAscii(): string {
 // pdd_spot: The box under way is marked ●.
 //@ ensures \result === "●"
 export function spotNowMark(): string {
-  const box: FlowBox = { milestone: 2, status: "now", item: 2, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "now", folded: 0, foldItem: 0 - 1 };
+  const noItem = noPart();
+  const box: FlowBox = { milestone: 2, status: "now", item: 2, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "now", folded: 0, foldItem: noItem };
   const piece = boxPiece(box, 2, 0 - 1, false);
   return piece[1]!.text;
 }
@@ -1511,7 +1518,8 @@ export function spotNowMark(): string {
 // pdd_spot: A box still to do is marked ○.
 //@ ensures \result === "○"
 export function spotToDoMark(): string {
-  const box: FlowBox = { milestone: 5, status: "to-do", item: 5, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "to-do", folded: 0, foldItem: 0 - 1 };
+  const noItem = noPart();
+  const box: FlowBox = { milestone: 5, status: "to-do", item: 5, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "to-do", folded: 0, foldItem: noItem };
   const piece = boxPiece(box, 5, 0 - 1, false);
   return piece[1]!.text;
 }
@@ -1519,7 +1527,8 @@ export function spotToDoMark(): string {
 // pdd_spot: A stopped box's mark is [!] in ASCII.
 //@ ensures \result === "[!]"
 export function spotStoppedMarkInAscii(): string {
-  const box: FlowBox = { milestone: 6, status: "stopped", item: 6, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "stopped", folded: 0, foldItem: 0 - 1 };
+  const noItem = noPart();
+  const box: FlowBox = { milestone: 6, status: "stopped", item: 6, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "stopped", folded: 0, foldItem: noItem };
   const piece = boxPiece(box, 6, 0 - 1, true);
   return piece[1]!.text;
 }
@@ -1527,7 +1536,8 @@ export function spotStoppedMarkInAscii(): string {
 // pdd_spot: A box's mark is the mark of that box.
 //@ ensures \result === 4
 export function spotMarkIsTheBoxs(): number {
-  const box: FlowBox = { milestone: 4, status: "to-do", item: 4, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "to-do", folded: 0, foldItem: 0 - 1 };
+  const noItem = noPart();
+  const box: FlowBox = { milestone: 4, status: "to-do", item: 4, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "to-do", folded: 0, foldItem: noItem };
   const piece = boxPiece(box, 4, 0 - 1, false);
   return piece[1]!.box;
 }
@@ -1535,7 +1545,8 @@ export function spotMarkIsTheBoxs(): number {
 // pdd_spot: Security testing is named with a question mark.
 //@ ensures \result === "security?"
 export function spotQuestionName(): string {
-  const box: FlowBox = { milestone: 6, status: "now", item: 6, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "now", folded: 0, foldItem: 0 - 1 };
+  const noItem = noPart();
+  const box: FlowBox = { milestone: 6, status: "now", item: 6, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "now", folded: 0, foldItem: noItem };
   const piece = boxPiece(box, 6, 0 - 1, false);
   return piece[3]!.text;
 }
@@ -1543,7 +1554,8 @@ export function spotQuestionName(): string {
 // pdd_spot: The selected box's name is in the selected tone.
 //@ ensures \result === "selected"
 export function spotSelectedName(): string {
-  const box: FlowBox = { milestone: 1, status: "done", item: 1, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "done", folded: 0, foldItem: 0 - 1 };
+  const noItem = noPart();
+  const box: FlowBox = { milestone: 1, status: "done", item: 1, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "done", folded: 0, foldItem: noItem };
   const piece = boxPiece(box, 1, 1, false);
   return piece[3]!.tone;
 }
@@ -1551,7 +1563,8 @@ export function spotSelectedName(): string {
 // pdd_spot: The name of the box under way is bold when it isn't selected.
 //@ ensures \result === "strong"
 export function spotNowNameBold(): string {
-  const box: FlowBox = { milestone: 2, status: "now", item: 2, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "now", folded: 0, foldItem: 0 - 1 };
+  const noItem = noPart();
+  const box: FlowBox = { milestone: 2, status: "now", item: 2, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "now", folded: 0, foldItem: noItem };
   const piece = boxPiece(box, 2, 0 - 1, false);
   return piece[3]!.tone;
 }
@@ -1559,7 +1572,8 @@ export function spotNowNameBold(): string {
 // pdd_spot: The name of a box still to do is dim.
 //@ ensures \result === "muted"
 export function spotToDoNameDim(): string {
-  const box: FlowBox = { milestone: 7, status: "to-do", item: 7, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "to-do", folded: 0, foldItem: 0 - 1 };
+  const noItem = noPart();
+  const box: FlowBox = { milestone: 7, status: "to-do", item: 7, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "to-do", folded: 0, foldItem: noItem };
   const piece = boxPiece(box, 7, 0 - 1, false);
   return piece[3]!.tone;
 }

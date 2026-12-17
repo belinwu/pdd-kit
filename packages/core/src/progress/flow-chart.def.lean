@@ -1420,33 +1420,39 @@ method spotHalfOfFive  returns (res : Int)
 method spotOneBoxSameRows  returns (res : Bool)
   ensures ensures_1: (res = true : Prop)
   do
-    let box := { milestone := 0, status := "now", item := 0, tries := "", redone := 0, repairs := 0, stop := "", stage := "Plan", stageStatus := "now", folded := 0, foldItem := 0 - 1 }
+    let _t220 ← noPart
+    let noItem := _t220
+    let box := { milestone := 0, status := "now", item := 0, tries := "", redone := 0, repairs := 0, stop := "", stage := "Plan", stageStatus := "now", folded := 0, foldItem := noItem }
     let mut jumps : Array FlowJump := #[]
-    let _t220 ← flowChart #[box] jumps 1 0
-    let chart := _t220
+    let _t221 ← flowChart #[box] jumps 1 0
+    let chart := _t221
     return (chart.unicode).size = (chart.ascii).size && (chart.boxRows).size = 1
 
 method spotTwoBoxesInOrder  returns (res : Bool)
   ensures ensures_1: (res = true : Prop)
   do
-    let first := { milestone := 0, status := "done", item := 0, tries := "", redone := 0, repairs := 0, stop := "", stage := "Plan", stageStatus := "now", folded := 0, foldItem := 0 - 1 }
-    let second := { milestone := 1, status := "now", item := 1, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "now", folded := 0, foldItem := 0 - 1 }
+    let _t222 ← noPart
+    let noItem := _t222
+    let first := { milestone := 0, status := "done", item := 0, tries := "", redone := 0, repairs := 0, stop := "", stage := "Plan", stageStatus := "now", folded := 0, foldItem := noItem }
+    let second := { milestone := 1, status := "now", item := 1, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "now", folded := 0, foldItem := noItem }
     let mut jumps : Array FlowJump := #[]
-    let _t221 ← flowChart #[first, second] jumps 40 (0 - 1)
-    let chart := _t221
+    let _t223 ← flowChart #[first, second] jumps 40 (0 - 1)
+    let chart := _t223
     return (chart.boxRows).size = 2 && chart.boxRows[0]! < chart.boxRows[1]!
 
 method spotChartFitsThree  returns (res : Int)
   ensures ensures_1: (res ≤ 3 : Prop)
   do
-    let box := { milestone := 0, status := "now", item := 0, tries := "try 2 of 5", redone := 1, repairs := 0, stop := "", stage := "Plan", stageStatus := "now", folded := 0, foldItem := 0 - 1 }
+    let _t224 ← noPart
+    let noItem := _t224
+    let box := { milestone := 0, status := "now", item := 0, tries := "try 2 of 5", redone := 1, repairs := 0, stop := "", stage := "Plan", stageStatus := "now", folded := 0, foldItem := noItem }
     let mut jumps : Array FlowJump := #[]
-    let _t222 ← flowChart #[box] jumps 3 0
-    let chart := _t222
+    let _t225 ← flowChart #[box] jumps 3 0
+    let chart := _t225
     let mut _branch7 : Int := (default : Int)
     if (chart.unicode).size > 0 then
-      let _t223 ← rowEnd chart.unicode[0]!
-      _branch7 := _t223
+      let _t226 ← rowEnd chart.unicode[0]!
+      _branch7 := _t226
     else
       _branch7 := 0
     return _branch7
@@ -1454,137 +1460,159 @@ method spotChartFitsThree  returns (res : Int)
 method spotQuestionInAngles  returns (res : String)
   ensures ensures_1: (res = "< " : Prop)
   do
-    let box := { milestone := 2, status := "now", item := 2, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "now", folded := 0, foldItem := 0 - 1 }
-    let _t224 ← boxPiece box 2 (0 - 1) false
-    let mut piece : Array Part := _t224
+    let _t227 ← noPart
+    let noItem := _t227
+    let box := { milestone := 2, status := "now", item := 2, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "now", folded := 0, foldItem := noItem }
+    let _t228 ← boxPiece box 2 (0 - 1) false
+    let mut piece : Array Part := _t228
     return (piece[0]!).text
 
 method spotStepInSquareBrackets  returns (res : String)
   ensures ensures_1: (res = "[ " : Prop)
   do
-    let box := { milestone := 3, status := "to-do", item := 3, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "to-do", folded := 0, foldItem := 0 - 1 }
-    let _t225 ← boxPiece box 3 (0 - 1) false
-    let mut piece : Array Part := _t225
+    let _t229 ← noPart
+    let noItem := _t229
+    let box := { milestone := 3, status := "to-do", item := 3, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "to-do", folded := 0, foldItem := noItem }
+    let _t230 ← boxPiece box 3 (0 - 1) false
+    let mut piece : Array Part := _t230
     return (piece[0]!).text
 
 method spotDoneMarkInAscii  returns (res : String)
   ensures ensures_1: (res = "[x]" : Prop)
   do
-    let box := { milestone := 0, status := "done", item := 0, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "done", folded := 0, foldItem := 0 - 1 }
-    let _t226 ← boxPiece box 0 (0 - 1) true
-    let mut piece : Array Part := _t226
+    let _t231 ← noPart
+    let noItem := _t231
+    let box := { milestone := 0, status := "done", item := 0, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "done", folded := 0, foldItem := noItem }
+    let _t232 ← boxPiece box 0 (0 - 1) true
+    let mut piece : Array Part := _t232
     return (piece[1]!).text
 
 method spotNowMark  returns (res : String)
   ensures ensures_1: (res = "●" : Prop)
   do
-    let box := { milestone := 2, status := "now", item := 2, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "now", folded := 0, foldItem := 0 - 1 }
-    let _t227 ← boxPiece box 2 (0 - 1) false
-    let mut piece : Array Part := _t227
+    let _t233 ← noPart
+    let noItem := _t233
+    let box := { milestone := 2, status := "now", item := 2, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "now", folded := 0, foldItem := noItem }
+    let _t234 ← boxPiece box 2 (0 - 1) false
+    let mut piece : Array Part := _t234
     return (piece[1]!).text
 
 method spotToDoMark  returns (res : String)
   ensures ensures_1: (res = "○" : Prop)
   do
-    let box := { milestone := 5, status := "to-do", item := 5, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "to-do", folded := 0, foldItem := 0 - 1 }
-    let _t228 ← boxPiece box 5 (0 - 1) false
-    let mut piece : Array Part := _t228
+    let _t235 ← noPart
+    let noItem := _t235
+    let box := { milestone := 5, status := "to-do", item := 5, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "to-do", folded := 0, foldItem := noItem }
+    let _t236 ← boxPiece box 5 (0 - 1) false
+    let mut piece : Array Part := _t236
     return (piece[1]!).text
 
 method spotStoppedMarkInAscii  returns (res : String)
   ensures ensures_1: (res = "[!]" : Prop)
   do
-    let box := { milestone := 6, status := "stopped", item := 6, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "stopped", folded := 0, foldItem := 0 - 1 }
-    let _t229 ← boxPiece box 6 (0 - 1) true
-    let mut piece : Array Part := _t229
+    let _t237 ← noPart
+    let noItem := _t237
+    let box := { milestone := 6, status := "stopped", item := 6, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "stopped", folded := 0, foldItem := noItem }
+    let _t238 ← boxPiece box 6 (0 - 1) true
+    let mut piece : Array Part := _t238
     return (piece[1]!).text
 
 method spotMarkIsTheBoxs  returns (res : Int)
   ensures ensures_1: (res = 4 : Prop)
   do
-    let box := { milestone := 4, status := "to-do", item := 4, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "to-do", folded := 0, foldItem := 0 - 1 }
-    let _t230 ← boxPiece box 4 (0 - 1) false
-    let mut piece : Array Part := _t230
+    let _t239 ← noPart
+    let noItem := _t239
+    let box := { milestone := 4, status := "to-do", item := 4, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "to-do", folded := 0, foldItem := noItem }
+    let _t240 ← boxPiece box 4 (0 - 1) false
+    let mut piece : Array Part := _t240
     return (piece[1]!).box
 
 method spotQuestionName  returns (res : String)
   ensures ensures_1: (res = "security?" : Prop)
   do
-    let box := { milestone := 6, status := "now", item := 6, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "now", folded := 0, foldItem := 0 - 1 }
-    let _t231 ← boxPiece box 6 (0 - 1) false
-    let mut piece : Array Part := _t231
+    let _t241 ← noPart
+    let noItem := _t241
+    let box := { milestone := 6, status := "now", item := 6, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "now", folded := 0, foldItem := noItem }
+    let _t242 ← boxPiece box 6 (0 - 1) false
+    let mut piece : Array Part := _t242
     return (piece[3]!).text
 
 method spotSelectedName  returns (res : String)
   ensures ensures_1: (res = "selected" : Prop)
   do
-    let box := { milestone := 1, status := "done", item := 1, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "done", folded := 0, foldItem := 0 - 1 }
-    let _t232 ← boxPiece box 1 1 false
-    let mut piece : Array Part := _t232
+    let _t243 ← noPart
+    let noItem := _t243
+    let box := { milestone := 1, status := "done", item := 1, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "done", folded := 0, foldItem := noItem }
+    let _t244 ← boxPiece box 1 1 false
+    let mut piece : Array Part := _t244
     return (piece[3]!).tone
 
 method spotNowNameBold  returns (res : String)
   ensures ensures_1: (res = "strong" : Prop)
   do
-    let box := { milestone := 2, status := "now", item := 2, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "now", folded := 0, foldItem := 0 - 1 }
-    let _t233 ← boxPiece box 2 (0 - 1) false
-    let mut piece : Array Part := _t233
+    let _t245 ← noPart
+    let noItem := _t245
+    let box := { milestone := 2, status := "now", item := 2, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "now", folded := 0, foldItem := noItem }
+    let _t246 ← boxPiece box 2 (0 - 1) false
+    let mut piece : Array Part := _t246
     return (piece[3]!).tone
 
 method spotToDoNameDim  returns (res : String)
   ensures ensures_1: (res = "muted" : Prop)
   do
-    let box := { milestone := 7, status := "to-do", item := 7, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "to-do", folded := 0, foldItem := 0 - 1 }
-    let _t234 ← boxPiece box 7 (0 - 1) false
-    let mut piece : Array Part := _t234
+    let _t247 ← noPart
+    let noItem := _t247
+    let box := { milestone := 7, status := "to-do", item := 7, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "to-do", folded := 0, foldItem := noItem }
+    let _t248 ← boxPiece box 7 (0 - 1) false
+    let mut piece : Array Part := _t248
     return (piece[3]!).tone
 
 method spotJumpFromReviewersAnswersNo  returns (res : String)
   ensures ensures_1: (res = " no: " : Prop)
   do
     let jump := { box := 2, «from» := 2, «to» := 1, clock := "14:02", item := 3 }
-    let _t235 ← jumpLabel 2 jump (0 - 1) false
-    let mut label : Array Part := _t235
+    let _t249 ← jumpLabel 2 jump (0 - 1) false
+    let mut label : Array Part := _t249
     return (label[0]!).text
 
 method spotJumpFromSecurityIsEdit  returns (res : String)
   ensures ensures_1: (res = " edit: " : Prop)
   do
     let jump := { box := 6, «from» := 6, «to» := 1, clock := "16:40", item := 9 }
-    let _t236 ← jumpLabel 6 jump (0 - 1) false
-    let mut label : Array Part := _t236
+    let _t250 ← jumpLabel 6 jump (0 - 1) false
+    let mut label : Array Part := _t250
     return (label[0]!).text
 
 method spotJumpTime  returns (res : String)
   ensures ensures_1: (res = "↩ 14:02" : Prop)
   do
     let jump := { box := 2, «from» := 2, «to» := 1, clock := "14:02", item := 3 }
-    let _t237 ← jumpLabel 2 jump (0 - 1) false
-    let mut label : Array Part := _t237
+    let _t251 ← jumpLabel 2 jump (0 - 1) false
+    let mut label : Array Part := _t251
     return (label[1]!).text
 
 method spotJumpWithoutTimeInAscii  returns (res : String)
   ensures ensures_1: (res = "<-" : Prop)
   do
     let jump := { box := 2, «from» := 2, «to» := 1, clock := "", item := 3 }
-    let _t238 ← jumpLabel 2 jump (0 - 1) true
-    let mut label : Array Part := _t238
+    let _t252 ← jumpLabel 2 jump (0 - 1) true
+    let mut label : Array Part := _t252
     return (label[1]!).text
 
 method spotSelectedJump  returns (res : String)
   ensures ensures_1: (res = "selected" : Prop)
   do
     let jump := { box := 6, «from» := 6, «to» := 1, clock := "16:40", item := 9 }
-    let _t239 ← jumpLabel 6 jump 9 false
-    let mut label : Array Part := _t239
+    let _t253 ← jumpLabel 6 jump 9 false
+    let mut label : Array Part := _t253
     return (label[1]!).tone
 
 method spotFoldLabel  returns (res : String)
   ensures ensures_1: (res = "+2 earlier" : Prop)
   do
     let box := { milestone := 2, status := "now", item := 2, tries := "", redone := 0, repairs := 0, stop := "", stage := "", stageStatus := "now", folded := 2, foldItem := 3 }
-    let _t240 ← foldLabel box (0 - 1)
-    let mut label : Array Part := _t240
+    let _t254 ← foldLabel box (0 - 1)
+    let mut label : Array Part := _t254
     return (label[1]!).text
 
 method spotEmptyChart  returns (res : Int)
@@ -1592,6 +1620,6 @@ method spotEmptyChart  returns (res : Int)
   do
     let mut boxes : Array FlowBox := #[]
     let mut jumps : Array FlowJump := #[]
-    let _t241 ← flowChart boxes jumps 40 (0 - 1)
-    let chart := _t241
+    let _t255 ← flowChart boxes jumps 40 (0 - 1)
+    let chart := _t255
     return (chart.boxRows).size
