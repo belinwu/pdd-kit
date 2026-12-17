@@ -25,3 +25,33 @@ method spotPastTheLast  returns (res : String)
   ensures ensures_1: (res = "" : Prop)
   do
     return Pure.spotPastTheLast
+
+method spotUnicodeDone  returns (res : String)
+  ensures ensures_1: (res = "✓" : Prop)
+  do
+    return Pure.spotUnicodeDone
+
+method spotAsciiToDo  returns (res : String)
+  ensures ensures_1: (res = "[ ]" : Prop)
+  do
+    return Pure.spotAsciiToDo
+
+method spotFirstLabel  returns (res : String)
+  ensures ensures_1: (res = "What it should do, and how to check it" : Prop)
+  do
+    return Pure.spotFirstLabel
+
+method spotSeventhLabel  returns (res : String)
+  ensures ensures_1: (res = "Proof passes security testing" : Prop)
+  do
+    return Pure.spotSeventhLabel
+
+method spotLabelPastTheLast  returns (res : String)
+  ensures ensures_1: (res = "" : Prop)
+  do
+    return Pure.spotLabelPastTheLast
+
+method spotLabelBeforeTheFirst  returns (res : String)
+  ensures ensures_1: (res = "" : Prop)
+  do
+    return Pure.spotLabelBeforeTheFirst

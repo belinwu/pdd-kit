@@ -112,12 +112,41 @@ theorem lastTryIn_succ (flags : Array Bool) (tries : Array Int) (k : Nat) (hk : 
     Pure.lastTryIn flags tries (k + 1) = if flags[k]! then tries[k]! else Pure.lastTryIn flags tries k := by
   rw [Pure.lastTryIn]; simp [show ¬ (k + 1 > flags.size) by omega, show ¬ (k + 1 > tries.size) by omega]
 
-theorem setCount_zero (flags : Array Bool) : Pure.setCount flags 0 = 0 := by
-  rw [Pure.setCount]; simp
+theorem reentryStart_zero (ms : Array Int) : Pure.reentryStart ms 0 = 0 := by
+  rw [Pure.reentryStart]; simp
 
-theorem setCount_succ (flags : Array Bool) (k : Nat) (hk : k < flags.size) :
-    Pure.setCount flags (k + 1) = Pure.setCount flags k + (if flags[k]! then 1 else 0) := by
-  rw [Pure.setCount]; simp [show ¬ (k + 1 > flags.size) by omega]
+theorem reentryStart_succ (ms : Array Int) (k : Nat) (hk : k < ms.size) :
+    Pure.reentryStart ms (k + 1) = if 1 ≤ k ∧ ms[k]! < 5 ∧ ms[k - 1]! ≥ 5 then k else Pure.reentryStart ms k := by
+  rw [Pure.reentryStart]
+  by_cases h0 : k = 0
+  · subst h0; simp [reentryStart_zero]
+  · simp only [show ¬ (k + 1 ≤ 1 ∨ k + 1 > ms.size) by omega, ↓reduceIte, show k + 1 - 1 = k by omega,
+      show k + 1 - 2 = k - 1 by omega]
+    by_cases h : ms[k]! < 5 ∧ ms[k - 1]! ≥ 5
+    · simp [h, show 1 ≤ k by omega]
+    · rw [if_neg h, if_neg (by tauto)]
+
+theorem lastTryFrom_zero (flags : Array Bool) (tries : Array Int) (f : Nat) : Pure.lastTryFrom flags tries f 0 = 0 := by
+  rw [Pure.lastTryFrom]; simp
+
+theorem lastTryFrom_succ (flags : Array Bool) (tries : Array Int) (f k : Nat) (hk : k < flags.size) (ht : k < tries.size) :
+    Pure.lastTryFrom flags tries f (k + 1) = if k ≥ f ∧ flags[k]! then tries[k]! else Pure.lastTryFrom flags tries f k := by
+  rw [Pure.lastTryFrom]
+  by_cases hf : k + 1 ≤ f
+  · have h2 : Pure.lastTryFrom flags tries f k = 0 := by rw [Pure.lastTryFrom]; simp [show k ≤ f by omega]
+    simp [hf, h2, show ¬ k ≥ f by omega]
+  · simp [hf, show ¬ (k + 1 > flags.size) by omega, show ¬ (k + 1 > tries.size) by omega, show k ≥ f by omega]
+
+theorem flagsBetween_zero (flags : Array Bool) (f : Nat) : Pure.flagsBetween flags f 0 = 0 := by
+  rw [Pure.flagsBetween]; simp
+
+theorem flagsBetween_succ (flags : Array Bool) (f k : Nat) (hk : k < flags.size) :
+    Pure.flagsBetween flags f (k + 1) = Pure.flagsBetween flags f k + (if k ≥ f ∧ flags[k]! then 1 else 0) := by
+  rw [Pure.flagsBetween]
+  by_cases hf : k + 1 ≤ f
+  · have h2 : Pure.flagsBetween flags f k = 0 := by rw [Pure.flagsBetween]; simp [show k ≤ f by omega]
+    simp [hf, h2, show ¬ k ≥ f by omega]
+  · simp [hf, show ¬ (k + 1 > flags.size) by omega, show k ≥ f by omega]
 
 theorem atMilestone_zero (ms : Array Int) (m : Int) : Pure.atMilestone ms m 0 = 0 := by
   rw [Pure.atMilestone]; simp
@@ -126,13 +155,13 @@ theorem atMilestone_succ (ms : Array Int) (m : Int) (k : Nat) (hk : k < ms.size)
     Pure.atMilestone ms m (k + 1) = Pure.atMilestone ms m k + (if ms[k]! = m then 1 else 0) := by
   rw [Pure.atMilestone]; simp [show ¬ (k + 1 > ms.size) by omega]
 
-theorem sameMovesBefore_zero (ms : Array Int) (legal : Array Bool) (steps ats : Array String) (m : Int) (k : Int) :
+theorem sameMovesBefore_zero (ms : Array Int) (legal : Array Bool) (steps ats : Array String) (m : Int) (k : Nat) :
     Pure.sameMovesBefore ms legal steps ats m k 0 = 0 := by
   rw [Pure.sameMovesBefore]; simp
 
-theorem sameMovesBefore_succ (ms : Array Int) (legal : Array Bool) (steps ats : Array String) (m : Int) (k : Int) (n : Nat) (hn : n < ms.size) :
+theorem sameMovesBefore_succ (ms : Array Int) (legal : Array Bool) (steps ats : Array String) (m : Int) (k : Nat) (n : Nat) (hn : n < ms.size) :
     Pure.sameMovesBefore ms legal steps ats m k (n + 1) = Pure.sameMovesBefore ms legal steps ats m k n
-      + (if Pure.isJump ms legal n ∧ ms[n - 1]! = m ∧ Pure.moveWords steps ats n = Pure.moveWords steps ats k then 1 else 0) := by
+      + (if Pure.isJump ms legal n ∧ ms[n - 1]! = m ∧ Pure.sameMove steps ats n k then 1 else 0) := by
   rw [Pure.sameMovesBefore]
   simp only [show ¬ (n + 1 ≤ 0 ∨ n + 1 > ms.size) by omega, if_false, show n + 1 - 1 = n by omega, show n + 1 - 2 = n - 1 by omega]
   congr 1

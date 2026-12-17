@@ -12,30 +12,76 @@ prove_correct isLabelSyntax by
 prove_correct labelFrom by
   velvet_vcgen [labelFrom] with finish
 
+open Mermaid in
 prove_correct mermaidLabel by
-  velvet_vcgen [mermaidLabel] with (expose_names; try finish)
-  all_goals (intro k hk; unfold Pure.mermaidLabel at *; simpa using Mermaid.clean_slices (Mermaid.labelFrom_clean text 0 false false) k hk)
+  velvet_vcgen [mermaidLabel] with (expose_names)
+  all_goals first
+    | omega
+    | (simp; done)
+    | (have hd : out = Pure.labelFrom text 0 false false := by
+         rw [labelFrom_end text i started pending (by omega), String.append_empty] at invariant_2; exact invariant_2
+       first
+         | exact hd
+         | (intro k hk; rw [hd] at hk ⊢; simpa using clean_slices (labelFrom_clean text 0 false false) k hk))
+    | (by_cases hb : Pure.isLabelSpace (JSString.slice text i (i + 1)) = true ∨ Pure.isLabelSyntax (JSString.slice text i (i + 1)) = true
+       · rw [← invariant_2, labelFrom_blank text i started pending h_loop hb]
+         all_goals (exfalso; subst_vars; simp_all)
+       · rw [← invariant_2, labelFrom_kept text i started pending h_loop hb]
+         all_goals first
+           | (simp only [String.append_assoc]; done)
+           | (exfalso; subst_vars; simp_all))
 
 prove_correct isDecision by
-  velvet_vcgen [isDecision] with finish
+  velvet_vcgen [isDecision] with (expose_names; try finish)
+  all_goals (simp [Pure.isDecision])
 
 prove_correct mermaidClass by
-  velvet_vcgen [mermaidClass] with finish
+  velvet_vcgen [mermaidClass] with (expose_names; try finish)
+  all_goals (intro h; subst h; simp [Pure.mermaidClass])
 
 prove_correct stationText by
-  velvet_vcgen [stationText] with finish
+  velvet_vcgen [stationText] with (expose_names; try finish)
+  all_goals (unfold Pure.stationText Pure.isDecision; simp)
+
+prove_correct stationLabel by
+  velvet_vcgen [stationLabel] with finish
 
 prove_correct stationNode by
-  velvet_vcgen [stationNode] with finish
+  velvet_vcgen [stationNode] with (expose_names; try finish)
+  all_goals (intro h; unfold Pure.stationNode Pure.isDecision; simp [h])
 
 prove_correct answerOf by
-  velvet_vcgen [answerOf] with finish
+  velvet_vcgen [answerOf] with (expose_names; try finish)
+  all_goals (intro h; unfold Pure.answerOf Pure.isDecision; split_ifs <;> simp_all <;> omega)
 
+prove_correct backAnswer by
+  velvet_vcgen [backAnswer] with (expose_names; try finish)
+  all_goals (intro h; unfold Pure.backAnswer; simp [h])
+
+open Mermaid in
 prove_correct stepLine by
-  velvet_vcgen [stepLine] with finish
+  velvet_vcgen [stepLine] with (expose_names)
+  all_goals (
+    have e1 : a_1 = Pure.stationLabel station := by rw [ensures_2, ensures_1, Pure.stationLabel, stationText_eq]
+    have e3 : a_3 = Pure.stationLabel next := by rw [ensures_2_1, ensures_1_2, Pure.stationLabel, stationText_eq]
+    rw [e1] at ensures_1_4 ensures_2_2
+    rw [e3] at ensures_1_6 ensures_2_4
+    rw [stationNode_of station _ a_4 ensures_1_4 ensures_2_2, stationNode_of next _ a_6 ensures_1_6 ensures_2_4,
+      answer_of station.milestone a_5 ensures_1_5 ensures_2_3 ensures_3]
+    all_goals simp only [String.append_assoc])
 
+open Mermaid in
+prove_correct nodeLine by
+  velvet_vcgen [nodeLine] with (expose_names)
+  all_goals (
+    have e1 : a_1 = Pure.stationLabel station := by rw [ensures_2, ensures_1, Pure.stationLabel, stationText_eq]
+    rw [e1] at ensures_1_2 ensures_2_1
+    rw [stationNode_of station _ a_2 ensures_1_2 ensures_2_1])
+
+open Mermaid in
 prove_correct moveLine by
-  velvet_vcgen [moveLine] with finish
+  velvet_vcgen [moveLine] with (expose_names)
+  all_goals (rw [ensures_2_1, back_of move.from a ensures_1 ensures_2])
 
 prove_correct stepCount by
   velvet_vcgen [stepCount] with finish
@@ -46,6 +92,12 @@ prove_correct lineAt by
 open Mermaid in
 prove_correct mermaidChart by
   velvet_vcgen [mermaidChart] with (expose_names)
+  all_goals first
+    | (intro hpos; exfalso; omega)
+    | (simp; done)
+    | skip
+  all_goals (try (have hpos : 0 < stations.size := by omega
+                  simp only [hpos, true_implies]))
   all_goals (try subst_vars)
   all_goals (try simp only [imp_and, forall_and] at *)
   all_goals (repeat' apply And.intro)
@@ -58,7 +110,7 @@ prove_correct mermaidChart by
     | omega
     | assumption
     | rfl
-    | simp
+    | (simp; done)
     | (exact invariant_4.2.2 k (by omega))
     | (exact invariant_8.2 k (by omega))
     | (exact invariant_9.2 hk)
@@ -76,44 +128,93 @@ prove_correct mermaidChart by
        · rw [lineAt_lt (by simp only [Array.size_push]; omega), push_get_at (by omega), (by omega : k = j)])
 
 prove_correct spotReviewersDiamond by
-  velvet_vcgen [spotReviewersDiamond] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotReviewersDiamond]; chart_eval)
+  velvet_vcgen [spotReviewersDiamond] with (expose_names)
+  all_goals (rw [ensures_1]; chart_eval)
+
+prove_correct spotApprovalDiamond by
+  velvet_vcgen [spotApprovalDiamond] with (expose_names)
+  all_goals (rw [ensures_1]; chart_eval)
 
 prove_correct spotRedoneBox by
-  velvet_vcgen [spotRedoneBox] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotRedoneBox]; chart_eval)
+  velvet_vcgen [spotRedoneBox] with (expose_names)
+  all_goals (rw [ensures_1]; chart_eval)
 
 prove_correct spotStoppedSecurity by
-  velvet_vcgen [spotStoppedSecurity] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotStoppedSecurity]; chart_eval)
+  velvet_vcgen [spotStoppedSecurity] with (expose_names)
+  all_goals (rw [ensures_1]; chart_eval)
 
 prove_correct spotDottedAhead by
-  velvet_vcgen [spotDottedAhead] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotDottedAhead]; chart_eval)
+  velvet_vcgen [spotDottedAhead] with (expose_names)
+  all_goals (rw [ensures_1]; chart_eval)
+
+prove_correct spotApprovalAnswersYes by
+  velvet_vcgen [spotApprovalAnswersYes] with (expose_names)
+  all_goals (rw [ensures_1]; chart_eval)
 
 prove_correct spotSolidProven by
-  velvet_vcgen [spotSolidProven] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotSolidProven]; chart_eval)
+  velvet_vcgen [spotSolidProven] with (expose_names)
+  all_goals (rw [ensures_1]; chart_eval)
+
+prove_correct spotDoneToDone by
+  velvet_vcgen [spotDoneToDone] with (expose_names)
+  all_goals (rw [ensures_1]; chart_eval)
+
+prove_correct spotDoneToStopped by
+  velvet_vcgen [spotDoneToStopped] with (expose_names)
+  all_goals (rw [ensures_1]; chart_eval)
 
 prove_correct spotMoveBack by
-  velvet_vcgen [spotMoveBack] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotMoveBack]; chart_eval)
+  velvet_vcgen [spotMoveBack] with (expose_names)
+  all_goals (rw [ensures_1]; chart_eval)
+
+prove_correct spotEditBack by
+  velvet_vcgen [spotEditBack] with (expose_names)
+  all_goals (rw [ensures_1]; chart_eval)
+
+prove_correct spotClockCleaned by
+  velvet_vcgen [spotClockCleaned] with (expose_names)
+  all_goals (rw [ensures_1]; chart_eval)
 
 prove_correct spotLabelCleaned by
-  velvet_vcgen [spotLabelCleaned] with (expose_names; try finish)
-  all_goals (simp only [Pure.spotLabelCleaned]; chart_eval)
+  velvet_vcgen [spotLabelCleaned] with (expose_names)
+  all_goals (rw [ensures_2]; label_eval)
+
+prove_correct spotLabelKeeps by
+  velvet_vcgen [spotLabelKeeps] with (expose_names)
+  all_goals (rw [ensures_2]; label_eval)
 
 prove_correct spotTwoStations by
   velvet_vcgen [spotTwoStations] with (expose_names)
   all_goals (
-    have h3 := (ensures_3 0 (by decide)).2
-    have h6 := ensures_6 0 (by decide)
-    simp only [List.size_toArray, List.length_cons, List.length_nil, Pure.stepCount] at ensures_1 ensures_5 h3 h6
-    simp +decide only [↓reduceIte] at ensures_1 ensures_5 h6
+    have h2 := ensures_2 (by simp)
+    have h3 := ensures_3 (by simp)
+    have h4 := (ensures_4 0 (by simp)).2
+    have h6 := ensures_6 (by simp)
+    have h7 := ensures_7 (by simp) 0 (by simp)
+    simp only [List.size_toArray, List.length_cons, List.length_nil, Pure.stepCount] at h2 h4 h6 h7
+    simp +decide only [↓reduceIte] at h2 h6 h7
     first
       | omega
-      | exact ensures_5
-      | (rw [← Mermaid.lineAt_lt (by omega), h6]
-         simp only [List.getElem!_toArray, List.getElem!_cons_zero]
-         chart_eval)
-      | (rw [h3]; simp only [List.getElem!_toArray, List.getElem!_cons_zero, List.getElem!_cons_succ]; chart_eval))
+      | exact h3
+      | exact h6
+      | (rw [h4]; simp only [List.getElem!_toArray, List.getElem!_cons_zero, List.getElem!_cons_succ]; chart_eval)
+      | (rw [← Mermaid.lineAt_lt (by omega), h7]; simp only [List.getElem!_toArray, List.getElem!_cons_zero]; chart_eval))
+
+prove_correct spotOneStation by
+  velvet_vcgen [spotOneStation] with (expose_names)
+  all_goals (
+    have h2 := ensures_2 (by simp)
+    have h5 := (ensures_5 (by simp)).2
+    simp only [List.size_toArray, List.length_cons, List.length_nil, Pure.stepCount] at h2
+    simp +decide only [↓reduceIte] at h2
+    first
+      | omega
+      | (rw [h5]; simp only [List.getElem!_toArray, List.getElem!_cons_zero]; chart_eval))
+
+prove_correct spotNoStations by
+  velvet_vcgen [spotNoStations] with (expose_names)
+  all_goals (exact ensures_1 (by simp))
+
+prove_correct spotLabelSyntaxGone by
+  velvet_vcgen [spotLabelSyntaxGone] with (expose_names)
+  all_goals (rw [ensures_2]; label_eval)
