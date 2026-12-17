@@ -62,11 +62,18 @@ prove_correct foldStart by
 prove_correct roundStart by
   velvet_vcgen [roundStart] with (expose_names; try finish)
   all_goals first
-    | exact roundStart_le ms n
-    | exact roundStart_le_size ms n
-    | (intro h; exact roundStart_planning ms n h)
-    | (intro k hn hr hk _; exact roundStart_after ms n k hn hr hk)
-    | (intro h; exact roundStart_outside ms n h)
+    | exact roundStart_le ms legal n
+    | exact roundStart_le_size ms legal n
+    | (intro h
+       have hp := roundStart_planning ms legal n h
+       have := roundStart_le_size ms legal n
+       have := roundStart_le_legal ms legal n
+       simp_all)
+    | (intro k hn hl hr hk _ _
+       rcases roundStart_after ms legal n k hn hl hr hk with h | h
+       · left; omega
+       · right; simp [h])
+    | (intro h; exact roundStart_outside ms legal n h)
 
 prove_correct repairsBetween by
   velvet_vcgen [repairsBetween] with finish
@@ -83,10 +90,10 @@ prove_correct lastTry by
 prove_correct repairCount by
   velvet_vcgen [repairCount] with (expose_names; try finish)
   all_goals first
-    | exact (roundStart_zero ms).symm
+    | exact (roundStart_zero ms legal).symm
     | exact (repairsBetween_self repairs start).symm
-    | (subst invariant_2; have := roundStart_le ms i; omega)
-    | (rw [roundStart_succ ms i h_loop]; simp_all)
+    | (subst invariant_2; have := roundStart_le ms legal i; omega)
+    | (rw [roundStart_succ ms legal i h_loop (by omega)]; simp_all)
     | (rw [repairsBetween_succ repairs start k invariant_3 (by omega)]; simp_all)
 
 
@@ -299,14 +306,22 @@ prove_correct milestoneEntries by
 prove_correct planningRoundStart by
   velvet_vcgen [planningRoundStart] with (expose_names; try finish)
   all_goals first
-    | exact (roundStart_zero ms).symm
-    | (rw [roundStart_succ ms i h_loop]; simp_all)
+    | exact (roundStart_zero ms legal).symm
+    | (rw [roundStart_succ_short ms legal i (by omega)])
+    | (rw [roundStart_succ ms legal i h_loop (by omega)]; simp_all)
 
 prove_correct reentry by
   velvet_vcgen [reentry] with (expose_names; try finish)
   all_goals first
-    | exact (reentryStart_zero ms).symm
-    | (rw [reentryStart_succ ms i h_loop]; split_ifs <;> simp_all <;> omega)
+    | exact (reentryStart_zero ms legal steps).symm
+    | (rw [reentryStart_succ_short ms legal steps i (by simp only [Bool.or_eq_true, decide_eq_true_eq] at if_cond; omega)])
+    | (have hl : i < legal.size ∧ i < steps.size := by
+         simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, not_le] at if_cond; omega
+       rw [reentryStart_succ ms legal steps i h_loop hl.1 hl.2]
+       simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at if_cond_1
+       first
+         | (rw [if_pos (by tauto)])
+         | (rw [if_neg (by tauto)]; exact invariant_2))
 
 prove_correct lastTryAfter by
   velvet_vcgen [lastTryAfter] with (expose_names; try finish)
@@ -1052,3 +1067,75 @@ prove_correct spotGroupCountsSteps by
   all_goals first
     | (simp; done)
     | (rw [ensures_7]; simp (config := { decide := true }) [Pure.stepsFrom, Pure.isMoveKind])
+
+set_option maxRecDepth 20000 in
+prove_correct spotApprovedBackToContracts by
+  velvet_vcgen [spotApprovedBackToContracts] with (expose_names)
+  all_goals first
+    | rfl
+    | (simp only [Pure.isMilestoneItem, decide_eq_true_eq] at ensures_1
+       have hs := ensures_1.2.2.1
+       have ht := ensures_1.2.2.2.2.1
+       rw [ht, hs]
+       simp (config := { decide := true }) [Pure.milestoneStatus, Pure.triesWords, Pure.shownTries, Pure.loopStart, Pure.reentryStart, Pure.roundStart, Pure.lastTryFrom, Pure.flagsBetween]
+       done)
+
+set_option maxRecDepth 20000 in
+prove_correct spotApprovedBackNoReview by
+  velvet_vcgen [spotApprovedBackNoReview] with (expose_names)
+  all_goals first
+    | rfl
+    | (simp only [Pure.isMilestoneItem, decide_eq_true_eq] at ensures_1
+       have hs := ensures_1.2.2.1
+       have ht := ensures_1.2.2.2.2.1
+       rw [ht, hs]
+       simp (config := { decide := true }) [Pure.milestoneStatus, Pure.triesWords, Pure.shownTries, Pure.loopStart, Pure.reentryStart, Pure.roundStart, Pure.lastTryFrom, Pure.flagsBetween]
+       done)
+
+set_option maxRecDepth 20000 in
+prove_correct spotApprovedOnIntoProving by
+  velvet_vcgen [spotApprovedOnIntoProving] with (expose_names)
+  all_goals first
+    | rfl
+    | (simp only [Pure.isMilestoneItem, decide_eq_true_eq] at ensures_1
+       have hs := ensures_1.2.2.1
+       have ht := ensures_1.2.2.2.2.1
+       rw [ht, hs]
+       simp (config := { decide := true }) [Pure.milestoneStatus, Pure.triesWords, Pure.shownTries, Pure.loopStart, Pure.reentryStart, Pure.roundStart, Pure.lastTryFrom, Pure.flagsBetween]
+       done)
+
+set_option maxRecDepth 20000 in
+prove_correct spotRefusedReentryKeepsReviews by
+  velvet_vcgen [spotRefusedReentryKeepsReviews] with (expose_names)
+  all_goals first
+    | rfl
+    | (simp only [Pure.isMilestoneItem, decide_eq_true_eq] at ensures_1
+       have hs := ensures_1.2.2.1
+       have ht := ensures_1.2.2.2.2.1
+       rw [ht, hs]
+       simp (config := { decide := true }) [Pure.milestoneStatus, Pure.triesWords, Pure.shownTries, Pure.loopStart, Pure.reentryStart, Pure.roundStart, Pure.lastTryFrom, Pure.flagsBetween]
+       done)
+
+set_option maxRecDepth 20000 in
+prove_correct spotRefusedReentryKeepsAttacks by
+  velvet_vcgen [spotRefusedReentryKeepsAttacks] with (expose_names)
+  all_goals first
+    | rfl
+    | (simp only [Pure.isMilestoneItem, decide_eq_true_eq] at ensures_1
+       have hs := ensures_1.2.2.1
+       have ht := ensures_1.2.2.2.2.1
+       rw [ht, hs]
+       simp (config := { decide := true }) [Pure.milestoneStatus, Pure.triesWords, Pure.shownTries, Pure.loopStart, Pure.reentryStart, Pure.roundStart, Pure.lastTryFrom, Pure.flagsBetween]
+       done)
+
+set_option maxRecDepth 20000 in
+prove_correct spotRefusedReentryKeepsRepairs by
+  velvet_vcgen [spotRefusedReentryKeepsRepairs] with (expose_names)
+  all_goals first
+    | rfl
+    | (simp only [Pure.isMilestoneItem, decide_eq_true_eq] at ensures_1
+       have hs := ensures_1.2.2.1
+       have hr := ensures_1.2.2.2.2.2.2.1
+       rw [hr, hs]
+       simp (config := { decide := true }) [Pure.milestoneStatus, Pure.repairsBetween, Pure.roundStart]
+       done)

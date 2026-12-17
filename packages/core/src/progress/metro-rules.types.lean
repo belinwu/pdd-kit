@@ -9,7 +9,7 @@ def margin : Int := 2
 
 namespace Pure
 
-def perRowChoice (j : Nat) : Int :=
+def perRowChoice (j : Int) : Int :=
   if j = 0 then
     8
   else

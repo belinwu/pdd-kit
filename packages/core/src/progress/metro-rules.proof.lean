@@ -7,7 +7,7 @@ open MetroRules
 
 prove_correct perRowChoice by
   velvet_vcgen [perRowChoice] with (expose_names; try finish)
-  all_goals simp_all [perRowChoice_eq]
+  all_goals (unfold Pure.perRowChoice; rfl)
 
 prove_correct stationsPerRow by
   velvet_vcgen [stationsPerRow] with (expose_names; try finish)
@@ -111,7 +111,7 @@ prove_correct spotSevenSkipped by
          rcases this with rfl | rfl <;> simp [Pure.perRowChoice] at hf hc ⊢ <;> omega)
 
 prove_correct spotFiveFit by
-  velvet_vcgen [spotFiveFit] with (expose_names; try finish)
+  velvet_vcgen [spotFiveFit] with (expose_names)
   all_goals first
     | decide
     | (

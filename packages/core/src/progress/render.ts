@@ -325,20 +325,24 @@ export function progressGroups(record: ProgressRecord, titles: BackendTitles = {
   const at = step === undefined ? -1 : milestoneOfStep(step);
   const review = plan?.tries.review ?? 0;
   const attack = plan?.tries.attack ?? 0;
-  const safe = (value: number) => Number.isSafeInteger(value) ? value : 0;
-  const titled = record.setup.map(setup => titleOf(titles, setup.backend));
+  const titled = record.setup.map(setup => titleOf(titles, setup.backend).toWellFormed());
   const setupSteps = record.setup.map(setup => setup.step);
   const backends = record.setup.map(setup => setup.backend);
-  const note = quick === undefined ? "" : noteOf(quick.note, "Checking");
-  // The record's reader keeps only whole counts. A plan whose tries aren't is drawn as no plan: the setup and the inline
-  // check stay, and no plan's groups.
-  const grouped = Number.isSafeInteger(review) && Number.isSafeInteger(attack)
+  const note = quick === undefined ? "" : noteOf(quick.note, "Checking").toWellFormed();
+  // graph-rules.ts reads numbers as safe integers and text as Lean strings, which hold no lone half of a surrogate pair.
+  // A plan the record holds in another form (a tries count or a recorded try that isn't a safe integer, a slug or a
+  // recorded time that isn't well-formed text) is drawn as no plan: the setup and the inline check stay, and no plan's
+  // groups. A label only shown, a backend's title or the inline check's note, shows such a half as U+FFFD instead.
+  const readable = (plan === undefined || plan.slug.isWellFormed())
+    && steps.every(recorded => Number.isSafeInteger(recorded.try ?? 1) && recorded.at.isWellFormed());
+  const grouped = Number.isSafeInteger(review) && Number.isSafeInteger(attack) && readable
     ? progressGroupsOf(
       titled, setupSteps, backends, quick !== undefined, note, plan === undefined ? -1 : 0,
       plan?.slug ?? "", step ?? "", at, step !== undefined && finishesMilestone(step), review, attack,
       steps.map(recorded => milestoneOf(recorded.step as PlanStep)), steps.map((recorded, k) => k === 0 || transitionRefusal(steps[k - 1]!.step, recorded.step) === ""),
       steps.map(recorded => recorded.step === "plan.review"), steps.map(recorded => recorded.step === "prove.attack"), steps.map(recorded => recorded.step === "prove.repair"),
-      steps.map(recorded => safe(recorded.try ?? 1)), steps.map(recorded => recorded.step), steps.map(recorded => recorded.at), origin, [...options.expanded ?? []],
+      steps.map(recorded => recorded.try ?? 1), steps.map(recorded => recorded.step), steps.map(recorded => recorded.at), origin,
+      [...options.expanded ?? []].filter(key => key.isWellFormed()),
     )
     : progressGroupsOf(titled, setupSteps, backends, quick !== undefined, note, -1, "", "", -1, false, 0, 0, [], [], [], [], [], [], [], [], [], []);
   const recorded = (item: GroupItem) => item.kind === "setup"

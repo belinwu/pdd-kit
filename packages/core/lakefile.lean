@@ -159,6 +159,11 @@ lean_lib FStarScanRules where
   srcDir := "src/backends/fstar-kit"
   roots := #[`«fstar-scan-rules.types», `«fstar-scan-rules.def», `«fstar-scan-rules.proof», `«fstar-scan-rules.test.def»]
 
+-- src/progress/flow-chart.ts and its tests
+lean_lib FlowChart where
+  srcDir := "src/progress"
+  roots := #[`«flow-chart.types», `«flow-chart.def», `«flow-chart.spec», `«flow-chart.proof», `«flow-chart.test.def»]
+
 -- src/progress/flow-rules.ts and its tests
 lean_lib FlowRules where
   srcDir := "src/progress"
@@ -263,6 +268,11 @@ lean_lib McpProtocolRules where
 lean_lib Mermaid where
   srcDir := "src/progress"
   roots := #[`«mermaid.types», `«mermaid.def», `«mermaid.spec», `«mermaid.proof», `«mermaid.test.def»]
+
+-- src/progress/metro-map.ts and its tests
+lean_lib MetroMap where
+  srcDir := "src/progress"
+  roots := #[`«metro-map.types», `«metro-map.def», `«metro-map.spec», `«metro-map.proof», `«metro-map.test.def»]
 
 -- src/progress/metro-rules.ts and its tests
 lean_lib MetroRules where
