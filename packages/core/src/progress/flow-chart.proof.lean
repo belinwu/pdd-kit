@@ -443,5 +443,230 @@ prove_correct cleanBox by
 prove_correct cleanJump by
   velvet_vcgen [cleanJump] with (expose_names; try finish)
 
+set_option maxHeartbeats 4000000 in
 prove_correct flowChart by
   velvet_vcgen [flowChart] with (expose_names; try finish)
+  all_goals (have hbs : boxes.size = «given».size := by omega)
+  all_goals (have hjs : jumps.size = givenJumps.size := by omega)
+  case require_2 =>
+    intro k hk
+    have e := invariant_3 k (by omega)
+    refine ⟨?_, ?_, ?_⟩
+    · rw [boxFits_congr _ («given»[k]!) _ e.1 e.2.1 e.2.2.2.2.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.2]
+      exact require_3 k (by omega)
+    · unfold Pure.boxClear; simp only [decide_eq_true_eq]
+      refine ⟨ensures_6 k hk, ?_⟩
+      by_cases hf : boxes[k]!.folded ≤ 0
+      · exact Or.inl hf
+      · exact Or.inr (ensures_4_1 k hk (by omega))
+    · unfold Pure.boxClear; simp only [decide_eq_true_eq]
+      refine ⟨ensures_6_1 k hk, ?_⟩
+      by_cases hf : boxes[k]!.folded ≤ 0
+      · exact Or.inl hf
+      · exact Or.inr (ensures_4_2 k hk (by omega))
+  case require_3 =>
+    intro j hj
+    have ok : Pure.jumpOk boxes jumps ↑j = true := by
+      rw [jumpOk_congr boxes «given» jumps givenJumps _ hbs hjs (fun q hq => invariant_6 q (by omega))]
+      exact require_4 j (by omega)
+    refine ⟨ok, ?_⟩
+    unfold Pure.jumpOk at ok
+    simp only [decide_eq_true_eq, Int.toNat_natCast] at ok
+    unfold Pure.railsOfJumps
+    simp only [decide_eq_true_eq, Int.toNat_natCast]
+    have hf := ensures_1
+    unfold Pure.railsFit at hf
+    simp only [decide_eq_true_eq] at hf
+    obtain ⟨o1, o2, o3, o4, o5, o6, o7⟩ := ok
+    have hto : (jumps[j]!.to).toNat < 8 := by omega
+    refine ⟨by omega, by omega, by omega, by omega, hf.2.1, ?_⟩
+    have := ensures_5 ((jumps[j]!.to).toNat) j hto hj (by iom)
+    exact this
+  case require_5 =>
+    have g0 : a.below[1]! = a.below[0]! + (if 0 ≤ a.last[0]! then 1 else 0) := ensures_2 0 (by omega)
+    have g1 : a.below[2]! = a.below[1]! + (if 0 ≤ a.last[1]! then 1 else 0) := ensures_2 1 (by omega)
+    have g2 : a.below[3]! = a.below[2]! + (if 0 ≤ a.last[2]! then 1 else 0) := ensures_2 2 (by omega)
+    have g3 : a.below[4]! = a.below[3]! + (if 0 ≤ a.last[3]! then 1 else 0) := ensures_2 3 (by omega)
+    have g4 : a.below[5]! = a.below[4]! + (if 0 ≤ a.last[4]! then 1 else 0) := ensures_2 4 (by omega)
+    have g5 : a.below[6]! = a.below[5]! + (if 0 ≤ a.last[5]! then 1 else 0) := ensures_2 5 (by omega)
+    have g6 : a.below[7]! = a.below[6]! + (if 0 ≤ a.last[6]! then 1 else 0) := ensures_2 6 (by omega)
+    have g7 : a.below[8]! = a.below[7]! + (if 0 ≤ a.last[7]! then 1 else 0) := ensures_2 7 (by omega)
+    unfold Pure.railsGrow
+    simp only [decide_eq_true_eq]
+    exact ⟨ensures_1, g0, g1, g2, g3, g4, g5, g6, g7⟩
+  case require_6 =>
+    have g := ensures_1_1
+    unfold Pure.geometryFits at g
+    simp only [decide_eq_true_eq] at g
+    have s := spineColumn_spec (spineBand width false) a_1.free a_1.widest a_1.half
+    rw [← g.2.1] at s
+    unfold Pure.columnsFit
+    simp only [decide_eq_true_eq]
+    exact ⟨g.1, by omega, by omega, ensures_2_1, ensures_3_1, g.2.2⟩
+  case require_7 =>
+    have g := ensures_1_2
+    unfold Pure.geometryFits at g
+    simp only [decide_eq_true_eq] at g
+    have s := spineColumn_spec (spineBand width true) a_2.free a_2.widest a_2.half
+    rw [← g.2.1] at s
+    unfold Pure.columnsFit
+    simp only [decide_eq_true_eq]
+    exact ⟨g.1, by omega, by omega, ensures_2_2, ensures_3_2, g.2.2⟩
+  case ensures_3 =>
+    intro r hr
+    rw [ensures_2_4 r (by omega), ensures_2_5 r (by omega)]
+    have w := ensures_5_3 r (by omega)
+    unfold Pure.wellRow at w
+    simp only [decide_eq_true_eq] at w
+    simpa using w.2.2
+  case ensures_4 =>
+    intro r hr
+    have f := wideFits_spec width a_6 a_7
+    rw [ensures_2_4 r (by omega), ensures_2_5 r (by omega)]
+    have h6 := f.1 if_cond r (by omega)
+    have h7 := f.2.1 if_cond r (by omega)
+    rw [ensures_2_6 r (by omega)] at h6
+    rw [ensures_2_7 r (by omega)] at h7
+    simp only [Bool.false_eq_true, ↓reduceIte] at h6 h7 ⊢
+    exact ⟨h6, h7⟩
+  case ensures_5 =>
+    intro r hr
+    rw [ensures_2_4 r (by omega), ensures_2_5 r (by omega)]
+    have w := ensures_5_3 r (by omega)
+    unfold Pure.wellRow at w
+    simp only [decide_eq_true_eq] at w
+    simpa using ⟨w.1, w.2.1⟩
+  case ensures_9 =>
+    intro k hk
+    have e := invariant_3 k (by omega)
+    obtain ⟨p, hp, hpa, h1, h2, h3, h4, -⟩ := ensures_6_2 k (by omega)
+    have hr := ensures_3_3 k (by omega)
+    have hb4 : a_3.boxRows[k]! < (a_4.size : Int) := by have := ensures_1_4; iom
+    have hn : a_3.boxRows[k]!.toNat < a_3.rows.size := by omega
+    rw [rowAt_get a_4 (a_3.boxRows[k]!) hr.1 hb4, ensures_2_4 _ hn]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    refine ⟨p, hp, ?_⟩
+    rw [partAt_nat _ _ hp]
+    exact ⟨h1, h2, Or.inl (by rw [h4, e.2.1])⟩
+  case ensures_13 =>
+    intro h
+    have hb4 : a_3.picked < (a_4.size : Int) := by have := ensures_1_4; iom
+    have hn : a_3.picked.toNat < a_3.rows.size := by omega
+    rw [rowAt_get a_4 a_3.picked h hb4, ensures_2_4 _ hn]
+    simpa using ensures_10 h
+  case ensures_14 =>
+    rw [ensures_11]
+    constructor
+    · rintro ⟨i, hi, hp⟩
+      refine ⟨i, by omega, ?_⟩
+      rw [← pickedIn_congr pick boxes «given» jumps givenJumps _ hbs (fun q hq => (invariant_3 q (by omega)).2.2.2.2.2.2) hjs (fun q hq => (invariant_6 q (by omega)).1)]
+      exact hp
+    · rintro ⟨i, hi, hp⟩
+      refine ⟨i, by omega, ?_⟩
+      rw [pickedIn_congr pick boxes «given» jumps givenJumps _ hbs (fun q hq => (invariant_3 q (by omega)).2.2.2.2.2.2) hjs (fun q hq => (invariant_6 q (by omega)).1)]
+      exact hp
+  case ensures_15 =>
+    have f := wideFits_spec width a_6 a_7
+    simp only [true_iff]
+    refine ⟨f.2.2.1 if_cond, ?_, ?_⟩
+    · intro r hr
+      have h6 := f.1 if_cond r (by omega)
+      rw [ensures_2_6 r (by omega)] at h6
+      rw [ensures_2_4 r (by omega)]
+      simpa using h6
+    · intro r hr
+      have h7 := f.2.1 if_cond r (by omega)
+      rw [ensures_2_7 r (by omega)] at h7
+      rw [ensures_2_5 r (by omega)]
+      simpa using h7
+  case ensures_17 =>
+    intro _ k hk
+    have e := invariant_3 k (by omega)
+    obtain ⟨p, hp, hpa, h1, h2, h3, h4, h5, h6, h7⟩ := ensures_6_2 k (by omega)
+    have hr := ensures_3_3 k (by omega)
+    have hb4 : a_3.boxRows[k]! < (a_4.size : Int) := by have := ensures_1_4; iom
+    have hb5 : a_3.boxRows[k]! < (a_5.size : Int) := by have := ensures_1_5; iom
+    have hn : a_3.boxRows[k]!.toNat < a_3.rows.size := by omega
+    rw [rowAt_get a_4 (a_3.boxRows[k]!) hr.1 hb4, rowAt_get a_5 (a_3.boxRows[k]!) hr.1 hb5, ensures_2_4 _ hn, ensures_2_5 _ hn]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    refine ⟨p, hp, ?_⟩
+    rw [partAt_nat _ _ hp, partAt_nat _ _ hpa]
+    refine ⟨h1, ?_, ?_⟩
+    · rw [h5, boxLeftAt_congr _ _ _ _ e.1 e.2.1]
+    · rw [h7, boxLeftAt_congr _ _ _ _ e.1 e.2.1]
+  case require_3 =>
+    intro k hk
+    have e := invariant_3 k (by omega)
+    rw [boxFits_congr _ («given»[k]!) _ e.1 e.2.1 e.2.2.2.2.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.2]
+    exact require_3 k (by omega)
+  case require_4 =>
+    intro j hj
+    rw [jumpOk_congr boxes «given» jumps givenJumps _ hbs hjs (fun q hq => invariant_6 q (by omega))]
+    exact require_4 j (by omega)
+  case ensures_3 =>
+    intro r hr
+    rw [ensures_2_9 r (by omega), ensures_2_10 r (by omega)]
+    have w := (ensures_5_4 r (by omega)).1
+    unfold Pure.wellRow at w
+    simp only [decide_eq_true_eq] at w
+    simpa using w.2.2
+  case ensures_4 =>
+    intro r hr
+    rw [ensures_2_9 r (by omega), ensures_2_10 r (by omega)]
+    have w := ensures_5_4 r (by omega)
+    simpa using w.2
+  case ensures_5 =>
+    intro r hr
+    rw [ensures_2_9 r (by omega), ensures_2_10 r (by omega)]
+    have w := (ensures_5_4 r (by omega)).1
+    unfold Pure.wellRow at w
+    simp only [decide_eq_true_eq] at w
+    simpa using ⟨w.1, w.2.1⟩
+  case ensures_9 =>
+    intro k hk
+    have e := invariant_3 k (by omega)
+    obtain ⟨p, hp, hpa, h1, h2, h3⟩ := ensures_6_3 k (by omega)
+    have hr := ensures_3_4 k (by omega)
+    have hb9 : a_8.boxRows[k]! < (a_9.size : Int) := by have := ensures_1_9; iom
+    have hn : a_8.boxRows[k]!.toNat < a_8.rows.size := by omega
+    rw [rowAt_get a_9 (a_8.boxRows[k]!) hr.1 hb9, ensures_2_9 _ hn]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    refine ⟨p, hp, ?_⟩
+    rw [partAt_nat _ _ hp]
+    refine ⟨h1, h2, ?_⟩
+    rcases h3 with h3 | h3
+    · exact Or.inl (by rw [h3, e.2.1])
+    · exact Or.inr h3
+  case ensures_13 =>
+    intro h
+    have hb9 : a_8.picked < (a_9.size : Int) := by have := ensures_1_9; iom
+    have hn : a_8.picked.toNat < a_8.rows.size := by omega
+    rw [rowAt_get a_9 a_8.picked h hb9, ensures_2_9 _ hn]
+    simpa using ensures_10_1 h
+  case ensures_14 =>
+    rw [ensures_11_1]
+    constructor
+    · rintro ⟨i, hi, hp⟩
+      refine ⟨i, by omega, ?_⟩
+      rw [← pickedIn_congr pick boxes «given» jumps givenJumps _ hbs (fun q hq => (invariant_3 q (by omega)).2.2.2.2.2.2) hjs (fun q hq => (invariant_6 q (by omega)).1)]
+      exact hp
+    · rintro ⟨i, hi, hp⟩
+      refine ⟨i, by omega, ?_⟩
+      rw [pickedIn_congr pick boxes «given» jumps givenJumps _ hbs (fun q hq => (invariant_3 q (by omega)).2.2.2.2.2.2) hjs (fun q hq => (invariant_6 q (by omega)).1)]
+      exact hp
+  case ensures_15 =>
+    have f := wideFits_spec width a_6 a_7
+    simp only [Bool.false_eq_true, false_iff, not_and]
+    intro hw h4 h5
+    apply if_cond
+    apply f.2.2.2 hw
+    · intro r hr
+      rw [ensures_2_6 r (by omega)]
+      have := h4 r (by omega)
+      rw [ensures_2_4 r (by omega)] at this
+      simpa using this
+    · intro r hr
+      rw [ensures_2_7 r (by omega)]
+      have := h5 r (by omega)
+      rw [ensures_2_5 r (by omega)] at this
+      simpa using this

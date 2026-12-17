@@ -2113,6 +2113,7 @@ method flowChart («given» : Array FlowBox) (givenJumps : Array FlowJump) (widt
     while i < «given».size
       invariant invariant_1: (i ≤ «given».size : Prop)
       invariant invariant_2: (boxes.size = i : Prop)
+      invariant invariant_3: (∀ q : Nat, q < i → (boxes[q]!).milestone = («given»[q]!).milestone ∧ (boxes[q]!).status = («given»[q]!).status ∧ (boxes[q]!).redone = («given»[q]!).redone ∧ (boxes[q]!).repairs = («given»[q]!).repairs ∧ (boxes[q]!).stop = («given»[q]!).stop ∧ (boxes[q]!).stageStatus = («given»[q]!).stageStatus ∧ (boxes[q]!).folded = («given»[q]!).folded : Prop)
       decreasing «given».size - i
     do
       let _t278 ← cleanBox «given»[i]!
@@ -2122,8 +2123,9 @@ method flowChart («given» : Array FlowBox) (givenJumps : Array FlowJump) (widt
     let mut jumps : Array FlowJump := #[]
     i := 0
     while i < givenJumps.size
-      invariant invariant_3: (i ≤ givenJumps.size : Prop)
-      invariant invariant_4: (jumps.size = i : Prop)
+      invariant invariant_4: (i ≤ givenJumps.size : Prop)
+      invariant invariant_5: (jumps.size = i : Prop)
+      invariant invariant_6: (∀ q : Nat, q < i → (jumps[q]!).box = (givenJumps[q]!).box ∧ (jumps[q]!).«from» = (givenJumps[q]!).«from» ∧ (jumps[q]!).«to» = (givenJumps[q]!).«to» : Prop)
       decreasing givenJumps.size - i
     do
       let _t279 ← cleanJump givenJumps[i]!

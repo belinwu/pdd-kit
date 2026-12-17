@@ -570,3 +570,50 @@ theorem textFrom_withPart (row : Array Part) (c : Int) (t tn : String) (b : Int)
 @[simp] theorem noParts_eq : Pure.noParts = #[] := rfl
 
 end FlowChart
+
+-- Lemmas for flowChart's proof: cleaning the boxes' and jumps' words keeps what the chart draws.
+namespace FlowChart
+
+theorem rowAt_get (rows : Array (Array Part)) (r : Int) (h0 : 0 ≤ r) (h : r < rows.size) : Pure.rowAt rows r = rows[r.toNat]! := by
+  unfold Pure.rowAt
+  rw [if_pos ⟨h0, h⟩]
+
+/-- Cleaning a chart's boxes and jumps keeps what is picked. -/
+theorem pickedIn_congr (pick : FlowPick) (b1 b2 : Array FlowBox) (j1 j2 : Array FlowJump) (i : Int)
+    (hb : b1.size = b2.size) (hbf : ∀ q : Nat, q < b2.size → (b1[q]!).folded = (b2[q]!).folded)
+    (hj : j1.size = j2.size) (hjb : ∀ q : Nat, q < j2.size → (j1[q]!).box = (j2[q]!).box) :
+    Pure.pickedIn pick b1 j1 i = Pure.pickedIn pick b2 j2 i := by
+  have hJ : (pick.jump ≥ 0 ∧ pick.jump < (j1.size : Int) ∧ (j1[pick.jump.toNat]!).box = i) ↔
+      (pick.jump ≥ 0 ∧ pick.jump < (j2.size : Int) ∧ (j2[pick.jump.toNat]!).box = i) := by
+    constructor
+    · rintro ⟨a, b, c⟩; refine ⟨a, by omega, ?_⟩; rw [← hjb _ (by omega)]; exact c
+    · rintro ⟨a, b, c⟩; refine ⟨a, by omega, ?_⟩; rw [hjb _ (by omega)]; exact c
+  have hF : (Pure.foldPicked pick i = true ∧ i ≥ 0 ∧ i < (b1.size : Int) ∧ (b1[i.toNat]!).folded > 0) ↔
+      (Pure.foldPicked pick i = true ∧ i ≥ 0 ∧ i < (b2.size : Int) ∧ (b2[i.toNat]!).folded > 0) := by
+    constructor
+    · rintro ⟨a, b, c, d⟩; refine ⟨a, b, by omega, ?_⟩; rw [← hbf _ (by omega)]; exact d
+    · rintro ⟨a, b, c, d⟩; refine ⟨a, b, by omega, ?_⟩; rw [hbf _ (by omega)]; exact d
+  unfold Pure.pickedIn
+  simp only [hF, hJ]
+
+theorem jumpOk_congr (b1 b2 : Array FlowBox) (j1 j2 : Array FlowJump) (j : Int)
+    (hb : b1.size = b2.size) (hj : j1.size = j2.size)
+    (hjb : ∀ q : Nat, q < j2.size → (j1[q]!).box = (j2[q]!).box ∧ (j1[q]!).«from» = (j2[q]!).«from» ∧ (j1[q]!).«to» = (j2[q]!).«to») :
+    Pure.jumpOk b1 j1 j = Pure.jumpOk b2 j2 j := by
+  unfold Pure.jumpOk
+  by_cases h1 : 0 ≤ j ∧ j < j2.size
+  · have e := hjb j.toNat (by omega)
+    simp only [e.1, e.2.1, e.2.2, hb, hj]
+  · simp only [hb, hj, decide_eq_decide]
+    constructor <;> (rintro ⟨a, b, -⟩; exact absurd ⟨a, b⟩ h1)
+
+theorem boxFits_congr (b1 b2 : FlowBox) (i : Int) (h1 : b1.milestone = b2.milestone) (h2 : b1.status = b2.status)
+    (h3 : b1.stageStatus = b2.stageStatus) (h4 : b1.redone = b2.redone) (h5 : b1.repairs = b2.repairs) (h6 : b1.folded = b2.folded) :
+    Pure.boxFits b1 i = Pure.boxFits b2 i := by
+  unfold Pure.boxFits; rw [h1, h2, h3, h4, h5, h6]
+
+theorem boxLeftAt_congr (b1 b2 : FlowBox) (at' : FlowGeometry) (a : Bool) (h1 : b1.milestone = b2.milestone) (h2 : b1.status = b2.status) :
+    Pure.boxLeftAt b1 at' a = Pure.boxLeftAt b2 at' a := by
+  unfold Pure.boxLeftAt Pure.boxLength; rw [h1, h2]
+
+end FlowChart

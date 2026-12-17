@@ -2080,6 +2080,7 @@ export function flowChart(given: FlowBox[], givenJumps: FlowJump[], width: numbe
   let i = 0;
   while (i < given.length) {
     //@ invariant i <= given.length && boxes.length === i
+    //@ invariant forall(q: nat, q < i ==> boxes[q].milestone === given[q].milestone && boxes[q].status === given[q].status && boxes[q].redone === given[q].redone && boxes[q].repairs === given[q].repairs && boxes[q].stop === given[q].stop && boxes[q].stageStatus === given[q].stageStatus && boxes[q].folded === given[q].folded)
     //@ decreases given.length - i
     const box = cleanBox(given[i]!);
     boxes.push(box);
@@ -2089,6 +2090,7 @@ export function flowChart(given: FlowBox[], givenJumps: FlowJump[], width: numbe
   i = 0;
   while (i < givenJumps.length) {
     //@ invariant i <= givenJumps.length && jumps.length === i
+    //@ invariant forall(q: nat, q < i ==> jumps[q].box === givenJumps[q].box && jumps[q].from === givenJumps[q].from && jumps[q].to === givenJumps[q].to)
     //@ decreases givenJumps.length - i
     const jump = cleanJump(givenJumps[i]!);
     jumps.push(jump);
