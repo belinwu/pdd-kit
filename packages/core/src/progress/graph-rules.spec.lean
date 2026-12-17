@@ -42,6 +42,10 @@ theorem roundStart_succ (ms : Array Int) (legal : Array Bool) (k : Nat) (hk : k 
     Pure.roundStart ms legal (k + 1) = if ms[k]! < 5 ∧ legal[k]! = true then k + 1 else Pure.roundStart ms legal k := by
   rw [Pure.roundStart]; simp [show ¬ (k + 1 > ms.size) by omega, show ¬ (k + 1 > legal.size) by omega]
 
+theorem roundStart_succ_short (ms : Array Int) (legal : Array Bool) (k : Nat) (hl : legal.size ≤ k) :
+    Pure.roundStart ms legal (k + 1) = 0 := by
+  rw [Pure.roundStart, if_pos (by omega)]
+
 theorem roundStart_le (ms : Array Int) (legal : Array Bool) (n : Nat) : Pure.roundStart ms legal n ≤ n := by
   induction n with
   | zero => rw [roundStart_zero]
@@ -140,6 +144,10 @@ theorem reentryStart_succ (ms : Array Int) (legal : Array Bool) (steps : Array S
     by_cases h : legal[k]! = true ∧ ms[k]! < 5 ∧ (ms[k - 1]! ≥ 5 ∨ steps[k - 1]! = "approved")
     · rw [if_pos h, if_pos ⟨by omega, h⟩]
     · rw [if_neg h, if_neg (by tauto)]
+
+theorem reentryStart_succ_short (ms : Array Int) (legal : Array Bool) (steps : Array String) (k : Nat)
+    (h : legal.size ≤ k ∨ steps.size ≤ k) : Pure.reentryStart ms legal steps (k + 1) = 0 := by
+  rw [Pure.reentryStart, if_pos (by omega)]
 
 theorem lastTryFrom_zero (flags : Array Bool) (tries : Array Int) (f : Nat) : Pure.lastTryFrom flags tries f 0 = 0 := by
   rw [Pure.lastTryFrom]; simp

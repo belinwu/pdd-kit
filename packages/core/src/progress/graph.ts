@@ -41,7 +41,7 @@ export function progressGraph(record: ProgressRecord, titles: BackendTitles = {}
  */
 export function mermaidGraph(record: ProgressRecord, titles: BackendTitles = {}): string | undefined {
   const plan = focusPlan(record);
-  const folds = plan === undefined ? [] : milestones.map((_, index) => foldKey(plan.slug, index));
+  const folds = plan === undefined ? [] : milestones.map((_, index) => Number.isSafeInteger(index) ? foldKey(plan.slug, index) : "");
   const items = progressGroups(record, titles, { expanded: new Set(folds) }).flatMap(group => group.items);
   const stations: Station[] = items.flatMap(item => item.milestone === undefined ? [] : [{ milestone: item.milestone, status: item.status, tries: item.tries ?? "", redone: item.redone ?? 0 }]);
   const moves: MoveBack[] = items.flatMap(item => item.jump === undefined ? [] : [{ from: item.jump.from, to: item.jump.to, clock: clockOf(item.jump.at) }]);

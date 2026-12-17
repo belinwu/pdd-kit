@@ -491,7 +491,6 @@ export function milestoneEntries(ms: number[], origin: number[], index: number):
 
 /** Where the current round of proving starts: right after the plan's last entry in planning, or 0. */
 export function planningRoundStart(ms: number[], legal: boolean[]): number {
-  //@ requires legal.length === ms.length
   //@ type i nat
   //@ type \result nat
   //@ type start nat
@@ -503,7 +502,8 @@ export function planningRoundStart(ms: number[], legal: boolean[]): number {
     //@ invariant i <= ms.length
     //@ invariant start === roundStart(ms, legal, i)
     //@ decreases ms.length - i
-    if (ms[i]! < 5 && legal[i]!) start = i + 1;
+    if (i >= legal.length) start = 0;
+    else if (ms[i]! < 5 && legal[i]!) start = i + 1;
     i = i + 1;
   }
   return start;
@@ -511,7 +511,6 @@ export function planningRoundStart(ms: number[], legal: boolean[]): number {
 
 /** Where the reviewers' current round starts: the entry where the plan last went back from proving into planning, or 0. */
 export function reentry(ms: number[], legal: boolean[], steps: string[]): number {
-  //@ requires legal.length === ms.length && steps.length === ms.length
   //@ type i nat
   //@ type \result nat
   //@ type start nat
@@ -523,7 +522,8 @@ export function reentry(ms: number[], legal: boolean[], steps: string[]): number
     //@ invariant i <= ms.length
     //@ invariant start === reentryStart(ms, legal, steps, i)
     //@ decreases ms.length - i
-    if (i >= 1 && legal[i]! && ms[i]! < 5 && (ms[i - 1]! >= 5 || steps[i - 1]! === "approved")) start = i;
+    if (i >= legal.length || i >= steps.length) start = 0;
+    else if (i >= 1 && legal[i]! && ms[i]! < 5 && (ms[i - 1]! >= 5 || steps[i - 1]! === "approved")) start = i;
     i = i + 1;
   }
   return start;

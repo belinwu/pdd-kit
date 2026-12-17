@@ -307,14 +307,18 @@ prove_correct planningRoundStart by
   velvet_vcgen [planningRoundStart] with (expose_names; try finish)
   all_goals first
     | exact (roundStart_zero ms legal).symm
+    | (rw [roundStart_succ_short ms legal i (by omega)])
     | (rw [roundStart_succ ms legal i h_loop (by omega)]; simp_all)
 
 prove_correct reentry by
   velvet_vcgen [reentry] with (expose_names; try finish)
   all_goals first
     | exact (reentryStart_zero ms legal steps).symm
-    | (rw [reentryStart_succ ms legal steps i h_loop (by omega) (by omega)]
-       simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at if_cond
+    | (rw [reentryStart_succ_short ms legal steps i (by simp only [Bool.or_eq_true, decide_eq_true_eq] at if_cond; omega)])
+    | (have hl : i < legal.size ∧ i < steps.size := by
+         simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, not_le] at if_cond; omega
+       rw [reentryStart_succ ms legal steps i h_loop hl.1 hl.2]
+       simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at if_cond_1
        first
          | (rw [if_pos (by tauto)])
          | (rw [if_neg (by tauto)]; exact invariant_2))

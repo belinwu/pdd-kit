@@ -247,7 +247,6 @@ method milestoneEntries (ms : Array Int) (origin : Array Int) (index : Int) retu
     return out
 
 method planningRoundStart (ms : Array Int) (legal : Array Bool) returns (res : Nat)
-  requires require_1: (legal.size = ms.size : Prop)
   ensures ensures_1: (res = Pure.roundStart ms legal ms.size : Prop)
   do
     let mut start : Nat := 0
@@ -257,14 +256,14 @@ method planningRoundStart (ms : Array Int) (legal : Array Bool) returns (res : N
       invariant invariant_2: (start = Pure.roundStart ms legal i : Prop)
       decreasing ms.size - i
     do
-      if ms[i]! < 5 && legal[i]! then
+      if i ≥ legal.size then
+        start := 0
+      else if ms[i]! < 5 && legal[i]! then
         start := i + 1
       i := i + 1
     return start
 
 method reentry (ms : Array Int) (legal : Array Bool) (steps : Array String) returns (res : Nat)
-  requires require_1: (legal.size = ms.size : Prop)
-  requires require_2: (steps.size = ms.size : Prop)
   ensures ensures_1: (res = Pure.reentryStart ms legal steps ms.size : Prop)
   do
     let mut start : Nat := 0
@@ -274,7 +273,9 @@ method reentry (ms : Array Int) (legal : Array Bool) (steps : Array String) retu
       invariant invariant_2: (start = Pure.reentryStart ms legal steps i : Prop)
       decreasing ms.size - i
     do
-      if i ≥ 1 && legal[i]! && ms[i]! < 5 && (ms[i - 1]! ≥ 5 || steps[i - 1]! = "approved") then
+      if i ≥ legal.size || i ≥ steps.size then
+        start := 0
+      else if i ≥ 1 && legal[i]! && ms[i]! < 5 && (ms[i - 1]! ≥ 5 || steps[i - 1]! = "approved") then
         start := i
       i := i + 1
     return start
