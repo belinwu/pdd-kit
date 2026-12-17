@@ -223,6 +223,7 @@ export function boxName(m: number): string {
 export function boxLength(b: FlowBox, ascii: boolean): number {
   // Note: the brackets and spaces take 5 columns and the mark 1, 3 in ASCII, besides the box's name.
   //@ ensures isStatus(b.status) ==> \result === (ascii ? 8 : 6) + boxName(b.milestone).length
+  //@ ensures \result === 2 + markText(b.status, ascii).length + 1 + boxName(b.milestone).length + 2
   return 2 + markText(b.status, ascii).length + 1 + boxName(b.milestone).length + 2;
 }
 
@@ -243,6 +244,8 @@ export function jumpLabelLength(m: number, clock: string, ascii: boolean): numbe
 /** A fold's words: `+2 earlier`. */
 //@ pure
 export function foldWords(folded: number): string {
+  // Note: the count of moves the fold folds, after a plus.
+  //@ ensures \result === "+" + folded + " earlier"
   return "+" + folded + " earlier";
 }
 
@@ -1359,6 +1362,12 @@ export function pickedIn(pick: FlowPick, boxes: FlowBox[], jumps: FlowJump[], i:
   return boxPicked(pick, i) || (foldPicked(pick, i) && i >= 0 && i < boxes.length && boxes[i]!.folded > 0) || (pick.jump >= 0 && pick.jump < jumps.length && jumps[pick.jump]!.box === i);
 }
 
+/** Whether `pick` selects one thing at most: a box's name, a box's fold or a jump. */
+//@ pure
+export function onePick(pick: FlowPick): boolean {
+  return (pick.box < 0 || (pick.fold < 0 && pick.jump < 0)) && (pick.fold < 0 || pick.jump < 0);
+}
+
 /** Whether `boxes` and `jumps` are a plan the chart can draw: see flowChart's requires. */
 //@ pure
 export function jumpOk(boxes: FlowBox[], jumps: FlowJump[], j: number): boolean {
@@ -1368,6 +1377,7 @@ export function jumpOk(boxes: FlowBox[], jumps: FlowJump[], j: number): boolean 
 /** The rows of box `i`'s part of the wide chart, `drawn` jumps in. */
 export function wideSection(boxes: FlowBox[], jumps: FlowJump[], rails: FlowRails, i: number, drawn: number, pick: FlowPick, atU: FlowGeometry, atA: FlowGeometry, beside: boolean): FlowSection {
   //@ requires i >= 0 && i < boxes.length && boxFits(boxes[i], i) && boxClear(boxes[i], atU, false) && boxClear(boxes[i], atA, true)
+  //@ requires onePick(pick)
   //@ requires i + 1 < boxes.length ==> isStatus(boxes[i + 1].status)
   //@ requires forall(j: nat, j < jumps.length ==> jumpOk(boxes, jumps, j))
   //@ requires forall(j: nat, j < jumps.length ==> rails.last[jumps[j].to] >= j)
@@ -1467,7 +1477,7 @@ export function jumpsBefore(jumps: FlowJump[], i: number): number {
   let n = 0;
   let k = 0;
   while (k < jumps.length) {
-    //@ invariant k <= jumps.length && n <= k
+    //@ invariant k <= jumps.length && n >= 0 && n <= k
     //@ decreases jumps.length - k
     if (jumps[k]!.box < i) n = n + 1;
     k = k + 1;
@@ -1659,6 +1669,7 @@ export function stopShapes(b: FlowBox, outcome: string): Row2[] {
 /** The narrow rows of box `i`'s part of the chart, each with its shapes in both styles. */
 export function narrowSection(boxes: FlowBox[], jumps: FlowJump[], i: number, pick: FlowPick): FlowShapes[] {
   //@ requires i >= 0 && i < boxes.length && boxFits(boxes[i], i)
+  //@ requires onePick(pick)
   //@ requires i + 1 < boxes.length ==> isStatus(boxes[i + 1].status)
   //@ requires forall(j: nat, j < jumps.length ==> jumpOk(boxes, jumps, j))
   //@ type j nat
@@ -1668,8 +1679,15 @@ export function narrowSection(boxes: FlowBox[], jumps: FlowJump[], i: number, pi
   //@ ensures forall(r: nat, r < \result.length ==> \result[r].shapes.length >= 1 && forall(k: nat, k < \result[r].shapes.length ==> wellRow(\result[r].shapes[k]) && \result[r].shapes[k].u.length >= 1))
   // The box's row: with its brackets, without them, and with a one-column mark in ASCII, each with the box's mark first
   //@ ensures \result[boxes[i].stage !== "" ? 1 : 0].kind === "box" && \result[boxes[i].stage !== "" ? 1 : 0].shapes.length === 3
-  // Only the row of what is picked shows the selection
-  //@ ensures forall(r: nat, forall(k: nat, r < \result.length && k < \result[r].shapes.length && showsFrom(\result[r].shapes[k].u, 0) ==> pickedIn(pick, boxes, jumps, i)))
+  // Each shape can be cut to any width and keep its first part
+  //@ ensures forall(r: nat, forall(k: nat, r < \result.length && k < \result[r].shapes.length ==> startsClear(\result[r].shapes[k])))
+  // Each shape of the box's row has the box's mark in its status's tone, and the narrowest starts with it
+  //@ ensures forall(k: nat, k < 3 ==> exists(p: nat, p < \result[(boxes[i].stage !== "" ? 1 : 0)].shapes[k].u.length && \result[(boxes[i].stage !== "" ? 1 : 0)].shapes[k].u[p].box === i && \result[(boxes[i].stage !== "" ? 1 : 0)].shapes[k].u[p].symbol && \result[(boxes[i].stage !== "" ? 1 : 0)].shapes[k].u[p].tone === boxes[i].status))
+  //@ ensures \result[(boxes[i].stage !== "" ? 1 : 0)].shapes[2].u[0].box === i && \result[(boxes[i].stage !== "" ? 1 : 0)].shapes[2].u[0].symbol && \result[(boxes[i].stage !== "" ? 1 : 0)].shapes[2].u[0].tone === boxes[i].status
+  // A row's shapes all show the selection or none does, one row at most shows it, and one does exactly when the pick is in this part
+  //@ ensures forall(r: nat, forall(k: nat, r < \result.length && k < \result[r].shapes.length ==> (showsFrom(\result[r].shapes[0].u, 0) ==> showsFrom(\result[r].shapes[k].u, 0)) && (!showsFrom(\result[r].shapes[0].u, 0) ==> quietFrom(\result[r].shapes[k].u, 0))))
+  //@ ensures forall(r: nat, forall(s: nat, r < \result.length && s < \result.length && showsFrom(\result[r].shapes[0].u, 0) && showsFrom(\result[s].shapes[0].u, 0) ==> r === s))
+  //@ ensures exists(r: nat, r < \result.length && showsFrom(\result[r].shapes[0].u, 0)) <==> pickedIn(pick, boxes, jumps, i)
   const rows: FlowShapes[] = [];
   const b = boxes[i]!;
   const last = i + 1 >= boxes.length;
@@ -1778,6 +1796,12 @@ export function showsSelection(row: Part[]): boolean {
   return found;
 }
 
+/** Whether `row` starts with a part a cut keeps: a symbol, or words that don't start with a space. */
+//@ pure
+export function startsClear(row: Row2): boolean {
+  return row.u.length >= 1 && row.u[0]!.text.length >= 1 && (row.u[0]!.symbol || row.u[0]!.text.slice(0, 1) !== " ");
+}
+
 /**
  * `row` cut to `width` columns, once for both styles: each style's room is the width less its ellipsis when there is
  * room for the widest ellipsis, else the width. Parts are kept from the left while both styles have room: a symbol as
@@ -1786,7 +1810,7 @@ export function showsSelection(row: Part[]): boolean {
  * the run of parts of one tone it ends with shows it.
  */
 export function cutRow(row: Row2, width: number): Row2 {
-  //@ requires width >= 1 && wellRow(row) && row.u.length >= 1 && row.u[0].text.length >= 1 && (row.u[0].symbol || trimmed(row.u[0].text.slice(0, 1)) !== "")
+  //@ requires width >= 1 && wellRow(row) && startsClear(row)
   //@ type k nat
   //@ type n nat
   //@ type q nat
@@ -1914,6 +1938,7 @@ export function railsOfJumps(rails: FlowRails, jumps: FlowJump[], j: number): bo
 /** The wide chart: each box's part, top to bottom, with the return lines on the left. */
 export function wideChart(boxes: FlowBox[], jumps: FlowJump[], rails: FlowRails, pick: FlowPick, atU: FlowGeometry, atA: FlowGeometry, beside: boolean): FlowRows {
   //@ requires boxes.length <= 8 && forall(k: nat, k < boxes.length ==> boxFits(boxes[k], k) && boxClear(boxes[k], atU, false) && boxClear(boxes[k], atA, true))
+  //@ requires onePick(pick)
   //@ requires forall(j: nat, j < jumps.length ==> jumpOk(boxes, jumps, j) && railsOfJumps(rails, jumps, j))
   //@ requires forall(j: nat, j < jumps.length ==> jumpLabelLength(jumps[j].from, jumps[j].clock, false) <= atU.widest && jumpLabelLength(jumps[j].from, jumps[j].clock, true) <= atA.widest)
   //@ requires railsGrow(rails) && columnsFit(atU, rails, false) && columnsFit(atA, rails, true)
@@ -1940,19 +1965,36 @@ export function wideChart(boxes: FlowBox[], jumps: FlowJump[], rails: FlowRails,
   let i = 0;
   while (i < boxes.length) {
     //@ invariant i <= boxes.length && kinds.length === rows.length && boxRows.length === i
+    //@ invariant forall(k: nat, k < i ==> 0 <= boxRows[k] && boxRows[k] < rows.length)
+    //@ invariant forall(k: nat, k + 1 < i ==> boxRows[k] < boxRows[k + 1])
+    //@ invariant forall(r: nat, r < rows.length ==> wellRow(rows[r]))
+    //@ invariant forall(k: nat, k < i ==> exists(p: nat, p < rows[boxRows[k]].u.length && p < rows[boxRows[k]].a.length && rows[boxRows[k]].u[p].box === k && rows[boxRows[k]].u[p].symbol && rows[boxRows[k]].u[p].text === markText(boxes[k].status, false) && rows[boxRows[k]].u[p].tone === boxes[k].status && rows[boxRows[k]].u[p].col === boxLeftAt(boxes[k], atU, false) + 2 && rows[boxRows[k]].a[p].text === markText(boxes[k].status, true) && rows[boxRows[k]].a[p].col === boxLeftAt(boxes[k], atA, true) + 2))
+    //@ invariant picked >= 0 - 1 && picked < rows.length
+    //@ invariant forall(r: nat, r < rows.length && r !== picked ==> quietFrom(rows[r].u, 0))
+    //@ invariant picked >= 0 ==> showsFrom(rows[picked].u, 0)
+    //@ invariant picked >= 0 <==> exists(q: nat, q < i && pickedIn(pick, boxes, jumps, q))
     //@ decreases boxes.length - i
     const drawn = jumpsBefore(jumps, i);
     const section = wideSection(boxes, jumps, rails, i, drawn, pick, atU, atA, beside);
-    if (section.picked >= 0) picked = rows.length + section.picked;
-    boxRows.push(rows.length);
+    const base = rows.length;
+    boxRows.push(base);
     let r = 0;
     while (r < section.rows.length && r < section.kinds.length) {
-      //@ invariant r <= section.rows.length && kinds.length === rows.length
+      //@ invariant r <= section.rows.length && kinds.length === rows.length && rows.length === base + r && boxRows.length === i + 1 && boxRows[i] === base
+      //@ invariant forall(k: nat, k < i ==> 0 <= boxRows[k] && boxRows[k] < base)
+      //@ invariant forall(k: nat, k + 1 < i ==> boxRows[k] < boxRows[k + 1])
+      //@ invariant forall(q: nat, q < rows.length ==> wellRow(rows[q]))
+      //@ invariant forall(q: nat, q < r ==> rows[boxRows[i] + q] === section.rows[q])
+      //@ invariant forall(k: nat, k < i ==> exists(p: nat, p < rows[boxRows[k]].u.length && p < rows[boxRows[k]].a.length && rows[boxRows[k]].u[p].box === k && rows[boxRows[k]].u[p].symbol && rows[boxRows[k]].u[p].text === markText(boxes[k].status, false) && rows[boxRows[k]].u[p].tone === boxes[k].status && rows[boxRows[k]].u[p].col === boxLeftAt(boxes[k], atU, false) + 2 && rows[boxRows[k]].a[p].text === markText(boxes[k].status, true) && rows[boxRows[k]].a[p].col === boxLeftAt(boxes[k], atA, true) + 2))
+      //@ invariant picked >= 0 - 1 && picked < base
+      //@ invariant forall(q: nat, q < rows.length && q !== picked && (q < base || q !== base + section.picked) ==> quietFrom(rows[q].u, 0))
+      //@ invariant picked >= 0 ==> showsFrom(rows[picked].u, 0)
       //@ decreases section.rows.length - r
       rows.push(section.rows[r]!);
       kinds.push(section.kinds[r]!);
       r = r + 1;
     }
+    if (section.picked >= 0) picked = base + section.picked;
     i = i + 1;
   }
   return { rows, kinds, boxRows, picked };
@@ -1961,6 +2003,7 @@ export function wideChart(boxes: FlowBox[], jumps: FlowJump[], rails: FlowRails,
 /** The narrow chart at `width`: each jump a branch under its box, each row the fullest shape that fits both styles, cut to the width. */
 export function narrowChart(boxes: FlowBox[], jumps: FlowJump[], width: number, pick: FlowPick): FlowRows {
   //@ requires width >= 1 && boxes.length <= 8 && forall(k: nat, k < boxes.length ==> boxFits(boxes[k], k))
+  //@ requires onePick(pick)
   //@ requires forall(j: nat, j < jumps.length ==> jumpOk(boxes, jumps, j))
   //@ type i nat
   //@ type q nat
@@ -1984,12 +2027,34 @@ export function narrowChart(boxes: FlowBox[], jumps: FlowJump[], width: number, 
   let i = 0;
   while (i < boxes.length) {
     //@ invariant i <= boxes.length && kinds.length === rows.length && boxRows.length === i
+    //@ invariant forall(k: nat, k < i ==> 0 <= boxRows[k] && boxRows[k] < rows.length)
+    //@ invariant forall(k: nat, k + 1 < i ==> boxRows[k] < boxRows[k + 1])
+    //@ invariant forall(r: nat, r < rows.length ==> wellRow(rows[r]) && rowEnd(rows[r].u) <= width && rowEnd(rows[r].a) <= width)
+    //@ invariant forall(k: nat, k < i ==> exists(p: nat, p < rows[boxRows[k]].u.length && p < rows[boxRows[k]].a.length && rows[boxRows[k]].u[p].box === k && rows[boxRows[k]].u[p].symbol && (rows[boxRows[k]].u[p].tone === boxes[k].status || (rows[boxRows[k]].u[p].tone === "selected" && boxRows[k] === picked))))
+    //@ invariant picked >= 0 - 1 && picked < rows.length
+    //@ invariant forall(r: nat, r < rows.length && r !== picked ==> quietFrom(rows[r].u, 0))
+    //@ invariant picked >= 0 ==> showsFrom(rows[picked].u, 0)
+    //@ invariant picked >= 0 <==> exists(q: nat, q < i && pickedIn(pick, boxes, jumps, q))
     //@ decreases boxes.length - i
     const section = narrowSection(boxes, jumps, i, pick);
-    boxRows.push(rows.length + (boxes[i]!.stage !== "" ? 1 : 0));
+    const base = rows.length;
+    const at = base + (boxes[i]!.stage !== "" ? 1 : 0);
+    boxRows.push(at);
+    const before = picked;
     let q = 0;
     while (q < section.length) {
-      //@ invariant q <= section.length && kinds.length === rows.length
+      //@ invariant q <= section.length && kinds.length === rows.length && rows.length === base + q && boxRows.length === i + 1 && boxRows[i] === at
+      //@ invariant forall(k: nat, k < i ==> 0 <= boxRows[k] && boxRows[k] < base)
+      //@ invariant forall(k: nat, k + 1 < i ==> boxRows[k] < boxRows[k + 1])
+      //@ invariant forall(r: nat, r < rows.length ==> wellRow(rows[r]) && rowEnd(rows[r].u) <= width && rowEnd(rows[r].a) <= width)
+      //@ invariant forall(k: nat, k < i ==> exists(p: nat, p < rows[boxRows[k]].u.length && p < rows[boxRows[k]].a.length && rows[boxRows[k]].u[p].box === k && rows[boxRows[k]].u[p].symbol && (rows[boxRows[k]].u[p].tone === boxes[k].status || (rows[boxRows[k]].u[p].tone === "selected" && boxRows[k] === picked))))
+      //@ invariant q > at - base ==> exists(p: nat, p < rows[boxRows[i]].u.length && p < rows[boxRows[i]].a.length && rows[boxRows[i]].u[p].box === i && rows[boxRows[i]].u[p].symbol && (rows[boxRows[i]].u[p].tone === boxes[i].status || (rows[boxRows[i]].u[p].tone === "selected" && boxRows[i] === picked)))
+      //@ invariant picked >= 0 - 1 && picked < rows.length
+      //@ invariant forall(r: nat, r < rows.length && r !== picked ==> quietFrom(rows[r].u, 0))
+      //@ invariant picked >= 0 ==> showsFrom(rows[picked].u, 0)
+      //@ invariant picked < base ==> picked === before
+      //@ invariant picked >= base ==> exists(s: nat, s < q && showsFrom(section[s].shapes[0].u, 0) && picked === base + s)
+      //@ invariant forall(s: nat, s < q && showsFrom(section[s].shapes[0].u, 0) ==> picked === base + s)
       //@ decreases section.length - q
       const shapes = section[q]!.shapes;
       const lengthsU = lengthsOf(shapes, false);
@@ -2047,6 +2112,7 @@ export function cleanJump(jump: FlowJump): FlowJump {
 /** The chart in both styles at `width`, from its boxes in milestone order and its jumps back in the order of their boxes. */
 export function flowChart(given: FlowBox[], givenJumps: FlowJump[], width: number, pick: FlowPick): FlowChart {
   //@ requires width >= 1
+  //@ requires onePick(pick)
   //@ requires given.length <= 8 && forall(k: nat, k < given.length ==> boxFits(given[k], k))
   //@ requires forall(j: nat, j < givenJumps.length ==> jumpOk(given, givenJumps, j))
   //@ requires forall(j: nat, j + 1 < givenJumps.length ==> givenJumps[j].box <= givenJumps[j + 1].box)

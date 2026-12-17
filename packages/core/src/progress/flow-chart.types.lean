@@ -572,6 +572,9 @@ def jumpPicked (pick : FlowPick) (j : Int) : Bool :=
 def pickedIn (pick : FlowPick) (boxes : Array FlowBox) (jumps : Array FlowJump) (i : Int) : Bool :=
   boxPicked pick i ∨ foldPicked pick i ∧ i ≥ 0 ∧ i < boxes.size ∧ (boxes[i.toNat]!).folded > 0 ∨ pick.jump ≥ 0 ∧ pick.jump < jumps.size ∧ (jumps[(pick.jump).toNat]!).box = i
 
+def onePick (pick : FlowPick) : Bool :=
+  (pick.box < 0 ∨ pick.fold < 0 ∧ pick.jump < 0) ∧ (pick.fold < 0 ∨ pick.jump < 0)
+
 def jumpOk (boxes : Array FlowBox) (jumps : Array FlowJump) (j : Int) : Bool :=
   j ≥ 0 ∧ j < jumps.size ∧ (jumps[j.toNat]!).box ≥ 0 ∧ (jumps[j.toNat]!).box < boxes.size ∧ (jumps[j.toNat]!).«from» = (jumps[j.toNat]!).box ∧ (jumps[j.toNat]!).«to» ≥ 0 ∧ (jumps[j.toNat]!).«to» < (jumps[j.toNat]!).«from»
 
@@ -601,6 +604,9 @@ def shortestNameOf (m : Int) : String :=
                   "sh"
                 else
                   ""
+
+def startsClear (row : Row2) : Bool :=
+  (row.u).size ≥ 1 ∧ ((row.u[0]!).text).length ≥ 1 ∧ ((row.u[0]!).symbol ∨ JSString.slice (row.u[0]!).text 0 1 ≠ " ")
 
 def railsOfJumps (rails : FlowRails) (jumps : Array FlowJump) (j : Int) : Bool :=
   j ≥ 0 ∧ j < jumps.size ∧ (jumps[j.toNat]!).«to» ≥ 0 ∧ (jumps[j.toNat]!).«to» < 8 ∧ (rails.last).size = 8 ∧ rails.last[((jumps[j.toNat]!).«to»).toNat]! ≥ j

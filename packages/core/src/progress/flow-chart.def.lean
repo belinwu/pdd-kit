@@ -84,6 +84,7 @@ method boxName (m : Int) returns (res : String)
 
 method boxLength (b : FlowBox) (ascii : Bool) returns (res : Int)
   ensures ensures_1: (Pure.isStatus b.status → res = (if ascii then 8 else 6) + (Pure.boxName b.milestone).length : Prop)
+  ensures ensures_2: (res = 2 + (Pure.markText b.status ascii).length + 1 + (Pure.boxName b.milestone).length + 2 : Prop)
   do
     return Pure.boxLength b ascii
 
@@ -97,6 +98,7 @@ method jumpLabelLength (m : Int) (clock : String) (ascii : Bool) returns (res : 
     return Pure.jumpLabelLength m clock ascii
 
 method foldWords (folded : Int) returns (res : String)
+  ensures ensures_1: (res = "+" ++ toString folded ++ " earlier" : Prop)
   do
     return Pure.foldWords folded
 
@@ -1278,6 +1280,10 @@ method pickedIn (pick : FlowPick) (boxes : Array FlowBox) (jumps : Array FlowJum
   do
     return Pure.pickedIn pick boxes jumps i
 
+method onePick (pick : FlowPick) returns (res : Bool)
+  do
+    return Pure.onePick pick
+
 method jumpOk (boxes : Array FlowBox) (jumps : Array FlowJump) (j : Int) returns (res : Bool)
   do
     return Pure.jumpOk boxes jumps j
@@ -1288,14 +1294,15 @@ method wideSection (boxes : Array FlowBox) (jumps : Array FlowJump) (rails : Flo
   requires require_3: (Pure.boxFits boxes[i.toNat]! i : Prop)
   requires require_4: (Pure.boxClear boxes[i.toNat]! atU false : Prop)
   requires require_5: (Pure.boxClear boxes[i.toNat]! atA true : Prop)
-  requires require_6: (i + 1 < boxes.size → Pure.isStatus (boxes[(i + 1).toNat]!).status : Prop)
-  requires require_7: (∀ j : Nat, j < jumps.size → Pure.jumpOk boxes jumps j : Prop)
-  requires require_8: (∀ j : Nat, j < jumps.size → rails.last[((jumps[j]!).«to»).toNat]! ≥ j : Prop)
-  requires require_9: (∀ j : Nat, j < jumps.size → Pure.jumpLabelLength (jumps[j]!).«from» (jumps[j]!).clock false ≤ atU.widest ∧ Pure.jumpLabelLength (jumps[j]!).«from» (jumps[j]!).clock true ≤ atA.widest : Prop)
-  requires require_10: (Pure.railsGrow rails : Prop)
-  requires require_11: (Pure.columnsFit atU rails false : Prop)
-  requires require_12: (Pure.columnsFit atA rails true : Prop)
-  requires require_13: (beside → atU.axis - atU.leftStop ≥ atU.free + 1 ∧ atA.axis - atA.leftStop ≥ atA.free + 1 : Prop)
+  requires require_6: (Pure.onePick pick : Prop)
+  requires require_7: (i + 1 < boxes.size → Pure.isStatus (boxes[(i + 1).toNat]!).status : Prop)
+  requires require_8: (∀ j : Nat, j < jumps.size → Pure.jumpOk boxes jumps j : Prop)
+  requires require_9: (∀ j : Nat, j < jumps.size → rails.last[((jumps[j]!).«to»).toNat]! ≥ j : Prop)
+  requires require_10: (∀ j : Nat, j < jumps.size → Pure.jumpLabelLength (jumps[j]!).«from» (jumps[j]!).clock false ≤ atU.widest ∧ Pure.jumpLabelLength (jumps[j]!).«from» (jumps[j]!).clock true ≤ atA.widest : Prop)
+  requires require_11: (Pure.railsGrow rails : Prop)
+  requires require_12: (Pure.columnsFit atU rails false : Prop)
+  requires require_13: (Pure.columnsFit atA rails true : Prop)
+  requires require_14: (beside → atU.axis - atU.leftStop ≥ atU.free + 1 ∧ atA.axis - atA.leftStop ≥ atA.free + 1 : Prop)
   ensures ensures_1: ((res.rows).size ≥ 1 : Prop)
   ensures ensures_2: ((res.kinds).size = (res.rows).size : Prop)
   ensures ensures_3: (res.kinds[0]! = "box" : Prop)
@@ -1407,7 +1414,8 @@ method jumpsBefore (jumps : Array FlowJump) (i : Int) returns (res : Int)
     let mut k : Nat := 0
     while k < jumps.size
       invariant invariant_1: (k ≤ jumps.size : Prop)
-      invariant invariant_2: (n ≤ k : Prop)
+      invariant invariant_2: (n ≥ 0 : Prop)
+      invariant invariant_3: (n ≤ k : Prop)
       decreasing jumps.size - k
     do
       if (jumps[k]!).box < i then
@@ -1649,13 +1657,21 @@ method narrowSection (boxes : Array FlowBox) (jumps : Array FlowJump) (i : Int) 
   requires require_1: (i ≥ 0 : Prop)
   requires require_2: (i < boxes.size : Prop)
   requires require_3: (Pure.boxFits boxes[i.toNat]! i : Prop)
-  requires require_4: (i + 1 < boxes.size → Pure.isStatus (boxes[(i + 1).toNat]!).status : Prop)
-  requires require_5: (∀ j : Nat, j < jumps.size → Pure.jumpOk boxes jumps j : Prop)
+  requires require_4: (Pure.onePick pick : Prop)
+  requires require_5: (i + 1 < boxes.size → Pure.isStatus (boxes[(i + 1).toNat]!).status : Prop)
+  requires require_6: (∀ j : Nat, j < jumps.size → Pure.jumpOk boxes jumps j : Prop)
   ensures ensures_1: (res.size ≥ 1 + (if (boxes[i.toNat]!).stage ≠ "" then 1 else 0) : Prop)
   ensures ensures_2: (∀ r : Nat, r < res.size → ((res[r]!).shapes).size ≥ 1 ∧ (∀ k : Nat, k < ((res[r]!).shapes).size → Pure.wellRow (res[r]!).shapes[k]! ∧ (((res[r]!).shapes[k]!).u).size ≥ 1) : Prop)
   ensures ensures_3: ((res[if (boxes[i.toNat]!).stage ≠ "" then 1 else 0]!).kind = "box" : Prop)
   ensures ensures_4: (((res[if (boxes[i.toNat]!).stage ≠ "" then 1 else 0]!).shapes).size = 3 : Prop)
-  ensures ensures_5: (∀ r : Nat, ∀ k : Nat, r < res.size → k < ((res[r]!).shapes).size → Pure.showsFrom ((res[r]!).shapes[k]!).u 0 → Pure.pickedIn pick boxes jumps i : Prop)
+  ensures ensures_5: (∀ r : Nat, ∀ k : Nat, r < res.size → k < ((res[r]!).shapes).size → Pure.startsClear (res[r]!).shapes[k]! : Prop)
+  ensures ensures_6: (∀ k : Nat, k < 3 → ∃ p : Nat, p < (((res[if (boxes[i.toNat]!).stage ≠ "" then 1 else 0]!).shapes[k]!).u).size ∧ (((res[if (boxes[i.toNat]!).stage ≠ "" then 1 else 0]!).shapes[k]!).u[p]!).box = i ∧ (((res[if (boxes[i.toNat]!).stage ≠ "" then 1 else 0]!).shapes[k]!).u[p]!).symbol ∧ (((res[if (boxes[i.toNat]!).stage ≠ "" then 1 else 0]!).shapes[k]!).u[p]!).tone = (boxes[i.toNat]!).status : Prop)
+  ensures ensures_7: ((((res[if (boxes[i.toNat]!).stage ≠ "" then 1 else 0]!).shapes[2]!).u[0]!).box = i : Prop)
+  ensures ensures_8: ((((res[if (boxes[i.toNat]!).stage ≠ "" then 1 else 0]!).shapes[2]!).u[0]!).symbol : Prop)
+  ensures ensures_9: ((((res[if (boxes[i.toNat]!).stage ≠ "" then 1 else 0]!).shapes[2]!).u[0]!).tone = (boxes[i.toNat]!).status : Prop)
+  ensures ensures_10: (∀ r : Nat, ∀ k : Nat, r < res.size → k < ((res[r]!).shapes).size → (Pure.showsFrom ((res[r]!).shapes[0]!).u 0 → Pure.showsFrom ((res[r]!).shapes[k]!).u 0) ∧ (¬(Pure.showsFrom ((res[r]!).shapes[0]!).u 0) → Pure.quietFrom ((res[r]!).shapes[k]!).u 0) : Prop)
+  ensures ensures_11: (∀ r : Nat, ∀ s : Nat, r < res.size → s < res.size → Pure.showsFrom ((res[r]!).shapes[0]!).u 0 → Pure.showsFrom ((res[s]!).shapes[0]!).u 0 → r = s : Prop)
+  ensures ensures_12: ((∃ r : Nat, r < res.size ∧ Pure.showsFrom ((res[r]!).shapes[0]!).u 0) ↔ Pure.pickedIn pick boxes jumps i : Prop)
   do
     let mut rows : Array FlowShapes := #[]
     let b := boxes[i.toNat]!
@@ -1774,12 +1790,14 @@ method showsSelection (row : Array Part) returns (res : Bool)
         found := true
     return found
 
+method startsClear (row : Row2) returns (res : Bool)
+  do
+    return Pure.startsClear row
+
 method cutRow (row : Row2) (width : Int) returns (res : Row2)
   requires require_1: (width ≥ 1 : Prop)
   requires require_2: (Pure.wellRow row : Prop)
-  requires require_3: ((row.u).size ≥ 1 : Prop)
-  requires require_4: (((row.u[0]!).text).length ≥ 1 : Prop)
-  requires require_5: ((row.u[0]!).symbol ∨ trimmed (JSString.slice (row.u[0]!).text 0 1) ≠ "" : Prop)
+  requires require_3: (Pure.startsClear row : Prop)
   ensures ensures_1: (Pure.wellRow res : Prop)
   ensures ensures_2: (Pure.rowEnd res.u ≤ width : Prop)
   ensures ensures_3: (Pure.rowEnd res.a ≤ width : Prop)
@@ -1931,12 +1949,13 @@ method railsOfJumps (rails : FlowRails) (jumps : Array FlowJump) (j : Int) retur
 method wideChart (boxes : Array FlowBox) (jumps : Array FlowJump) (rails : FlowRails) (pick : FlowPick) (atU : FlowGeometry) (atA : FlowGeometry) (beside : Bool) returns (res : FlowRows)
   requires require_1: (boxes.size ≤ 8 : Prop)
   requires require_2: (∀ k : Nat, k < boxes.size → Pure.boxFits boxes[k]! k ∧ Pure.boxClear boxes[k]! atU false ∧ Pure.boxClear boxes[k]! atA true : Prop)
-  requires require_3: (∀ j : Nat, j < jumps.size → Pure.jumpOk boxes jumps j ∧ Pure.railsOfJumps rails jumps j : Prop)
-  requires require_4: (∀ j : Nat, j < jumps.size → Pure.jumpLabelLength (jumps[j]!).«from» (jumps[j]!).clock false ≤ atU.widest ∧ Pure.jumpLabelLength (jumps[j]!).«from» (jumps[j]!).clock true ≤ atA.widest : Prop)
-  requires require_5: (Pure.railsGrow rails : Prop)
-  requires require_6: (Pure.columnsFit atU rails false : Prop)
-  requires require_7: (Pure.columnsFit atA rails true : Prop)
-  requires require_8: (beside → atU.axis - atU.leftStop ≥ atU.free + 1 ∧ atA.axis - atA.leftStop ≥ atA.free + 1 : Prop)
+  requires require_3: (Pure.onePick pick : Prop)
+  requires require_4: (∀ j : Nat, j < jumps.size → Pure.jumpOk boxes jumps j ∧ Pure.railsOfJumps rails jumps j : Prop)
+  requires require_5: (∀ j : Nat, j < jumps.size → Pure.jumpLabelLength (jumps[j]!).«from» (jumps[j]!).clock false ≤ atU.widest ∧ Pure.jumpLabelLength (jumps[j]!).«from» (jumps[j]!).clock true ≤ atA.widest : Prop)
+  requires require_6: (Pure.railsGrow rails : Prop)
+  requires require_7: (Pure.columnsFit atU rails false : Prop)
+  requires require_8: (Pure.columnsFit atA rails true : Prop)
+  requires require_9: (beside → atU.axis - atU.leftStop ≥ atU.free + 1 ∧ atA.axis - atA.leftStop ≥ atA.free + 1 : Prop)
   ensures ensures_1: ((res.kinds).size = (res.rows).size : Prop)
   ensures ensures_2: ((res.boxRows).size = boxes.size : Prop)
   ensures ensures_3: (∀ k : Nat, k < (res.boxRows).size → 0 ≤ res.boxRows[k]! ∧ res.boxRows[k]! < (res.rows).size : Prop)
@@ -1959,24 +1978,46 @@ method wideChart (boxes : Array FlowBox) (jumps : Array FlowJump) (rails : FlowR
       invariant invariant_1: (i ≤ boxes.size : Prop)
       invariant invariant_2: (kinds.size = rows.size : Prop)
       invariant invariant_3: (boxRows.size = i : Prop)
+      invariant invariant_4: (∀ k : Nat, k < i → 0 ≤ boxRows[k]! ∧ boxRows[k]! < rows.size : Prop)
+      invariant invariant_5: (∀ k : Nat, k + 1 < i → boxRows[k]! < boxRows[k + 1]! : Prop)
+      invariant invariant_6: (∀ r : Nat, r < rows.size → Pure.wellRow rows[r]! : Prop)
+      invariant invariant_7: (∀ k : Nat, k < i → ∃ p : Nat, p < ((rows[(boxRows[k]!).toNat]!).u).size ∧ p < ((rows[(boxRows[k]!).toNat]!).a).size ∧ ((rows[(boxRows[k]!).toNat]!).u[p]!).box = k ∧ ((rows[(boxRows[k]!).toNat]!).u[p]!).symbol ∧ ((rows[(boxRows[k]!).toNat]!).u[p]!).text = Pure.markText (boxes[k]!).status false ∧ ((rows[(boxRows[k]!).toNat]!).u[p]!).tone = (boxes[k]!).status ∧ ((rows[(boxRows[k]!).toNat]!).u[p]!).col = Pure.boxLeftAt boxes[k]! atU false + 2 ∧ ((rows[(boxRows[k]!).toNat]!).a[p]!).text = Pure.markText (boxes[k]!).status true ∧ ((rows[(boxRows[k]!).toNat]!).a[p]!).col = Pure.boxLeftAt boxes[k]! atA true + 2 : Prop)
+      invariant invariant_8: (picked ≥ 0 - 1 : Prop)
+      invariant invariant_9: (picked < rows.size : Prop)
+      invariant invariant_10: (∀ r : Nat, r < rows.size → r ≠ picked → Pure.quietFrom (rows[r]!).u 0 : Prop)
+      invariant invariant_11: (picked ≥ 0 → Pure.showsFrom (rows[picked.toNat]!).u 0 : Prop)
+      invariant invariant_12: (picked ≥ 0 ↔ (∃ q : Nat, q < i ∧ Pure.pickedIn pick boxes jumps q) : Prop)
       decreasing boxes.size - i
     do
       let _t265 ← jumpsBefore jumps i
       let drawn := _t265
       let _t266 ← wideSection boxes jumps rails i drawn pick atU atA beside
       let «section» := _t266
-      if «section».picked ≥ 0 then
-        picked := rows.size + «section».picked
-      boxRows := Array.push boxRows rows.size
+      let base := rows.size
+      boxRows := Array.push boxRows base
       let mut r : Nat := 0
       while r < («section».rows).size && r < («section».kinds).size
-        invariant invariant_4: (r ≤ («section».rows).size : Prop)
-        invariant invariant_5: (kinds.size = rows.size : Prop)
+        invariant invariant_13: (r ≤ («section».rows).size : Prop)
+        invariant invariant_14: (kinds.size = rows.size : Prop)
+        invariant invariant_15: (rows.size = base + r : Prop)
+        invariant invariant_16: (boxRows.size = i + 1 : Prop)
+        invariant invariant_17: (boxRows[i]! = base : Prop)
+        invariant invariant_18: (∀ k : Nat, k < i → 0 ≤ boxRows[k]! ∧ boxRows[k]! < base : Prop)
+        invariant invariant_19: (∀ k : Nat, k + 1 < i → boxRows[k]! < boxRows[k + 1]! : Prop)
+        invariant invariant_20: (∀ q : Nat, q < rows.size → Pure.wellRow rows[q]! : Prop)
+        invariant invariant_21: (∀ q : Nat, q < r → rows[(boxRows[i]! + q).toNat]! = «section».rows[q]! : Prop)
+        invariant invariant_22: (∀ k : Nat, k < i → ∃ p : Nat, p < ((rows[(boxRows[k]!).toNat]!).u).size ∧ p < ((rows[(boxRows[k]!).toNat]!).a).size ∧ ((rows[(boxRows[k]!).toNat]!).u[p]!).box = k ∧ ((rows[(boxRows[k]!).toNat]!).u[p]!).symbol ∧ ((rows[(boxRows[k]!).toNat]!).u[p]!).text = Pure.markText (boxes[k]!).status false ∧ ((rows[(boxRows[k]!).toNat]!).u[p]!).tone = (boxes[k]!).status ∧ ((rows[(boxRows[k]!).toNat]!).u[p]!).col = Pure.boxLeftAt boxes[k]! atU false + 2 ∧ ((rows[(boxRows[k]!).toNat]!).a[p]!).text = Pure.markText (boxes[k]!).status true ∧ ((rows[(boxRows[k]!).toNat]!).a[p]!).col = Pure.boxLeftAt boxes[k]! atA true + 2 : Prop)
+        invariant invariant_23: (picked ≥ 0 - 1 : Prop)
+        invariant invariant_24: (picked < base : Prop)
+        invariant invariant_25: (∀ q : Nat, q < rows.size → q ≠ picked → q < base ∨ q ≠ base + «section».picked → Pure.quietFrom (rows[q]!).u 0 : Prop)
+        invariant invariant_26: (picked ≥ 0 → Pure.showsFrom (rows[picked.toNat]!).u 0 : Prop)
         decreasing («section».rows).size - r
       do
         rows := Array.push rows «section».rows[r]!
         kinds := Array.push kinds «section».kinds[r]!
         r := r + 1
+      if «section».picked ≥ 0 then
+        picked := base + «section».picked
       i := i + 1
     return { rows := rows, kinds := kinds, boxRows := boxRows, picked := picked }
 
@@ -1984,7 +2025,8 @@ method narrowChart (boxes : Array FlowBox) (jumps : Array FlowJump) (width : Int
   requires require_1: (width ≥ 1 : Prop)
   requires require_2: (boxes.size ≤ 8 : Prop)
   requires require_3: (∀ k : Nat, k < boxes.size → Pure.boxFits boxes[k]! k : Prop)
-  requires require_4: (∀ j : Nat, j < jumps.size → Pure.jumpOk boxes jumps j : Prop)
+  requires require_4: (Pure.onePick pick : Prop)
+  requires require_5: (∀ j : Nat, j < jumps.size → Pure.jumpOk boxes jumps j : Prop)
   ensures ensures_1: ((res.kinds).size = (res.rows).size : Prop)
   ensures ensures_2: ((res.boxRows).size = boxes.size : Prop)
   ensures ensures_3: (∀ k : Nat, k < (res.boxRows).size → 0 ≤ res.boxRows[k]! ∧ res.boxRows[k]! < (res.rows).size : Prop)
@@ -2007,15 +2049,42 @@ method narrowChart (boxes : Array FlowBox) (jumps : Array FlowJump) (width : Int
       invariant invariant_1: (i ≤ boxes.size : Prop)
       invariant invariant_2: (kinds.size = rows.size : Prop)
       invariant invariant_3: (boxRows.size = i : Prop)
+      invariant invariant_4: (∀ k : Nat, k < i → 0 ≤ boxRows[k]! ∧ boxRows[k]! < rows.size : Prop)
+      invariant invariant_5: (∀ k : Nat, k + 1 < i → boxRows[k]! < boxRows[k + 1]! : Prop)
+      invariant invariant_6: (∀ r : Nat, r < rows.size → Pure.wellRow rows[r]! ∧ Pure.rowEnd (rows[r]!).u ≤ width ∧ Pure.rowEnd (rows[r]!).a ≤ width : Prop)
+      invariant invariant_7: (∀ k : Nat, k < i → ∃ p : Nat, p < ((rows[(boxRows[k]!).toNat]!).u).size ∧ p < ((rows[(boxRows[k]!).toNat]!).a).size ∧ ((rows[(boxRows[k]!).toNat]!).u[p]!).box = k ∧ ((rows[(boxRows[k]!).toNat]!).u[p]!).symbol ∧ (((rows[(boxRows[k]!).toNat]!).u[p]!).tone = (boxes[k]!).status ∨ ((rows[(boxRows[k]!).toNat]!).u[p]!).tone = "selected" ∧ boxRows[k]! = picked) : Prop)
+      invariant invariant_8: (picked ≥ 0 - 1 : Prop)
+      invariant invariant_9: (picked < rows.size : Prop)
+      invariant invariant_10: (∀ r : Nat, r < rows.size → r ≠ picked → Pure.quietFrom (rows[r]!).u 0 : Prop)
+      invariant invariant_11: (picked ≥ 0 → Pure.showsFrom (rows[picked.toNat]!).u 0 : Prop)
+      invariant invariant_12: (picked ≥ 0 ↔ (∃ q : Nat, q < i ∧ Pure.pickedIn pick boxes jumps q) : Prop)
       decreasing boxes.size - i
     do
       let _t268 ← narrowSection boxes jumps i pick
       let mut «section» : Array FlowShapes := _t268
-      boxRows := Array.push boxRows (rows.size + (if (boxes[i]!).stage ≠ "" then 1 else 0))
+      let base := rows.size
+      let «at» := base + (if (boxes[i]!).stage ≠ "" then 1 else 0)
+      boxRows := Array.push boxRows «at»
+      let before := picked
       let mut q : Nat := 0
       while q < «section».size
-        invariant invariant_4: (q ≤ «section».size : Prop)
-        invariant invariant_5: (kinds.size = rows.size : Prop)
+        invariant invariant_13: (q ≤ «section».size : Prop)
+        invariant invariant_14: (kinds.size = rows.size : Prop)
+        invariant invariant_15: (rows.size = base + q : Prop)
+        invariant invariant_16: (boxRows.size = i + 1 : Prop)
+        invariant invariant_17: (boxRows[i]! = «at» : Prop)
+        invariant invariant_18: (∀ k : Nat, k < i → 0 ≤ boxRows[k]! ∧ boxRows[k]! < base : Prop)
+        invariant invariant_19: (∀ k : Nat, k + 1 < i → boxRows[k]! < boxRows[k + 1]! : Prop)
+        invariant invariant_20: (∀ r : Nat, r < rows.size → Pure.wellRow rows[r]! ∧ Pure.rowEnd (rows[r]!).u ≤ width ∧ Pure.rowEnd (rows[r]!).a ≤ width : Prop)
+        invariant invariant_21: (∀ k : Nat, k < i → ∃ p : Nat, p < ((rows[(boxRows[k]!).toNat]!).u).size ∧ p < ((rows[(boxRows[k]!).toNat]!).a).size ∧ ((rows[(boxRows[k]!).toNat]!).u[p]!).box = k ∧ ((rows[(boxRows[k]!).toNat]!).u[p]!).symbol ∧ (((rows[(boxRows[k]!).toNat]!).u[p]!).tone = (boxes[k]!).status ∨ ((rows[(boxRows[k]!).toNat]!).u[p]!).tone = "selected" ∧ boxRows[k]! = picked) : Prop)
+        invariant invariant_22: (q > «at» - base → ∃ p : Nat, p < ((rows[(boxRows[i]!).toNat]!).u).size ∧ p < ((rows[(boxRows[i]!).toNat]!).a).size ∧ ((rows[(boxRows[i]!).toNat]!).u[p]!).box = i ∧ ((rows[(boxRows[i]!).toNat]!).u[p]!).symbol ∧ (((rows[(boxRows[i]!).toNat]!).u[p]!).tone = (boxes[i]!).status ∨ ((rows[(boxRows[i]!).toNat]!).u[p]!).tone = "selected" ∧ boxRows[i]! = picked) : Prop)
+        invariant invariant_23: (picked ≥ 0 - 1 : Prop)
+        invariant invariant_24: (picked < rows.size : Prop)
+        invariant invariant_25: (∀ r : Nat, r < rows.size → r ≠ picked → Pure.quietFrom (rows[r]!).u 0 : Prop)
+        invariant invariant_26: (picked ≥ 0 → Pure.showsFrom (rows[picked.toNat]!).u 0 : Prop)
+        invariant invariant_27: (picked < base → picked = before : Prop)
+        invariant invariant_28: (picked ≥ base → ∃ s : Nat, s < q ∧ Pure.showsFrom ((«section»[s]!).shapes[0]!).u 0 ∧ picked = base + s : Prop)
+        invariant invariant_29: (∀ s : Nat, s < q → Pure.showsFrom ((«section»[s]!).shapes[0]!).u 0 → picked = base + s : Prop)
         decreasing «section».size - q
       do
         let mut shapes : Array Row2 := («section»[q]!).shapes
@@ -2084,10 +2153,11 @@ method cleanJump (jump : FlowJump) returns (res : FlowJump)
 
 method flowChart («given» : Array FlowBox) (givenJumps : Array FlowJump) (width : Int) (pick : FlowPick) returns (res : FlowChart)
   requires require_1: (width ≥ 1 : Prop)
-  requires require_2: («given».size ≤ 8 : Prop)
-  requires require_3: (∀ k : Nat, k < «given».size → Pure.boxFits «given»[k]! k : Prop)
-  requires require_4: (∀ j : Nat, j < givenJumps.size → Pure.jumpOk «given» givenJumps j : Prop)
-  requires require_5: (∀ j : Nat, j + 1 < givenJumps.size → (givenJumps[j]!).box ≤ (givenJumps[j + 1]!).box : Prop)
+  requires require_2: (Pure.onePick pick : Prop)
+  requires require_3: («given».size ≤ 8 : Prop)
+  requires require_4: (∀ k : Nat, k < «given».size → Pure.boxFits «given»[k]! k : Prop)
+  requires require_5: (∀ j : Nat, j < givenJumps.size → Pure.jumpOk «given» givenJumps j : Prop)
+  requires require_6: (∀ j : Nat, j + 1 < givenJumps.size → (givenJumps[j]!).box ≤ (givenJumps[j + 1]!).box : Prop)
   ensures ensures_1: ((res.ascii).size = (res.unicode).size : Prop)
   ensures ensures_2: ((res.kinds).size = (res.unicode).size : Prop)
   ensures ensures_3: (∀ r : Nat, r < (res.unicode).size → Pure.paired res.unicode[r]! res.ascii[r]! : Prop)

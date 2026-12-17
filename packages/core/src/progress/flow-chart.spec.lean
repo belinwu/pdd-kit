@@ -617,3 +617,51 @@ theorem boxLeftAt_congr (b1 b2 : FlowBox) (at' : FlowGeometry) (a : Bool) (h1 : 
   unfold Pure.boxLeftAt Pure.boxLength; rw [h1, h2]
 
 end FlowChart
+
+-- Lemmas for the proofs of the charts' loops.
+namespace FlowChart
+
+theorem push_get_lt {α : Type} [Inhabited α] (xs : Array α) (x : α) (j : Nat) (h : j < xs.size) : (xs.push x)[j]! = xs[j]! := by
+  rw [getElem!_pos (xs.push x) j (by simp; omega), getElem!_pos xs j h]
+  simp [Array.getElem_push_lt h]
+
+theorem push_get_eq {α : Type} [Inhabited α] (xs : Array α) (x : α) (j : Nat) (h : j = xs.size) : (xs.push x)[j]! = x := by
+  subst h
+  rw [getElem!_pos (xs.push x) xs.size (by simp)]
+  simp
+
+theorem showsFrom_end (u : Array Part) (k : Nat) (h : k ≥ u.size) : Pure.showsFrom u k = false := by
+  rw [Pure.showsFrom]; simp [h]
+
+theorem showsFrom_step (u : Array Part) (k : Nat) (h : k < u.size) :
+    Pure.showsFrom u k = (decide ((u[k]!).tone = "selected") || Pure.showsFrom u (k + 1)) := by
+  rw [Pure.showsFrom]; simp [show ¬ k ≥ u.size by omega]
+
+theorem halfLength_le_one (len : Int) (h : len ≤ 1) : Pure.halfLength len = 0 := by
+  rw [Pure.halfLength]; simp [h]
+
+theorem halfLength_mono (x y : Int) (h : x ≤ y) : Pure.halfLength x ≤ Pure.halfLength y := by
+  by_cases hx : x ≤ 1
+  · rw [halfLength_le_one x hx]
+    by_cases hy : y ≤ 1
+    · rw [halfLength_le_one y hy]
+    · have := halfLength_bounds y.toNat y rfl (by omega); omega
+  · have a := halfLength_bounds x.toNat x rfl (by omega)
+    have b := halfLength_bounds y.toNat y rfl (by omega)
+    omega
+
+theorem jumpLabelLength_eq (m : Int) (c : String) (asc : Bool) :
+    Pure.jumpLabelLength m c asc = ((if m = 2 ∨ m = 4 then 5 else 7) + if asc = true then 2 else 1) + ↑(if c = "" then 0 else 1 + c.length) + 1 := by
+  unfold Pure.jumpLabelLength Pure.jumpWord; split_ifs <;> simp_all <;> iom
+
+end FlowChart
+
+namespace FlowChart
+
+/-- With one thing picked at most, at most one box's part of the chart holds it. -/
+theorem pickedIn_unique (pick : FlowPick) (boxes : Array FlowBox) (jumps : Array FlowJump) (q i : Int)
+    (h1 : Pure.onePick pick = true) (hq : Pure.pickedIn pick boxes jumps q = true) (hi : Pure.pickedIn pick boxes jumps i = true) : q = i := by
+  simp [Pure.onePick, Pure.pickedIn, Pure.boxPicked, Pure.foldPicked] at h1 hq hi
+  omega
+
+end FlowChart

@@ -64,12 +64,13 @@ prove_correct boxName by
 
 prove_correct boxLength by
   velvet_vcgen [boxLength] with (expose_names; try finish)
-  all_goals
-    intro h
-    unfold Pure.isStatus at h
-    simp only [decide_eq_true_eq] at h
-    unfold Pure.boxLength Pure.markText
-    rcases h with h | h | h | h <;> simp [h] <;> cases ascii <;> simp <;> iom
+  all_goals first
+    | (unfold Pure.boxLength; rfl)
+    | (intro h
+       unfold Pure.isStatus at h
+       simp only [decide_eq_true_eq] at h
+       unfold Pure.boxLength Pure.markText
+       rcases h with h | h | h | h <;> simp [h] <;> cases ascii <;> simp <;> iom)
 
 prove_correct jumpWord by
   velvet_vcgen [jumpWord] with (expose_names; try finish)
@@ -80,6 +81,7 @@ prove_correct jumpLabelLength by
 
 prove_correct foldWords by
   velvet_vcgen [foldWords] with (expose_names; try finish)
+  all_goals (unfold Pure.foldWords; rfl)
 
 prove_correct repairWords by
   velvet_vcgen [repairWords] with (expose_names; try finish)
@@ -93,6 +95,9 @@ prove_correct armAt by
     | (have := armColumn_spec axis right (if (" " ++ Pure.repairWords repairs ++ " ").length > 11 then (" " ++ Pure.repairWords repairs ++ " ").length else 11)
        generalize (" " ++ Pure.repairWords repairs ++ " ").length = L at *
        split_ifs at * <;> iom)
+
+prove_correct withPart by
+  velvet_vcgen [withPart] with (expose_names; try finish)
 
 prove_correct put by
   velvet_vcgen [put] with (expose_names; try finish)
@@ -130,6 +135,9 @@ prove_correct symbol2 by
     | (intro k hk _; simp only [put2_u, put2_a]; exact put_get_lt _ _ _ _ _ _ k hk)
     | (simp only [put2_u, put2_a, put_get_last]; simp; done)
     | (exact wellRow_put2 _ _ _ _ _ _ _ _ require_1 (le_refl _) (rowEnd_nonneg _ (wellRow_ordered_u _ require_1)) (le_refl _) (rowEnd_nonneg _ (wellRow_ordered_a _ require_1)) (Or.inl rfl))
+
+prove_correct noParts by
+  velvet_vcgen [noParts] with (expose_names; try finish)
 
 prove_correct emptyRow by
   velvet_vcgen [emptyRow] with (expose_names; try finish)
@@ -266,15 +274,96 @@ prove_correct putPiece by
 
 prove_correct widestLabel by
   velvet_vcgen [widestLabel] with (expose_names; try finish)
+  all_goals first
+    | (intro q hq
+       by_cases h : q < j
+       · have := invariant_7 q h; iom
+       · have hqj : q = j := by omega
+         subst hqj
+         have e := jumpLabelLength_eq jumps[q]!.from jumps[q]!.clock ascii
+         iom)
+    | (intro q hq hf
+       by_cases h : q < k
+       · have := invariant_3 q h hf; iom
+       · have hqk : q = k := by omega
+         subst hqk
+         unfold Pure.foldWords
+         rw [← ensures_1]
+         iom)
 
 prove_correct widestBox by
   velvet_vcgen [widestBox] with (expose_names; try finish)
+  all_goals (intro q hq
+             by_cases h : q < k
+             · have := invariant_3 q h; omega
+             · have hqk : q = k := by omega
+               subst hqk
+               unfold Pure.boxLength
+               iom)
 
 prove_correct railsFit by
   velvet_vcgen [railsFit] with (expose_names; try finish)
 
+set_option maxHeartbeats 2000000 in
 prove_correct railsOf by
-  velvet_vcgen [railsOf] with (expose_names; try finish)
+  velvet_vcgen [railsOf] with (expose_names)
+  all_goals (try iom)
+  all_goals first
+    | (simp; done)
+    | (simp only [Array.size_push]; omega)
+    | rfl
+    | (intro t ht; exact absurd ht (Nat.not_lt_zero _))
+    | (intro t k ht; exact absurd ht (Nat.not_lt_zero _))
+    | (have hm : m = 8 := by omega
+       subst hm
+       first
+         | (simp only [Pure.railsFit, decide_eq_true_eq]; exact ⟨by omega, by omega, invariant_4⟩)
+         | exact invariant_6
+         | exact invariant_7
+         | exact invariant_8
+         | exact invariant_9)
+    | (rw [push_get_lt below _ 0 (by omega)]; exact invariant_4)
+    | (rw [push_get_eq below _ (m + 1) (by omega)])
+    | (intro t ht
+       by_cases h : t < m
+       · rw [push_get_lt below _ (t + 1) (by omega), push_get_lt below _ t (by omega), push_get_lt last _ t (by omega)]
+         exact invariant_6 t h
+       · have htm : t = m := by omega
+         subst htm
+         rw [push_get_eq below _ (t + 1) (by omega), push_get_lt below _ t (by omega), push_get_eq last _ t (by omega), invariant_5]
+         split_ifs <;> omega)
+    | (intro t ht
+       by_cases h : t < m
+       · rw [push_get_lt last _ t (by omega)]
+         exact invariant_7 t h
+       · have htm : t = m := by omega
+         subst htm
+         rw [push_get_eq last _ t (by omega)]
+         constructor <;> iom)
+    | (intro t ht
+       by_cases h : t < m
+       · rw [push_get_lt last _ t (by omega)]
+         exact invariant_8 t h
+       · have htm : t = m := by omega
+         subst htm
+         rw [push_get_eq last _ t (by omega)]
+         exact invariant_13)
+    | (intro t k1 ht hk hto
+       by_cases h : t < m
+       · rw [push_get_lt last _ t (by omega)]
+         exact invariant_9 t k1 h hk hto
+       · have htm : t = m := by omega
+         subst htm
+         rw [push_get_eq last _ t (by omega)]
+         exact invariant_14 k1 (by omega) hto)
+    | (intro _; simp only [Int.toNat_natCast]; exact if_cond)
+    | (intro q hq _; iom)
+    | (intro q hq hto
+       by_cases h : q < k
+       · exact invariant_14 q h hto
+       · have hqk : q = k := by omega
+         subst hqk
+         exact absurd hto if_cond)
 
 prove_correct hasRail by
   velvet_vcgen [hasRail] with (expose_names; try finish)
@@ -309,6 +398,10 @@ prove_correct halfOf by
 
 prove_correct geometryOf by
   velvet_vcgen [geometryOf] with (expose_names; try finish)
+  · simp [Pure.geometryFits, Pure.belowAt, ensures_1]
+  · intro k hk
+    rw [ensures_1_3]
+    exact halfLength_mono _ _ (ensures_2_1 k hk)
 
 prove_correct boxStart by
   velvet_vcgen [boxStart] with (expose_names; try finish)
@@ -373,12 +466,17 @@ prove_correct spineRow by
 
 prove_correct foldPicked by
   velvet_vcgen [foldPicked] with (expose_names; try finish)
+  all_goals (simp [Pure.foldPicked])
 
 prove_correct jumpPicked by
   velvet_vcgen [jumpPicked] with (expose_names; try finish)
+  all_goals (simp [Pure.jumpPicked])
 
 prove_correct pickedIn by
   velvet_vcgen [pickedIn] with (expose_names; try finish)
+
+prove_correct onePick by
+  velvet_vcgen [onePick] with (expose_names; try finish)
 
 prove_correct jumpOk by
   velvet_vcgen [jumpOk] with (expose_names; try finish)
@@ -412,12 +510,25 @@ prove_correct narrowSection by
 
 prove_correct lengthsOf by
   velvet_vcgen [lengthsOf] with (expose_names; try finish)
+  all_goals (intro q hq
+             by_cases h : q < k
+             · rw [push_get_lt _ _ _ (by omega)]; exact invariant_3 q h
+             · have hqk : q = k := by omega
+               subst hqk
+               rw [push_get_eq _ _ _ (by omega)]
+               cases ascii <;> simp [ensures_1, ensures_1_1, Pure.rowEnd])
 
 prove_correct lengthsOfRows by
   velvet_vcgen [lengthsOfRows] with (expose_names; try finish)
 
 prove_correct showsSelection by
   velvet_vcgen [showsSelection] with (expose_names; try finish)
+  all_goals first
+    | (rw [showsFrom_end _ _ (le_refl _)])
+    | (rw [showsFrom_step _ _ (by omega), show k - 1 + 1 = k by omega, ← invariant_2]; simp [if_cond])
+
+prove_correct startsClear by
+  velvet_vcgen [startsClear] with (expose_names; try finish)
 
 prove_correct cutRow by
   velvet_vcgen [cutRow] with (expose_names; try finish)
@@ -428,8 +539,124 @@ prove_correct shapeAt by
 prove_correct railsOfJumps by
   velvet_vcgen [railsOfJumps] with (expose_names; try finish)
 
+set_option maxHeartbeats 4000000 in
 prove_correct wideChart by
   velvet_vcgen [wideChart] with (expose_names; try finish)
+  case require_7 =>
+    intro h
+    have := (require_2 (i + 1) (by iom)).1
+    simp only [Pure.boxFits, decide_eq_true_eq] at this
+    simpa [show (↑i + 1 : Int).toNat = i + 1 by omega] using this.2.2.2.1
+  case require_9 =>
+    intro j hj
+    have := (require_4 j hj).2
+    simp only [Pure.railsOfJumps, decide_eq_true_eq, Int.toNat_natCast] at this
+    iom
+  all_goals (try (have hr : r = a_2.rows.size := by simp only [Bool.and_eq_true, decide_eq_true_eq, not_and] at h_done_with; omega))
+  case invariant_4 =>
+    intro k hk
+    by_cases h : k < i
+    · have := invariant_18 k h; iom
+    · have hki : k = i := by omega
+      subst hki
+      rw [invariant_17]; iom
+  case invariant_7 =>
+    intro k hk
+    by_cases h : k < i
+    · exact invariant_22 k h
+    · have hki : k = i := by omega
+      subst hki
+      have e0 : rows[rows_1.size]! = a_2.rows[0]! := by
+        have := invariant_21 0 (by omega)
+        rw [invariant_17] at this
+        simpa using this
+      rw [invariant_17]
+      simp only [Int.toNat_natCast]
+      rw [e0]
+      simpa [Int.toNat_natCast] using ensures_5
+  case invariant_10 =>
+    have hp : picked < 0 := by
+      by_contra hc
+      obtain ⟨q, hq, hpq⟩ := invariant_12.mp (by omega)
+      have := pickedIn_unique pick boxes jumps q i require_3 hpq (ensures_11.mp if_cond)
+      omega
+    intro q hq hne
+    exact invariant_25 q hq (by iom) (Or.inr hne)
+  case invariant_11 =>
+    intro h
+    have e := invariant_21 a_2.picked.toNat (by iom)
+    rw [invariant_17] at e
+    rw [show (↑rows_1.size + a_2.picked).toNat = (↑rows_1.size + ↑a_2.picked.toNat : Int).toNat by omega, e]
+    exact ensures_10 if_cond
+  case invariant_12 =>
+    constructor
+    · intro _
+      exact ⟨i, by omega, ensures_11.mp if_cond⟩
+    · intro _; omega
+  case invariant_4 =>
+    intro k hk
+    by_cases h : k < i
+    · have := invariant_18 k h; iom
+    · have hki : k = i := by omega
+      subst hki
+      rw [invariant_17]; iom
+  case invariant_7 =>
+    intro k hk
+    by_cases h : k < i
+    · exact invariant_22 k h
+    · have hki : k = i := by omega
+      subst hki
+      have e0 : rows[rows_1.size]! = a_2.rows[0]! := by
+        have := invariant_21 0 (by omega)
+        rw [invariant_17] at this
+        simpa using this
+      rw [invariant_17]
+      simp only [Int.toNat_natCast]
+      rw [e0]
+      simpa [Int.toNat_natCast] using ensures_5
+  case invariant_12 =>
+    rw [invariant_12]
+    constructor
+    · rintro ⟨q, hq, hpq⟩; exact ⟨q, by omega, hpq⟩
+    · rintro ⟨q, hq, hpq⟩
+      by_cases h : q < i
+      · exact ⟨q, h, hpq⟩
+      · have hqi : q = i := by omega
+        subst hqi
+        exact absurd (ensures_11.mpr hpq) if_cond
+  case invariant_20 =>
+    intro q hq
+    simp only [Array.size_push] at hq
+    by_cases h : q < rows.size
+    · rw [push_get_lt rows _ q h]; exact invariant_20 q h
+    · rw [push_get_eq rows _ q (by omega)]; exact ensures_4 r (by simp only [Bool.and_eq_true, decide_eq_true_eq] at *; omega)
+  case invariant_21 =>
+    intro q hq
+    have hidx : ((↑rows_1.size : Int) + ↑q).toNat = rows_1.size + q := by omega
+    rw [invariant_17, hidx]
+    by_cases h : q < r
+    · have e := invariant_21 q h
+      rw [invariant_17, hidx] at e
+      rw [push_get_lt rows _ (rows_1.size + q) (by omega)]; exact e
+    · have hqr : q = r := by omega
+      subst hqr
+      rw [push_get_eq rows _ (rows_1.size + q) (by omega)]
+  case invariant_22 =>
+    intro k hk
+    have hlt : ((boxRows.push ↑rows_1.size)[k]!).toNat < rows.size := by have := invariant_18 k hk; iom
+    rw [push_get_lt rows _ _ hlt]
+    exact invariant_22 k hk
+  case invariant_25 =>
+    intro q hq hne hor
+    simp only [Array.size_push] at hq
+    by_cases h : q < rows.size
+    · rw [push_get_lt rows _ q h]; exact invariant_25 q h hne hor
+    · rw [push_get_eq rows _ q (by omega)]
+      exact ensures_9 r (by simp only [Bool.and_eq_true, decide_eq_true_eq] at *; omega) (by iom)
+  case invariant_26 =>
+    intro h
+    rw [push_get_lt rows _ picked.toNat (by iom)]
+    exact invariant_26 h
 
 prove_correct narrowChart by
   velvet_vcgen [narrowChart] with (expose_names; try finish)
@@ -453,7 +680,7 @@ prove_correct flowChart by
     have e := invariant_3 k (by omega)
     refine ⟨?_, ?_, ?_⟩
     · rw [boxFits_congr _ («given»[k]!) _ e.1 e.2.1 e.2.2.2.2.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.2]
-      exact require_3 k (by omega)
+      exact require_4 k (by omega)
     · unfold Pure.boxClear; simp only [decide_eq_true_eq]
       refine ⟨ensures_6 k hk, ?_⟩
       by_cases hf : boxes[k]!.folded ≤ 0
@@ -464,11 +691,11 @@ prove_correct flowChart by
       by_cases hf : boxes[k]!.folded ≤ 0
       · exact Or.inl hf
       · exact Or.inr (ensures_4_2 k hk (by omega))
-  case require_3 =>
+  case require_4 =>
     intro j hj
     have ok : Pure.jumpOk boxes jumps ↑j = true := by
       rw [jumpOk_congr boxes «given» jumps givenJumps _ hbs hjs (fun q hq => invariant_6 q (by omega))]
-      exact require_4 j (by omega)
+      exact require_5 j (by omega)
     refine ⟨ok, ?_⟩
     unfold Pure.jumpOk at ok
     simp only [decide_eq_true_eq, Int.toNat_natCast] at ok
@@ -482,7 +709,7 @@ prove_correct flowChart by
     refine ⟨by omega, by omega, by omega, by omega, hf.2.1, ?_⟩
     have := ensures_5 ((jumps[j]!.to).toNat) j hto hj (by iom)
     exact this
-  case require_5 =>
+  case require_6 =>
     have g0 : a.below[1]! = a.below[0]! + (if 0 ≤ a.last[0]! then 1 else 0) := ensures_2 0 (by omega)
     have g1 : a.below[2]! = a.below[1]! + (if 0 ≤ a.last[1]! then 1 else 0) := ensures_2 1 (by omega)
     have g2 : a.below[3]! = a.below[2]! + (if 0 ≤ a.last[2]! then 1 else 0) := ensures_2 2 (by omega)
@@ -494,7 +721,7 @@ prove_correct flowChart by
     unfold Pure.railsGrow
     simp only [decide_eq_true_eq]
     exact ⟨ensures_1, g0, g1, g2, g3, g4, g5, g6, g7⟩
-  case require_6 =>
+  case require_7 =>
     have g := ensures_1_1
     unfold Pure.geometryFits at g
     simp only [decide_eq_true_eq] at g
@@ -503,7 +730,7 @@ prove_correct flowChart by
     unfold Pure.columnsFit
     simp only [decide_eq_true_eq]
     exact ⟨g.1, by omega, by omega, ensures_2_1, ensures_3_1, g.2.2⟩
-  case require_7 =>
+  case require_8 =>
     have g := ensures_1_2
     unfold Pure.geometryFits at g
     simp only [decide_eq_true_eq] at g
@@ -598,11 +825,11 @@ prove_correct flowChart by
     intro k hk
     have e := invariant_3 k (by omega)
     rw [boxFits_congr _ («given»[k]!) _ e.1 e.2.1 e.2.2.2.2.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.2]
-    exact require_3 k (by omega)
-  case require_4 =>
+    exact require_4 k (by omega)
+  case require_5 =>
     intro j hj
     rw [jumpOk_congr boxes «given» jumps givenJumps _ hbs hjs (fun q hq => invariant_6 q (by omega))]
-    exact require_4 j (by omega)
+    exact require_5 j (by omega)
   case ensures_3 =>
     intro r hr
     rw [ensures_2_9 r (by omega), ensures_2_10 r (by omega)]
