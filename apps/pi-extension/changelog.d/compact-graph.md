@@ -7,3 +7,5 @@
 
 - On a narrow terminal, the `/pdd-status` and `/pdd-graph` panel keeps the plan's percentage in its title and the g key in its bottom edge.
   ([#684](https://github.com/githubnext/pdd-kit/pull/684))
+- On a narrow terminal, `/pdd-graph` names the selected step in full: a name too long for its line wraps under itself instead of being cut. A wrapped "Now:" line keeps "(try 2 of 5)" on one line.
+  ([#684](https://github.com/githubnext/pdd-kit/pull/684))

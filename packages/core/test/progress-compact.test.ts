@@ -119,9 +119,46 @@ test("the compact box in the panel leaves out the record note, at 40 columns wit
     "│           reviewers (now)            │",
     "│   Plan                Prove   Ship   │",
     "│                                      │",
-    "│ ▸ ● Reviewers agree with the c…  now │",
-    "│       try 2 of 5                     │",
+    "│ ▸ ● Reviewers agree with the         │",
+    "│     contracts  now, try 2 of 5       │",
     "╰─ ↑↓ choose · g checklist · Esc close ╯",
+  ]);
+});
+
+test("the selected item is named in full under every drawing, at every width from 24 columns: a label that doesn't fit wraps under itself (§5.4)", () => {
+  const named = (lines: readonly string[]) => {
+    const at = lines.findIndex(line => /^[│|] [▸>] /.test(line));
+    const below = lines.slice(at, lines.findIndex((line, index) => index > at && /^[│|] *[│|]$|^[╰+]/.test(line)));
+    // The words split before their tries drop the comma between them, as the checklist's own tries line does.
+    return { lines: below, text: below.map(line => line.slice(2, -1).trim()).join(" ").replace(/,/g, "").replace(/ +/g, " ") };
+  };
+  let checked = 0;
+  for (const progress of Object.values(states)) for (const key of keysOf(progress)) for (const ascii of [false, true]) {
+    const host = { ...plainHost, ...ascii ? { ascii } : {} };
+    const whole = named(graphPanelRows(contentOf(progress), 200, host, key, "compact")).text;
+    for (const drawing of ["compact", "metro", "flow"] as const) for (let width = 24; width <= 120; width++) {
+      const lines = graphPanelRows(contentOf(progress), width, host, key, drawing);
+      const shown = named(lines);
+      assert.ok(shown.lines.every(line => !line.includes("…") && !line.includes("...")), `${drawing} ${width} ${key}: ${shown.lines.join(" / ")}`);
+      assert.equal(shown.text, whole, `${drawing} ${width} ${key}`);
+      assert.ok(lines.every(line => [...line].length <= width), `${drawing} ${width} ${key}`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 10_000);
+});
+
+test("a Now line keeps its tries on one line when it wraps (§5.4)", () => {
+  const nowLines = (lines: readonly string[]) => lines.slice(1, lines.findIndex(line => line.includes("Next:")));
+  for (const width of [24, 26, 28, 30, 32, 36]) {
+    assert.ok(nowLines(graphPanelRows(contentOf(stateA), width, plainHost, "plan:refunds:2", "compact")).some(line => line.includes("(try 2 of 5)")), `A ${width}`);
+    assert.ok(nowLines(graphPanelRows(contentOf(stateB), width, plainHost, "plan:refunds:6", "compact")).some(line => line.includes("(try 1 of 10)")), `B ${width}`);
+  }
+  assert.deepEqual(nowLines(graphPanelRows(contentOf(stateA), 24, plainHost, "plan:refunds:2", "compact")), [
+    "│ Now:  Reviewers are  │",
+    "│       checking the   │",
+    "│       contracts      │",
+    "│       (try 2 of 5)   │",
   ]);
 });
 
@@ -169,12 +206,12 @@ test("the panel shows the chosen drawing when its whole box fits, else compact, 
   assert.equal(shown(stateA, 100, 30), "metro");
 });
 
-test("the measured compact boxes: 18 rows at 24 and 30 columns in state A, 18 and 16 in state B, and at most 19 in every run measured", () => {
+test("the measured compact boxes: 20 and 19 rows at 24 and 30 columns in state A, 19 and 17 in state B, and at most 21 in every run measured", () => {
   const rowsOf = (progress: ProgressRecord, width: number, selected?: string) => graphPanelRows(contentOf(progress), width, plainHost, selected, "compact").length;
-  assert.deepEqual([24, 30, 40, 60].map(width => rowsOf(stateA, width, "plan:refunds:2")), [18, 18, 16, 14]);
-  assert.deepEqual([24, 30, 40, 60].map(width => rowsOf(stateB, width, moveAt(stateB, "16:40"))), [18, 16, 14, 14]);
+  assert.deepEqual([24, 30, 40, 60].map(width => rowsOf(stateA, width, "plan:refunds:2")), [20, 19, 16, 14]);
+  assert.deepEqual([24, 30, 40, 60].map(width => rowsOf(stateB, width, moveAt(stateB, "16:40"))), [19, 17, 14, 14]);
   for (const progress of Object.values(states)) for (let width = 24; width <= 120; width++) for (const selected of [undefined, ...keysOf(progress)]) {
-    assert.ok(rowsOf(progress, width, selected) <= 19, `${width} ${selected}`);
+    assert.ok(rowsOf(progress, width, selected) <= 21, `${width} ${selected}`);
   }
 });
 

@@ -372,7 +372,8 @@ export interface Span { text: string; tone?: Tone }
  * One row of a checklist: its label part, and at the right a status in words (or a stage's count). A row that opens
  * says what it opens, and its `link` says in a word whether that has a place in the chat.
  */
-export interface ChecklistRow { left: Span[]; right?: Span[]; kind: "heading" | "now" | "next" | "gap" | "stage" | "step" | "note" | "decision"; open?: Openable; link?: Span }
+/** A row of the checklist. With `wrap`, a step's name too long for its room wraps under itself instead of being cut. */
+export interface ChecklistRow { left: Span[]; right?: Span[]; kind: "heading" | "now" | "next" | "gap" | "stage" | "step" | "note" | "decision"; open?: Openable; link?: Span; wrap?: boolean }
 
 /**
  * What a checklist shows: its heading, what is happening now and next, and the stages. With `links`, each step that
@@ -488,11 +489,42 @@ function wrap(text: string, room: number, style: RenderStyle): string[] {
   return [...lines, line];
 }
 
+/** `text` with the spaces inside each short parenthesis kept from breaking, such as "(try 2 of 5)", when it fits `room`. */
+const keptTogether = (text: string, room: number): string =>
+  text.replace(/\([^()]*\)/g, group => width(group) <= room ? group.replaceAll(" ", "\u00a0") : group);
+
+/**
+ * A step row whose name doesn't fit beside its words, in `columns` and with nothing cut: the name wrapped under itself
+ * after the pointer and mark, then the words, tries included, after its last line when they fit there, else on a line
+ * of their own below the name, where the checklist puts a step's tries. Words too long for one line split before the
+ * tries, which then go dim on their own line, as the checklist's do.
+ */
+function wrappedName(row: ChecklistRow, style: RenderStyle, columns: number): string[] {
+  const prefix = row.left.slice(0, 3);
+  const name = row.left.slice(3);
+  const indent = width(spanText(prefix));
+  const tone = name[0]?.tone;
+  const lines = wrap(spanText(name), Math.max(8, columns - indent), style);
+  const painted = lines.map((line, index) => `${index === 0 ? paintSpans(prefix, style) : " ".repeat(indent)}${paintSpans([{ text: line, ...tone === undefined ? {} : { tone } }], style)}`);
+  const words = row.right ?? [];
+  const after = (spans: readonly Span[]) => indent + width(lines.at(-1)!) + 2 + width(spanText(spans)) <= columns;
+  const below = (spans: readonly Span[]) => `${" ".repeat(indent + 2)}${paintSpans(spans, style, Math.max(1, columns - indent - 2))}`;
+  const joined = (spans: readonly Span[]) => [...painted.slice(0, -1), `${painted.at(-1)!}  ${paintSpans(spans, style)}`];
+  if (words.length === 0) return painted;
+  if (after(words)) return joined(words);
+  if (indent + 2 + width(spanText(words)) <= columns) return [...painted, below(words)];
+  const tries = words.find(span => span.text.startsWith(", "));
+  if (tries === undefined) return [...painted, below(words)];
+  const status = words.filter(span => span !== tries);
+  const triesLine = below([{ text: tries.text.slice(2), tone: "muted" }]);
+  return after(status) ? [...joined(status), triesLine] : [...painted, below(status), triesLine];
+}
+
 /** A step's tries moved off its row onto a line of their own below its label, for a screen too narrow for both. */
 function triesBelow(rows: readonly ChecklistRow[]): ChecklistRow[] {
   return rows.flatMap(row => {
     const tries = row.right?.find(span => span.text.startsWith(", "));
-    if (row.kind !== "step" || tries === undefined) return [row];
+    if (row.kind !== "step" || tries === undefined || row.wrap === true) return [row];
     return [{ ...row, right: row.right!.filter(span => span !== tries) }, { kind: "step", left: [{ text: "      " }, { text: tries.text.replace(/^, /, ""), tone: "muted" }] }];
   });
 }
@@ -521,14 +553,16 @@ export function layoutRows(given: readonly ChecklistRow[], style: RenderStyle = 
       const [label, ...rest] = row.left;
       const indent = width(label!.text);
       const tone = rest[0]?.tone;
-      return wrap(spanText(rest), Math.max(8, columns - indent), style).map((line, index) => {
+      const room = Math.max(8, columns - indent);
+      return wrap(keptTogether(spanText(rest), room), room, style).map(kept => kept.replaceAll("\u00a0", " ")).map((line, index) => {
         const painted = paintSpans([{ text: line, ...tone === undefined ? {} : { tone } }], style);
         return index === 0 ? `${paintSpans([label!], style)}${painted}` : `${" ".repeat(indent)}${painted}`;
       });
     }
-    if (row.right === undefined) return [paintSpans(row.left, style, columns)];
+    if (row.right === undefined) return row.wrap === true && columns !== undefined && row.left.length > 3 && width(spanText(row.left)) > columns ? wrappedName(row, style, columns) : [paintSpans(row.left, style, columns)];
     const plain = spanText(row.left);
     const room = Math.max(1, column - 2);
+    if (row.wrap === true && columns !== undefined && row.left.length > 3 && width(plain) > room) return wrappedName(row, style, columns);
     const left = paintSpans(row.left, style, room);
     const gap = " ".repeat(Math.max(2, column - width(width(plain) <= room ? plain : fitText(plain, room, style))));
     return [`${left}${gap}${paintSpans(row.right, style)}`];

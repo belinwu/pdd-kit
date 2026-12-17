@@ -7,3 +7,5 @@
 
 - On a narrow terminal, the progress panel's title keeps the plan's percentage, and its bottom edge keeps the g key that switches between the checklist and the graph.
   ([#684](https://github.com/githubnext/pdd-kit/pull/684))
+- On a narrow terminal, the graph view names the selected step in full: a name too long for its line wraps under itself instead of being cut. A wrapped "Now:" line keeps "(try 2 of 5)" on one line.
+  ([#684](https://github.com/githubnext/pdd-kit/pull/684))
