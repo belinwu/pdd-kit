@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ts } from "ts-morph";
-import { spotEmptyMap, spotFifthStationSlot, spotFourthStationWraps, spotHeight, spotLabelTones, spotLeftwardRowStartsRight, spotMarkTones, spotMarksAscii, spotMarksUnicode, spotNarrowColumn, spotOneStation, spotPlainLabel, spotRowCut, spotSecondMark, spotSecondMarkAscii, spotSecondMarkColumn, spotSelectedLabel } from "./metro-map.ts";
+import { spotEmptyLayout, spotEmptyMap, spotFifthStationSlot, spotFourthStationWraps, spotHeight, spotLabelTones, spotLeftwardRowStartsRight, spotMarkTones, spotMarksAscii, spotMarksUnicode, spotNarrowColumn, spotOneStation, spotPlainLabel, spotRowCut, spotSecondMark, spotSecondMarkAscii, spotSecondMarkColumn, spotSelectedLabel } from "./metro-map.ts";
 
 // The proof tests are in metro-map.ts, beside the helpers their contracts name; these run them and refute their wrong twins.
 test("spotFourthStationWraps", () => assert.equal(spotFourthStationWraps(), 1));
@@ -24,6 +24,7 @@ test("spotMarkTones", () => assert.equal(spotMarkTones(), "dnts"));
 test("spotLabelTones", () => assert.equal(spotLabelTones(), " gm "));
 test("spotEmptyMap", () => assert.equal(spotEmptyMap(), 0));
 test("spotOneStation", () => assert.equal(spotOneStation(), 1));
+test("spotEmptyLayout", () => assert.equal(spotEmptyLayout(), 1));
 // pdd_refute: fourth_station_stays_on_the_first_row
 //@ skip
 //@ ensures \result === 0
@@ -141,6 +142,13 @@ export function refuteEmptyMap(): number {
 //@ ensures \result === 0
 export function refuteOneStation(): number {
   return spotOneStation();
+}
+
+// pdd_refute: no_station_a_row
+//@ skip
+//@ ensures \result === 0
+export function refuteEmptyLayout(): number {
+  return spotEmptyLayout();
 }
 
 // The recursive lookups are spec functions that contracts name: no code that runs calls them, only their own

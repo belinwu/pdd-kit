@@ -1534,3 +1534,10 @@ export function spotOneStation(): number {
   const layout = metroLayout(one, [], [], 40);
   return layout.stationRow.length === 1 && layout.stationSlot.length === 1 && layout.stationRow[0]! === 0 && layout.stationSlot[0]! === 0 ? 1 : 0;
 }
+
+// pdd_spot: A plan with no stations still lays out at least one station a row.
+//@ ensures \result === 1
+export function spotEmptyLayout(): number {
+  const layout = metroLayout([], [], [], 40);
+  return layout.perRow >= 1 && layout.stationRow.length === 0 ? 1 : 0;
+}

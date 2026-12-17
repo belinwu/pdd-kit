@@ -1474,3 +1474,10 @@ method spotOneStation  returns (res : Int)
     let _t231 ← metroLayout one #[] #[] 40
     let layout := _t231
     return if (layout.stationRow).size = 1 && (layout.stationSlot).size = 1 && layout.stationRow[0]! = 0 && layout.stationSlot[0]! = 0 then 1 else 0
+
+method spotEmptyLayout  returns (res : Int)
+  ensures ensures_1: (res = 1 : Prop)
+  do
+    let _t232 ← metroLayout #[] #[] #[] 40
+    let layout := _t232
+    return if layout.perRow ≥ 1 && (layout.stationRow).size = 0 then 1 else 0

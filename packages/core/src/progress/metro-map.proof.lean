@@ -434,3 +434,6 @@ prove_correct spotEmptyMap by
 
 prove_correct spotOneStation by
   velvet_vcgen [spotOneStation] with (expose_names; try finish)
+
+prove_correct spotEmptyLayout by
+  velvet_vcgen [spotEmptyLayout] with (expose_names; try finish)
