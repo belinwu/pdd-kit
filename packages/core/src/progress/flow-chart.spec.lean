@@ -665,3 +665,28 @@ theorem pickedIn_unique (pick : FlowPick) (boxes : Array FlowBox) (jumps : Array
   omega
 
 end FlowChart
+
+-- Lemmas for the proof of the narrow chart's loop.
+namespace FlowChart
+
+theorem quiet_not_shows (u : Array Part) (h : Pure.quietFrom u 0 = true) : Pure.showsFrom u 0 = false := by
+  rw [quiet_iff] at h
+  cases hs : Pure.showsFrom u 0
+  · rfl
+  · obtain ⟨j, hj, ht⟩ := (shows_iff u).mp hs
+    exact absurd ht (h j hj)
+
+theorem not_shows_quiet (u : Array Part) (h : ¬ Pure.showsFrom u 0 = true) : Pure.quietFrom u 0 = true := by
+  rw [quiet_iff]
+  intro j hj ht
+  exact h ((shows_iff u).mpr ⟨j, hj, ht⟩)
+
+theorem shows_of_part (u : Array Part) (p : Nat) (hp : p < u.size) (h : (u[p]!).tone = "selected") : Pure.showsFrom u 0 = true :=
+  (shows_iff u).mpr ⟨p, hp, h⟩
+
+theorem wellRow_sizes (row : Row2) (h : Pure.wellRow row = true) : row.u.size = row.a.size := by
+  unfold Pure.wellRow at h
+  simp only [decide_eq_true_eq] at h
+  exact ((paired_iff _ _).mp h.2.2).1
+
+end FlowChart

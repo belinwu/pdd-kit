@@ -554,6 +554,7 @@ export function putBox(row: Row2, colU: number, colA: number, b: FlowBox, index:
   // A question is drawn in angle brackets, any other step in square brackets, both in the now tone while it is under way and muted otherwise
   //@ ensures partAt(\result.u, row.u.length).text === (b.milestone === 2 || b.milestone === 4 || b.milestone === 6 ? "< " : "[ ") && partAt(\result.u, row.u.length + 4).text === (b.milestone === 2 || b.milestone === 4 || b.milestone === 6 ? " >" : " ]")
   //@ ensures partAt(\result.u, row.u.length).tone === (b.status === "now" ? "now" : "muted") && partAt(\result.u, row.u.length + 4).tone === (b.status === "now" ? "now" : "muted")
+  //@ ensures partAt(\result.u, row.u.length).symbol
   // The mark shows the box's status, in its status's tone, two columns into the box, and is the box's mark
   //@ ensures partAt(\result.u, row.u.length + 1).text === markText(b.status, false) && partAt(\result.a, row.a.length + 1).text === markText(b.status, true)
   //@ ensures partAt(\result.u, row.u.length + 1).tone === b.status && partAt(\result.u, row.u.length + 1).box === index && partAt(\result.u, row.u.length + 1).symbol
@@ -1509,6 +1510,8 @@ export function jumpShapes(m: number, j: FlowJump, joint: string, picked: boolea
   //@ ensures \result.length === 7 && forall(k: nat, k < \result.length ==> wellRow(\result[k]) && \result[k].u.length >= 1)
   //@ ensures textFrom(\result[0].u, 0) === (joint === "bottomLeft" ? "└" : "├") + "─ " + (m === 2 || m === 4 ? "no" : "edit") + " ─▶ ↩" + (j.clock === "" ? "" : " " + j.clock) + " to " + shortName(j.to)
   //@ ensures textFrom(\result[6].u, 0) === shortestNameOf(j.to)
+  // Each can be cut to any width and keep its first part
+  //@ ensures forall(k: nat, k < \result.length ==> startsClear(\result[k]))
   // The jump's time, or its arrow, is selected when it is picked, and nothing else is
   //@ ensures forall(k: nat, k < \result.length ==> (picked ==> showsFrom(\result[k].u, 0)) && (!picked ==> quietFrom(\result[k].u, 0)))
   //@ ensures forall(k: nat, forall(p: nat, k < \result.length && p < \result[k].u.length ==> \result[k].u[p].box === noPart()))
@@ -1586,6 +1589,8 @@ export function foldShapes(b: FlowBox, joint: string, picked: boolean): Row2[] {
   // On its branch, then alone, each saying how many earlier moves it folds
   //@ ensures \result.length === 2 && wellRow(\result[0]) && wellRow(\result[1]) && \result[0].u.length >= 1 && \result[1].u.length >= 1
   //@ ensures textFrom(\result[1].u, 0) === "+" + b.folded + " earlier"
+  // Each can be cut to any width and keep its first part
+  //@ ensures startsClear(\result[0]) && startsClear(\result[1])
   //@ ensures forall(k: nat, k < 2 ==> (picked ==> showsFrom(\result[k].u, 0)) && (!picked ==> quietFrom(\result[k].u, 0)))
   //@ ensures forall(k: nat, forall(p: nat, k < 2 && p < \result[k].u.length ==> \result[k].u[p].box === noPart()))
   const noItem = noPart();
@@ -1679,8 +1684,8 @@ export function narrowSection(boxes: FlowBox[], jumps: FlowJump[], i: number, pi
   //@ ensures forall(r: nat, r < \result.length ==> \result[r].shapes.length >= 1 && forall(k: nat, k < \result[r].shapes.length ==> wellRow(\result[r].shapes[k]) && \result[r].shapes[k].u.length >= 1))
   // The box's row: with its brackets, without them, and with a one-column mark in ASCII, each with the box's mark first
   //@ ensures \result[boxes[i].stage !== "" ? 1 : 0].kind === "box" && \result[boxes[i].stage !== "" ? 1 : 0].shapes.length === 3
-  // Each shape can be cut to any width and keep its first part
-  //@ ensures forall(r: nat, forall(k: nat, r < \result.length && k < \result[r].shapes.length ==> startsClear(\result[r].shapes[k])))
+  // Each shape of the box's row, and of the row that shows the selection, can be cut to any width and keep its first part
+  //@ ensures forall(r: nat, forall(k: nat, r < \result.length && k < \result[r].shapes.length && (r === (boxes[i].stage !== "" ? 1 : 0) || showsFrom(\result[r].shapes[0].u, 0)) ==> startsClear(\result[r].shapes[k])))
   // Each shape of the box's row has the box's mark in its status's tone, and the narrowest starts with it
   //@ ensures forall(k: nat, k < 3 ==> exists(p: nat, p < \result[(boxes[i].stage !== "" ? 1 : 0)].shapes[k].u.length && \result[(boxes[i].stage !== "" ? 1 : 0)].shapes[k].u[p].box === i && \result[(boxes[i].stage !== "" ? 1 : 0)].shapes[k].u[p].symbol && \result[(boxes[i].stage !== "" ? 1 : 0)].shapes[k].u[p].tone === boxes[i].status))
   //@ ensures \result[(boxes[i].stage !== "" ? 1 : 0)].shapes[2].u[0].box === i && \result[(boxes[i].stage !== "" ? 1 : 0)].shapes[2].u[0].symbol && \result[(boxes[i].stage !== "" ? 1 : 0)].shapes[2].u[0].tone === boxes[i].status
@@ -1691,12 +1696,14 @@ export function narrowSection(boxes: FlowBox[], jumps: FlowJump[], i: number, pi
   const rows: FlowShapes[] = [];
   const b = boxes[i]!;
   const last = i + 1 >= boxes.length;
+  let shown = noPart();
   if (b.stage !== "") {
     const tag = stageTag(b, b.stage.length, false);
     const narrowTag = stageTag(b, b.stage.length, true);
     rows.push({ shapes: [tag, narrowTag], kind: "stage" });
   }
   const picked = boxPicked(pick, i);
+  if (picked) shown = rows.length;
   const box = putBox(emptyRow(), 0, 0, b, i, picked);
   const bare = bareBox(b, i, picked, false);
   const narrowBox = bareBox(b, i, picked, true);
@@ -1719,15 +1726,25 @@ export function narrowSection(boxes: FlowBox[], jumps: FlowJump[], i: number, pi
   }
   if (b.folded > 0) {
     const foldChosen = foldPicked(pick, i);
+    if (foldChosen) shown = rows.length;
     const fold = foldShapes(b, jumpCount === 0 && last ? "bottomLeft" : "tee", foldChosen);
     rows.push({ shapes: fold, kind: "fold" });
   }
   j = 0;
   while (j < jumps.length) {
-    //@ invariant j <= jumps.length
+    //@ invariant j <= jumps.length && rows.length >= 1 + (b.stage !== "" ? 1 : 0)
+    //@ invariant forall(r: nat, r < rows.length ==> rows[r].shapes.length >= 1 && forall(k: nat, k < rows[r].shapes.length ==> wellRow(rows[r].shapes[k]) && rows[r].shapes[k].u.length >= 1))
+    //@ invariant rows[(b.stage !== "" ? 1 : 0)].kind === "box" && rows[(b.stage !== "" ? 1 : 0)].shapes.length === 3
+    //@ invariant forall(k: nat, k < 3 ==> exists(p: nat, p < rows[(b.stage !== "" ? 1 : 0)].shapes[k].u.length && rows[(b.stage !== "" ? 1 : 0)].shapes[k].u[p].box === i && rows[(b.stage !== "" ? 1 : 0)].shapes[k].u[p].symbol && rows[(b.stage !== "" ? 1 : 0)].shapes[k].u[p].tone === b.status))
+    //@ invariant rows[(b.stage !== "" ? 1 : 0)].shapes[2].u[0].box === i && rows[(b.stage !== "" ? 1 : 0)].shapes[2].u[0].symbol && rows[(b.stage !== "" ? 1 : 0)].shapes[2].u[0].tone === b.status
+    //@ invariant forall(r: nat, forall(k: nat, r < rows.length && k < rows[r].shapes.length && (r === (b.stage !== "" ? 1 : 0) || showsFrom(rows[r].shapes[0].u, 0)) ==> startsClear(rows[r].shapes[k])))
+    //@ invariant forall(r: nat, forall(k: nat, r < rows.length && k < rows[r].shapes.length ==> (showsFrom(rows[r].shapes[0].u, 0) ==> showsFrom(rows[r].shapes[k].u, 0)) && (!showsFrom(rows[r].shapes[0].u, 0) ==> quietFrom(rows[r].shapes[k].u, 0))))
+    //@ invariant shown >= 0 - 1 && shown < rows.length && forall(r: nat, r < rows.length ==> (showsFrom(rows[r].shapes[0].u, 0) <==> r === shown))
+    //@ invariant shown >= 0 <==> (boxPicked(pick, i) || (foldPicked(pick, i) && b.folded > 0) || exists(q: nat, q < j && jumpPicked(pick, q) && jumps[q].box === i))
     //@ decreases jumps.length - j
     if (jumps[j]!.box === i) {
       const jumpChosen = jumpPicked(pick, j);
+      if (jumpChosen) shown = rows.length;
       const jump = jumpShapes(b.milestone, jumps[j]!, last && j === lastOfBox ? "bottomLeft" : "tee", jumpChosen);
       rows.push({ shapes: jump, kind: "jump" });
     }
@@ -1810,7 +1827,7 @@ export function startsClear(row: Row2): boolean {
  * the run of parts of one tone it ends with shows it.
  */
 export function cutRow(row: Row2, width: number): Row2 {
-  //@ requires width >= 1 && wellRow(row) && startsClear(row)
+  //@ requires width >= 1 && wellRow(row) && row.u.length >= 1
   //@ type k nat
   //@ type n nat
   //@ type q nat
@@ -1819,12 +1836,15 @@ export function cutRow(row: Row2, width: number): Row2 {
   //@ ensures wellRow(\result) && rowEnd(\result.u) <= width && rowEnd(\result.a) <= width
   // A row with room is kept whole
   //@ ensures rowEnd(row.u) <= width && rowEnd(row.a) <= width ==> \result === row
-  // The first part is kept, cut to the room when it has to be
-  //@ ensures \result.u.length >= 1 && \result.u[0].box === row.u[0].box && \result.u[0].symbol === row.u[0].symbol && (\result.u[0].tone === row.u[0].tone || \result.u[0].tone === "selected")
-  //@ ensures row.u[0].text.length <= width - 3 || (row.u[0].text.length <= width && rowEnd(row.u) <= width && rowEnd(row.a) <= width) ==> \result.u[0].text === row.u[0].text
-  //@ ensures row.a[0].text.length <= width - 3 ==> \result.a[0].text === row.a[0].text
-  // The cut keeps the selection: it shows it when the row did, and not when it didn't
-  //@ ensures showsFrom(row.u, 0) ==> showsFrom(\result.u, 0)
+  // A row that starts with a symbol, or with words that don't start with a space, keeps its first part, cut to the room when it has to be
+  //@ ensures startsClear(row) ==> \result.u.length >= 1
+  //@ ensures startsClear(row) ==> \result.u[0].box === row.u[0].box
+  //@ ensures startsClear(row) ==> \result.u[0].symbol === row.u[0].symbol
+  //@ ensures startsClear(row) ==> \result.u[0].tone === row.u[0].tone || \result.u[0].tone === "selected"
+  //@ ensures startsClear(row) && (row.u[0].text.length <= width - 3 || (row.u[0].text.length <= width && rowEnd(row.u) <= width && rowEnd(row.a) <= width)) ==> \result.u[0].text === row.u[0].text
+  //@ ensures startsClear(row) && row.a[0].text.length <= width - 3 ==> \result.a[0].text === row.a[0].text
+  // The cut keeps the selection: it shows it when such a row did, and not when the row didn't
+  //@ ensures showsFrom(row.u, 0) && startsClear(row) ==> showsFrom(\result.u, 0)
   //@ ensures quietFrom(row.u, 0) ==> quietFrom(\result.u, 0)
   //@ ensures forall(k: nat, k < \result.u.length ==> \result.u[k].box === noPart() || (k === 0 && \result.u[k].box === row.u[0].box))
   const noItem = noPart();

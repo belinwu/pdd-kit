@@ -658,8 +658,216 @@ prove_correct wideChart by
     rw [push_get_lt rows _ picked.toNat (by iom)]
     exact invariant_26 h
 
+set_option maxHeartbeats 4000000 in
 prove_correct narrowChart by
   velvet_vcgen [narrowChart] with (expose_names; try finish)
+  case require_5 =>
+    intro h
+    have := require_3 (i + 1) (by iom)
+    simp only [Pure.boxFits, decide_eq_true_eq] at this
+    simpa [show (↑i + 1 : Int).toNat = i + 1 by iom] using this.2.2.2.1
+  all_goals (try simp only [Int.toNat_natCast] at *)
+  all_goals (try (have hoff1 : (if ¬boxes[i]!.stage = "" then 1 else 0) ≤ 1 := by split <;> iom))
+  all_goals (try (generalize (if ¬boxes[i]!.stage = "" then 1 else 0) = off at *))
+  -- the shape chosen for the row, and whether the cut row shows the selection
+  all_goals (try (have hklt : a_4.toNat < a_1[q]!.shapes.size := by have := ensures_2_3; rw [ensures_1_2] at this; iom))
+  all_goals (try (have h5 : a_5 = a_1[q]!.shapes[a_4.toNat]! := ensures_1_5 ensures_1_4 (by iom)))
+  all_goals try
+    have hsh : Pure.showsFrom a_6.u 0 = true ↔ Pure.showsFrom a_1[q]!.shapes[0]!.u 0 = true := by
+      constructor
+      · intro h6
+        by_contra h0
+        have u := (ensures_10 q a_4.toNat h_loop_1 hklt).2 h0
+        rw [← h5] at u
+        have := quiet_not_shows _ (ensures_12_1 u)
+        rw [this] at h6
+        exact absurd h6 (by decide)
+      · intro h0
+        have u := (ensures_10 q a_4.toNat h_loop_1 hklt).1 h0
+        rw [← h5] at u
+        rcases ensures_3_1 with hlast | ⟨hfu, hfa⟩
+        · have hc : Pure.startsClear a_5 = true := by rw [h5]; exact ensures_5 q a_4.toNat h_loop_1 hklt (Or.inr h0)
+          exact ensures_11_1 u hc
+        · have e2 := ensures_2_1 a_4.toNat hklt
+          have e3 := ensures_2_2 a_4.toNat hklt
+          simp only [Bool.false_eq_true, ↓reduceIte] at e2 e3
+          have hsame : a_6 = a_5 := ensures_4_1 (by rw [h5]; iom) (by rw [h5]; iom)
+          rw [hsame]; exact u
+  all_goals (try (have h6s : Pure.showsFrom a_6.u 0 = true := by rw [← ensures_1_7]; exact if_cond))
+  all_goals (try (have h6n : ¬ Pure.showsFrom a_6.u 0 = true := by rw [← ensures_1_7]; exact if_cond))
+  all_goals try
+    have hp : picked < 0 := by
+      have hs : Pure.showsFrom a_1[q]!.shapes[0]!.u 0 = true := hsh.mp h6s
+      by_contra hc
+      by_cases hb : picked < ↑rows_1.size
+      · have e := invariant_27 hb
+        obtain ⟨q', hq', hpq⟩ := invariant_12.mp (by iom)
+        have := pickedIn_unique pick boxes jumps q' i require_4 hpq (ensures_12.mp ⟨q, h_loop_1, hs⟩)
+        iom
+      · obtain ⟨s, hs', hss, _⟩ := invariant_28 (by iom)
+        have := ensures_11 s q (by iom) h_loop_1 hss hs
+        iom
+  case invariant_4 =>
+    intro k hk
+    by_cases h : k < i
+    · have := invariant_18 k h; iom
+    · have hki : k = i := by iom
+      subst hki
+      rw [invariant_17]; iom
+  case invariant_7 =>
+    intro k hk
+    by_cases h : k < i
+    · exact invariant_21 k h
+    · have hki : k = i := by iom
+      subst hki
+      exact invariant_22 (by iom)
+  case invariant_12 =>
+    have hq_end : q = a_1.size := by iom
+    constructor
+    · intro h
+      by_cases hb : picked < ↑rows_1.size
+      · have e := invariant_27 hb
+        obtain ⟨q', hq', hpq⟩ := invariant_12.mp (by iom)
+        exact ⟨q', by iom, hpq⟩
+      · obtain ⟨s, hs, hss, _⟩ := invariant_28 (by iom)
+        exact ⟨i, by iom, ensures_12.mp ⟨s, by iom, hss⟩⟩
+    · rintro ⟨q', hq', hpq⟩
+      by_cases h : q' < i
+      · have h1 := invariant_12.mpr ⟨q', h, hpq⟩
+        by_cases hb : picked < ↑rows_1.size
+        · have := invariant_27 hb; iom
+        · iom
+      · have hqi : q' = i := by iom
+        subst hqi
+        obtain ⟨s, hs, hss⟩ := ensures_12.mpr hpq
+        have := invariant_29 s (by iom) hss
+        iom
+  -- the row that shows the selection
+  case invariant_20 =>
+    intro r hr
+    simp only [Array.size_push] at hr
+    by_cases h : r < rows.size
+    · rw [push_get_lt rows _ r h]; exact invariant_20 r h
+    · rw [push_get_eq rows _ r (by iom)]; exact ⟨ensures_1_6, ensures_2_4, ensures_3_2⟩
+  case invariant_21 =>
+    intro k hk
+    have hlt : ((boxRows.push ↑(rows_1.size + off))[k]!).toNat < rows.size := by have := invariant_18 k hk; iom
+    rw [push_get_lt rows _ _ hlt]
+    obtain ⟨p, hp1, hp2, hb, hs, ht⟩ := invariant_21 k hk
+    refine ⟨p, hp1, hp2, hb, hs, ?_⟩
+    rcases ht with ht | ⟨_, he⟩
+    · exact Or.inl ht
+    · have := invariant_18 k hk; iom
+  case invariant_22 =>
+    intro hq
+    rw [invariant_17]
+    by_cases hq' : off < q
+    · have old := invariant_22 (by iom)
+      rw [invariant_17] at old
+      have hlt : (↑(rows_1.size + off) : Int).toNat < rows.size := by iom
+      rw [push_get_lt rows _ _ hlt]
+      obtain ⟨p, hp1, hp2, hb, hs, ht⟩ := old
+      refine ⟨p, hp1, hp2, hb, hs, ?_⟩
+      rcases ht with ht | ⟨_, he⟩
+      · exact Or.inl ht
+      · iom
+    · have hqo : q = off := by iom
+      subst hqo
+      rw [push_get_eq rows _ _ (by simp; iom)]
+      rcases ensures_3_1 with hlast | ⟨hfu, hfa⟩
+      · have hk2 : a_4.toNat = 2 := by rw [ensures_1_2, ensures_4] at hlast; iom
+        have hc : Pure.startsClear a_5 = true := by
+          rw [h5]; exact ensures_5 q a_4.toNat h_loop_1 hklt (Or.inl rfl)
+        rw [hk2] at h5
+        refine ⟨0, by have := ensures_5_1 hc; iom, by have := wellRow_sizes _ ensures_1_6; have := ensures_5_1 hc; iom, ?_, ?_, ?_⟩
+        · rw [ensures_6_1 hc, h5, ensures_7]
+        · rw [ensures_7_1 hc, h5, ensures_8]
+        · rcases ensures_8_1 hc with t | t
+          · exact Or.inl (by rw [t, h5, ensures_9])
+          · exact Or.inr ⟨t, by iom⟩
+      · have hk3 : a_4.toNat < 3 := by rw [← ensures_4]; exact hklt
+        have e2 := ensures_2_1 a_4.toNat hklt
+        have e3 := ensures_2_2 a_4.toNat hklt
+        simp only [Bool.false_eq_true, ↓reduceIte] at e2 e3
+        have hsame : a_6 = a_5 := ensures_4_1 (by rw [h5]; iom) (by rw [h5]; iom)
+        rw [hsame, h5]
+        obtain ⟨p, hp1, hb, hs, ht⟩ := ensures_6 a_4.toNat hk3
+        have hw := wellRow_sizes _ ((ensures_2 q h_loop_1).2 a_4.toNat hklt).1
+        exact ⟨p, hp1, by iom, hb, hs, Or.inl ht⟩
+  case invariant_25 =>
+    intro r hr hne
+    simp only [Array.size_push] at hr
+    have h : r < rows.size := by iom
+    rw [push_get_lt rows _ r h]
+    exact invariant_25 r h (by iom)
+  case invariant_26 =>
+    intro _
+    rw [push_get_eq rows _ _ (by simp)]
+    exact h6s
+  case invariant_28 =>
+    intro _
+    exact ⟨q, by iom, hsh.mp h6s, by iom⟩
+  case invariant_29 =>
+    intro s hs h0
+    have := ensures_11 s q (by iom) h_loop_1 h0 (hsh.mp h6s)
+    iom
+  case invariant_20 =>
+    intro r hr
+    simp only [Array.size_push] at hr
+    by_cases h : r < rows.size
+    · rw [push_get_lt rows _ r h]; exact invariant_20 r h
+    · rw [push_get_eq rows _ r (by iom)]; exact ⟨ensures_1_6, ensures_2_4, ensures_3_2⟩
+  case invariant_21 =>
+    intro k hk
+    have hlt : ((boxRows.push ↑(rows_1.size + off))[k]!).toNat < rows.size := by have := invariant_18 k hk; iom
+    rw [push_get_lt rows _ _ hlt]
+    exact invariant_21 k hk
+  case invariant_22 =>
+    intro hq
+    rw [invariant_17]
+    by_cases hq' : off < q
+    · have old := invariant_22 (by iom)
+      rw [invariant_17] at old
+      have hlt : (↑(rows_1.size + off) : Int).toNat < rows.size := by iom
+      rw [push_get_lt rows _ _ hlt]
+      exact old
+    · have hqo : q = off := by iom
+      subst hqo
+      rw [push_get_eq rows _ _ (by simp; iom)]
+      rcases ensures_3_1 with hlast | ⟨hfu, hfa⟩
+      · have hk2 : a_4.toNat = 2 := by rw [ensures_1_2, ensures_4] at hlast; iom
+        have hc : Pure.startsClear a_5 = true := by
+          rw [h5]; exact ensures_5 q a_4.toNat h_loop_1 hklt (Or.inl rfl)
+        rw [hk2] at h5
+        refine ⟨0, by have := ensures_5_1 hc; iom, by have := wellRow_sizes _ ensures_1_6; have := ensures_5_1 hc; iom, ?_, ?_, ?_⟩
+        · rw [ensures_6_1 hc, h5, ensures_7]
+        · rw [ensures_7_1 hc, h5, ensures_8]
+        · rcases ensures_8_1 hc with t | t
+          · exact Or.inl (by rw [t, h5, ensures_9])
+          · exact absurd (shows_of_part _ 0 (by have := ensures_5_1 hc; iom) t) h6n
+      · have hk3 : a_4.toNat < 3 := by rw [← ensures_4]; exact hklt
+        have e2 := ensures_2_1 a_4.toNat hklt
+        have e3 := ensures_2_2 a_4.toNat hklt
+        simp only [Bool.false_eq_true, ↓reduceIte] at e2 e3
+        have hsame : a_6 = a_5 := ensures_4_1 (by rw [h5]; iom) (by rw [h5]; iom)
+        rw [hsame, h5]
+        obtain ⟨p, hp1, hb, hs, ht⟩ := ensures_6 a_4.toNat hk3
+        have hw := wellRow_sizes _ ((ensures_2 q h_loop_1).2 a_4.toNat hklt).1
+        exact ⟨p, hp1, by iom, hb, hs, Or.inl ht⟩
+  case invariant_25 =>
+    intro r hr hne
+    simp only [Array.size_push] at hr
+    by_cases h : r < rows.size
+    · rw [push_get_lt rows _ r h]; exact invariant_25 r h hne
+    · rw [push_get_eq rows _ r (by iom)]; exact not_shows_quiet _ h6n
+  case invariant_26 =>
+    intro h
+    rw [push_get_lt rows _ picked.toNat (by iom)]
+    exact invariant_26 h
+  case invariant_28 =>
+    intro h
+    obtain ⟨s, hs, h1, h2⟩ := invariant_28 h
+    exact ⟨s, by iom, h1, h2⟩
 
 prove_correct styleRows by
   velvet_vcgen [styleRows] with (expose_names; try finish)
