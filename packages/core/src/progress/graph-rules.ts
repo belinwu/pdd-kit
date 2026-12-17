@@ -6,6 +6,7 @@
  * milestone of each recorded step, in order (step-rules.ts's milestoneOf), whether the move into each step from the one
  * before it is one step-rules.ts's transitionRefusal allows, and whether each step was a repair.
  */
+import { milestoneLabel, milestoneShortName } from "./marks.ts";
 
 /** A milestone's status, in the words the checklist uses. */
 export type MilestoneStatus = "done" | "now" | "to-do" | "stopped";
@@ -227,6 +228,623 @@ export function lastTry(flags: boolean[], tries: number[]): number {
   return last;
 }
 
+/**
+ * The items the checklist and the graph draw, on plain values: render.ts's progressGroups reads the record, hands these
+ * functions the focused plan's history as above (only its plan steps, each with its milestone, whether the move into it
+ * is allowed, whether it is a review, a security test or a repair, its try, its step, its time and where it is in the
+ * history), and turns what they return into its groups. Every count and status comes from the rules above.
+ */
+
+/** What an item of a group is: a milestone, a move back, the fold of older moves back, a backend's setup or the inline check. */
+export type ItemKind = "milestone" | "move" | "fold" | "setup" | "quick";
+
+/**
+ * One item of a group. `entries` are where its recorded steps are: positions in the plan's history for a milestone, a
+ * move back or a fold, the setup entry's position for a setup, and 0 for the inline check. A field that doesn't apply
+ * holds "" or 0 (-1 for `milestone`, `from`, `to` and `entry`); `entry` is the position, among the plan steps, of the
+ * step a move back moved to.
+ */
+export interface GroupItem {
+  kind: ItemKind;
+  status: MilestoneStatus;
+  label: string;
+  tries: string;
+  key: string;
+  entries: number[];
+  milestone: number;
+  redone: number;
+  repairs: number;
+  from: number;
+  to: number;
+  at: string;
+  folded: number;
+  stop: string;
+  entry: number;
+}
+
+/**
+ * A group of items: its label, its status from its steps', whether it counts them, how many of its steps are done of
+ * how many, and where its items are: `count` items from `first` on.
+ */
+export interface ItemGroup { label: string; status: MilestoneStatus; counted: boolean; done: number; total: number; first: number; count: number }
+
+/** The groups the checklist and the graph draw, and their items, in order. */
+export interface ItemGroups { groups: ItemGroup[]; items: GroupItem[] }
+
+/** How many of the first `n` flags are set. */
+//@ pure
+export function setCount(flags: boolean[], n: number): number {
+  //@ type n nat
+  //@ decreases n
+  if (n <= 0 || n > flags.length) return 0;
+  return setCount(flags, n - 1) + (flags[n - 1]! ? 1 : 0);
+}
+
+/** How many of the first `n` entries of a history are at milestone `m`. */
+//@ pure
+export function atMilestone(ms: number[], m: number, n: number): number {
+  //@ type n nat
+  //@ decreases n
+  if (n <= 0 || n > ms.length) return 0;
+  return atMilestone(ms, m, n - 1) + (ms[n - 1]! === m ? 1 : 0);
+}
+
+/**
+ * How many tries a milestone's finished loop shows: the reviewers' (milestone 2) or security testing's (milestone 6)
+ * last try, when it is above 1 or the loop's step was recorded more than once, and 0 otherwise.
+ */
+//@ pure
+export function shownTries(index: number, status: MilestoneStatus, reviews: boolean[], attacks: boolean[], tries: number[]): number {
+  return (index === 2 || index === 6) && status === "done"
+    && (lastTryIn(index === 2 ? reviews : attacks, tries, (index === 2 ? reviews : attacks).length) > 1 || setCount(index === 2 ? reviews : attacks, (index === 2 ? reviews : attacks).length) > 1)
+    ? lastTryIn(index === 2 ? reviews : attacks, tries, (index === 2 ? reviews : attacks).length) : 0;
+}
+
+/**
+ * A milestone's tries in words: the try of the loop it is on, as "try 2 of 5", while the plan is on it, then the tries
+ * its finished loop took, as "3 tries"; "" when it shows none.
+ */
+//@ pure
+export function triesWords(index: number, status: MilestoneStatus, step: string, reviewTries: number, attackTries: number, reviews: boolean[], attacks: boolean[], tries: number[]): string {
+  return status === "now" && step === "plan.review" ? "try " + reviewTries + " of 5"
+    : status === "now" && step === "prove.attack" ? "try " + attackTries + " of 10"
+    : shownTries(index, status, reviews, attacks, tries) > 0
+      ? shownTries(index, status, reviews, attacks, tries) + (shownTries(index, status, reviews, attacks, tries) === 1 ? " try" : " tries") : "";
+}
+
+/** The fold key of milestone `m` of the plan `slug`, which opens and shuts its older moves back. */
+//@ pure
+export function foldKey(slug: string, m: number): string {
+  // Note: the call is the function itself, which the proofs of the functions that call it rely on.
+  //@ ensures \result === foldKey(slug, m)
+  return "fold:plan:" + slug + ":" + m;
+}
+
+/** Entry `k`'s move as its key names it: the step before it, the step it moved to and when, as `plan.review>plan.spec@<time>`. */
+//@ pure
+export function moveWords(steps: string[], ats: string[], k: number): string {
+  // Note: the call is the function itself, which the proofs of the functions that call it rely on.
+  //@ ensures \result === moveWords(steps, ats, k)
+  return k >= 1 && k < steps.length && k < ats.length ? steps[k - 1]! + ">" + steps[k]! + "@" + ats[k]! : "";
+}
+
+/** How many of the first `n` entries are moves back out of milestone `m` that move as entry `k` does. */
+//@ pure
+export function sameMovesBefore(ms: number[], legal: boolean[], steps: string[], ats: string[], m: number, k: number, n: number): number {
+  //@ type n nat
+  //@ decreases n
+  if (n <= 0 || n > ms.length) return 0;
+  return sameMovesBefore(ms, legal, steps, ats, m, k, n - 1) + (n >= 2 && isJump(ms, legal, n - 1) && ms[n - 2]! === m && moveWords(steps, ats, n - 1) === moveWords(steps, ats, k) ? 1 : 0);
+}
+
+/** jumpsOutOf as a natural number, which the item counts below add up: the same count, entry by entry. */
+//@ pure
+export function movesOutOf(ms: number[], legal: boolean[], m: number, n: number): number {
+  //@ type n nat
+  //@ type \result nat
+  //@ decreases n
+  if (n <= 0 || n > ms.length) return 0;
+  return movesOutOf(ms, legal, m, n - 1) + (n >= 2 && isJump(ms, legal, n - 1) && ms[n - 2]! === m ? 1 : 0);
+}
+
+/** How many moves back out of milestone `m` show: all of them when its fold is open, else the three most recent. */
+//@ pure
+export function shownMoves(ms: number[], legal: boolean[], m: number, open: boolean): number {
+  //@ type \result nat
+  return open || movesOutOf(ms, legal, m, ms.length) <= 3 ? movesOutOf(ms, legal, m, ms.length) : 3;
+}
+
+/** How many moves back out of milestone `m` fold into its "+N earlier" item: all but the three most recent. */
+//@ pure
+export function foldedMoves(ms: number[], legal: boolean[], m: number): number {
+  return jumpsOutOf(ms, legal, m, ms.length) > 3 ? jumpsOutOf(ms, legal, m, ms.length) - 3 : 0;
+}
+
+/** How many items milestone `m` adds: its own, its fold when it has one, and each move back it shows. */
+//@ pure
+export function itemCount(ms: number[], legal: boolean[], slug: string, expanded: string[], m: number): number {
+  //@ type \result nat
+  return 1 + (foldedMoves(ms, legal, m) > 0 ? 1 : 0) + shownMoves(ms, legal, m, expanded.includes(foldKey(slug, m)));
+}
+
+/** Item `i` of `items`, or a placeholder past their end. */
+//@ pure
+export function itemAt(items: GroupItem[], i: number): GroupItem {
+  return i >= 0 && i < items.length ? items[i]! : { kind: "quick", status: "to-do", label: "", tries: "", key: "", entries: [], milestone: -1, redone: 0, repairs: 0, from: -1, to: -1, at: "", folded: 0, stop: "", entry: -1 };
+}
+
+/**
+ * Whether `item` is milestone `index`'s own item: its status by milestoneStatus, its label, its tries in words, how
+ * often it was redone, the current round's repairs on security testing once it started, its key when it opens, and the
+ * blocked or failed step it stopped on.
+ */
+//@ pure
+export function isMilestoneItem(item: GroupItem, slug: string, index: number, step: string, at: number, finished: boolean, reviewTries: number, attackTries: number,
+  ms: number[], legal: boolean[], reviews: boolean[], attacks: boolean[], repairs: boolean[], tries: number[]): boolean {
+  return item.kind === "milestone" && item.milestone === index
+    && item.status === milestoneStatus(index, at, finished, step === "blocked" || step === "failed")
+    && item.label === milestoneLabel(index)
+    && item.tries === triesWords(index, item.status, step, reviewTries, attackTries, reviews, attacks, tries)
+    && item.redone === jumpsInto(ms, legal, index, ms.length)
+    && item.repairs === (index === 6 && item.status !== "to-do" ? repairsBetween(repairs, roundStart(ms, ms.length), ms.length) : 0)
+    && item.entries.length === atMilestone(ms, index, ms.length)
+    && item.key === (item.entries.length > 0 ? "plan:" + slug + ":" + index : "")
+    && item.stop === (item.status === "stopped" && (step === "blocked" || step === "failed") ? step : "")
+    && item.from === -1 && item.to === -1 && item.at === "" && item.folded === 0 && item.entry === -1;
+}
+
+/**
+ * Whether `item` is milestone `m`'s "+N earlier" item: done, the number of moves back it folds, its words, which say
+ * it folds them again when its fold is open, and its key.
+ */
+//@ pure
+export function isFoldItem(item: GroupItem, slug: string, m: number, open: boolean, folded: number): boolean {
+  return item.kind === "fold" && item.status === "done" && item.folded === folded
+    && item.label === (open ? (folded === 1 ? "fold the earlier move back" : "fold the " + folded + " earlier moves back") : folded + " earlier move" + (folded === 1 ? "" : "s") + " back")
+    && item.key === foldKey(slug, m) && item.entries.length === folded
+    && item.tries === "" && item.milestone === -1 && item.redone === 0 && item.repairs === 0 && item.from === -1 && item.to === -1 && item.at === ""
+    && item.stop === "" && item.entry === -1;
+}
+
+/**
+ * Whether `item` is the move back out of milestone `m` at entry `k`: done, back to the milestone it went to, with its
+ * time, its entry, and its key, which names its steps and counts the same move before it.
+ */
+//@ pure
+export function isMoveItem(item: GroupItem, slug: string, m: number, k: number, ms: number[], legal: boolean[], steps: string[], ats: string[], origin: number[]): boolean {
+  //@ type k nat
+  return k >= 1 && k < ms.length && k < ats.length && k < origin.length && isJump(ms, legal, k) && ms[k - 1]! === m
+    && item.kind === "move" && item.status === "done" && item.entry === k && item.from === m && item.to === ms[k]! && item.at === ats[k]!
+    && item.label === "back to the " + milestoneShortName(ms[k]!)
+    && item.key === "jump:plan:" + slug + ":" + m + ":" + moveWords(steps, ats, k) + "#" + sameMovesBefore(ms, legal, steps, ats, m, k, k)
+    && item.entries.length === 1 && item.entries[0]! === origin[k]!
+    && item.tries === "" && item.milestone === -1 && item.redone === 0 && item.repairs === 0 && item.folded === 0 && item.stop === "";
+}
+
+/** Where milestone `index`'s recorded steps are in the history: each entry at that milestone, in order. */
+export function milestoneEntries(ms: number[], origin: number[], index: number): number[] {
+  //@ requires origin.length === ms.length
+  //@ type k nat
+  // Note: each entry at the milestone, in the order the history records them.
+  //@ ensures \result.length === atMilestone(ms, index, ms.length)
+  //@ ensures forall(k: nat, k < ms.length && ms[k] === index ==> holdsNumber(\result, atMilestone(ms, index, k), origin, k))
+  const out: number[] = [];
+  let k = 0;
+  while (k < ms.length) {
+    //@ invariant k <= ms.length
+    //@ invariant out.length === atMilestone(ms, index, k)
+    //@ invariant forall(j: nat, j < k && ms[j] === index ==> holdsNumber(out, atMilestone(ms, index, j), origin, j))
+    //@ decreases ms.length - k
+    if (ms[k]! === index && k < origin.length) out.push(origin[k]!);
+    k = k + 1;
+  }
+  return out;
+}
+
+/** How many flags are set. */
+export function setTotal(flags: boolean[]): number {
+  //@ type k nat
+  // Note: the count of the set flags, which setCount says.
+  //@ ensures \result === setCount(flags, flags.length)
+  let count = 0;
+  let k = 0;
+  while (k < flags.length) {
+    //@ invariant k <= flags.length
+    //@ invariant count === setCount(flags, k)
+    //@ decreases flags.length - k
+    if (flags[k]!) count = count + 1;
+    k = k + 1;
+  }
+  return count;
+}
+
+/**
+ * Milestone `index`'s own item, for the plan `slug` on `step` (at milestone `at`, `finished` saying whether the step
+ * finishes it): what the checklist and the graph both draw for it.
+ */
+export function milestoneItem(slug: string, index: number, step: string, at: number, finished: boolean, reviewTries: number, attackTries: number,
+  ms: number[], legal: boolean[], reviews: boolean[], attacks: boolean[], repairs: boolean[], tries: number[], origin: number[]): GroupItem {
+  //@ requires legal.length === ms.length && reviews.length === ms.length && attacks.length === ms.length && repairs.length === ms.length && tries.length === ms.length && origin.length === ms.length
+  // Every milestone before the plan's is done, every one after it is to do, and the plan's own is done, stopped or now
+  //@ ensures isMilestoneItem(\result, slug, index, step, at, finished, reviewTries, attackTries, ms, legal, reviews, attacks, repairs, tries)
+  // Note: the milestone's recorded steps, each entry at it in order.
+  //@ ensures forall(k: nat, k < ms.length && ms[k] === index ==> holdsEntry(\result, atMilestone(ms, index, k), origin, k))
+  const status = milestoneStatus(index, at, finished, step === "blocked" || step === "failed");
+  const last = lastTry(index === 2 ? reviews : attacks, tries);
+  const runs = setTotal(index === 2 ? reviews : attacks);
+  const taken = (index === 2 || index === 6) && status === "done" && (last > 1 || runs > 1) ? last : 0;
+  const words = status === "now" && step === "plan.review" ? "try " + reviewTries + " of 5"
+    : status === "now" && step === "prove.attack" ? "try " + attackTries + " of 10"
+    : taken > 0 ? taken + (taken === 1 ? " try" : " tries") : "";
+  const round = repairCount(ms, repairs);
+  const entries = milestoneEntries(ms, origin, index);
+  return {
+    kind: "milestone", status, label: milestoneLabel(index), tries: words, key: entries.length > 0 ? "plan:" + slug + ":" + index : "", entries,
+    milestone: index, redone: redoneCount(ms, legal, index), repairs: index === 6 && status !== "to-do" ? round : 0, from: -1, to: -1, at: "", folded: 0,
+    stop: status === "stopped" && (step === "blocked" || step === "failed") ? step : "", entry: -1,
+  };
+}
+
+
+/** How many moves back out of milestone `m` before entry `k` move as entry `k` does: the `#<n>` of its key. */
+export function sameMoves(ms: number[], legal: boolean[], steps: string[], ats: string[], m: number, k: number): number {
+  //@ requires k <= ms.length
+  //@ type k nat
+  //@ type n nat
+  // Note: the count sameMovesBefore says.
+  //@ ensures \result === sameMovesBefore(ms, legal, steps, ats, m, k, k)
+  let count = 0;
+  let n = 0;
+  while (n < k && n < ms.length) {
+    //@ invariant n <= k
+    //@ invariant n <= ms.length
+    //@ invariant count === sameMovesBefore(ms, legal, steps, ats, m, k, n)
+    //@ decreases ms.length - n
+    if (n >= 1 && n < legal.length && legal[n]! && ms[n]! < ms[n - 1]! && ms[n - 1]! === m && moveWords(steps, ats, n) === moveWords(steps, ats, k)) count = count + 1;
+    n = n + 1;
+  }
+  return count;
+}
+
+/**
+ * The items milestone `m`'s moves back add after its own: the "+N earlier" fold of every move before foldStart, when
+ * there is one, then each move shown, oldest first. An open fold shows every move.
+ */
+export function moveItems(slug: string, m: number, open: boolean, ms: number[], legal: boolean[], steps: string[], ats: string[], origin: number[]): GroupItem[] {
+  //@ requires legal.length === ms.length && steps.length === ms.length && ats.length === ms.length && origin.length === ms.length
+  //@ type k nat
+  //@ type j nat
+  // A milestone shows its three most recent moves back and folds every older one
+  //@ ensures \result.length === (foldedMoves(ms, legal, m) > 0 ? 1 : 0) + shownMoves(ms, legal, m, open)
+  //@ ensures foldedMoves(ms, legal, m) > 0 ==> isFoldItem(itemAt(\result, 0), slug, m, open, foldedMoves(ms, legal, m))
+  //@ ensures forall(k: nat, (k >= 1 && k < ms.length && isJump(ms, legal, k) && ms[k - 1] === m && jumpsOutOf(ms, legal, m, k) < foldedMoves(ms, legal, m)) ==> holdsEntry(itemAt(\result, 0), jumpsOutOf(ms, legal, m, k), origin, k))
+  //@ ensures forall(k: nat, (k >= 1 && k < ms.length && isJump(ms, legal, k) && ms[k - 1] === m && (open || jumpsOutOf(ms, legal, m, k) >= foldedMoves(ms, legal, m))) ==> isMoveItem(itemAt(\result, (foldedMoves(ms, legal, m) > 0 ? 1 : 0) + jumpsOutOf(ms, legal, m, k) - (open ? 0 : foldedMoves(ms, legal, m))), slug, m, k, ms, legal, steps, ats, origin))
+  const start = foldStart(ms, legal, m);
+  const older: number[] = [];
+  let k = 0;
+  while (k < ms.length) {
+    //@ invariant k <= ms.length
+    //@ invariant older.length === (jumpsOutOf(ms, legal, m, k) < foldedMoves(ms, legal, m) ? jumpsOutOf(ms, legal, m, k) : foldedMoves(ms, legal, m))
+    //@ invariant forall(i: nat, (i < k && i >= 1 && i < ms.length && isJump(ms, legal, i) && ms[i - 1] === m && jumpsOutOf(ms, legal, m, i) < foldedMoves(ms, legal, m)) ==> holdsNumber(older, jumpsOutOf(ms, legal, m, i), origin, i))
+    //@ decreases ms.length - k
+    if (k >= 1 && k < origin.length && legal[k]! && ms[k]! < ms[k - 1]! && ms[k - 1]! === m && k < start) older.push(origin[k]!);
+    k = k + 1;
+  }
+  const out: GroupItem[] = [];
+  if (older.length > 0) {
+    const label = open ? (older.length === 1 ? "fold the earlier move back" : "fold the " + older.length + " earlier moves back") : older.length + " earlier move" + (older.length === 1 ? "" : "s") + " back";
+    out.push({ kind: "fold", status: "done", label, tries: "", key: foldKey(slug, m), entries: older, milestone: -1, redone: 0, repairs: 0, from: -1, to: -1, at: "", folded: older.length, stop: "", entry: -1 });
+  }
+  let j = 0;
+  while (j < ms.length) {
+    //@ invariant j <= ms.length
+    //@ invariant out.length === (foldedMoves(ms, legal, m) > 0 ? 1 : 0) + (open ? jumpsOutOf(ms, legal, m, j) : (jumpsOutOf(ms, legal, m, j) < foldedMoves(ms, legal, m) ? 0 : jumpsOutOf(ms, legal, m, j) - foldedMoves(ms, legal, m)))
+    //@ invariant foldedMoves(ms, legal, m) > 0 ==> isFoldItem(itemAt(out, 0), slug, m, open, foldedMoves(ms, legal, m))
+    //@ invariant forall(k: nat, (k >= 1 && k < ms.length && isJump(ms, legal, k) && ms[k - 1] === m && jumpsOutOf(ms, legal, m, k) < foldedMoves(ms, legal, m)) ==> holdsEntry(itemAt(out, 0), jumpsOutOf(ms, legal, m, k), origin, k))
+    //@ invariant forall(k: nat, (k < j && k >= 1 && k < ms.length && isJump(ms, legal, k) && ms[k - 1] === m && (open || jumpsOutOf(ms, legal, m, k) >= foldedMoves(ms, legal, m))) ==> isMoveItem(itemAt(out, (foldedMoves(ms, legal, m) > 0 ? 1 : 0) + jumpsOutOf(ms, legal, m, k) - (open ? 0 : foldedMoves(ms, legal, m))), slug, m, k, ms, legal, steps, ats, origin))
+    //@ decreases ms.length - j
+    if (j >= 1 && j < origin.length && j < ats.length && legal[j]! && ms[j]! < ms[j - 1]! && ms[j - 1]! === m && (open || j >= start)) {
+      out.push({
+        kind: "move", status: "done", label: "back to the " + milestoneShortName(ms[j]!), tries: "",
+        key: "jump:plan:" + slug + ":" + m + ":" + moveWords(steps, ats, j) + "#" + sameMoves(ms, legal, steps, ats, m, j),
+        entries: [origin[j]!], milestone: -1, redone: 0, repairs: 0, from: m, to: ms[j]!, at: ats[j]!, folded: 0, stop: "", entry: j,
+      });
+    }
+    j = j + 1;
+  }
+  return out;
+}
+
+
+
+/** How many items milestones `from` up to `to` add, each its own, its fold and its moves back shown. */
+//@ pure
+export function itemsBetween(ms: number[], legal: boolean[], slug: string, expanded: string[], from: number, to: number): number {
+  //@ type from nat
+  //@ type to nat
+  //@ type \result nat
+  //@ decreases to
+  if (to <= from) return 0;
+  return itemsBetween(ms, legal, slug, expanded, from, to - 1) + itemCount(ms, legal, slug, expanded, to - 1);
+}
+
+/** Whether `item` holds the history position of entry `k` at its place `place`. */
+//@ pure
+export function holdsEntry(item: GroupItem, place: number, origin: number[], k: number): boolean {
+  return holdsNumber(item.entries, place, origin, k);
+}
+
+/** Whether `xs` holds, at its place `place`, entry `k`'s position in the history. */
+//@ pure
+export function holdsNumber(xs: number[], place: number, origin: number[], k: number): boolean {
+  return place >= 0 && place < xs.length && k >= 0 && k < origin.length && xs[place]! === origin[k]!;
+}
+
+/** Whether `item` is a backend's setup item: done with the backend's name once it is set up, else what it is doing, and its key. */
+//@ pure
+export function isSetupItem(item: GroupItem, title: string, step: string, backend: string, place: number): boolean {
+  return item.kind === "setup" && item.status === (step === "setup.ready" ? "done" : "now")
+    && item.label === (step === "setup.ready" ? title : step === "setup.install" ? title + ": installing it" : step === "setup.connect" ? title + ": connecting it to the project" : title + " is set up")
+    && item.key === "setup:" + backend && item.entries.length === 1 && item.entries[0]! === place
+    && item.tries === "" && item.milestone === -1 && item.redone === 0 && item.repairs === 0 && item.from === -1 && item.to === -1 && item.at === ""
+    && item.folded === 0 && item.stop === "" && item.entry === -1;
+}
+
+/** Whether `item` is the inline check's item: now, with its note. */
+//@ pure
+export function isQuickItem(item: GroupItem, label: string): boolean {
+  return item.kind === "quick" && item.status === "now" && item.label === label && item.key === "quick" && item.entries.length === 1 && item.entries[0]! === 0
+    && item.tries === "" && item.milestone === -1 && item.redone === 0 && item.repairs === 0 && item.from === -1 && item.to === -1 && item.at === ""
+    && item.folded === 0 && item.stop === "" && item.entry === -1;
+}
+
+/** Whether `item` is a move back or a fold, which a group doesn't count among its steps. */
+//@ pure
+export function isMoveKind(item: GroupItem): boolean {
+  // Note: the call is the function itself, which the proofs of the functions that call it rely on.
+  //@ ensures \result === isMoveKind(item)
+  return item.kind === "move" || item.kind === "fold";
+}
+
+/** How many of the `n` items from `first` on are steps, not moves back or folds. */
+//@ pure
+export function stepsFrom(items: GroupItem[], first: number, n: number): number {
+  //@ type first nat
+  //@ type n nat
+  //@ decreases n
+  if (n <= 0) return 0;
+  return stepsFrom(items, first, n - 1) + (isMoveKind(itemAt(items, first + (n - 1))) ? 0 : 1);
+}
+
+/** How many of the `n` items from `first` on are steps with status `status`. */
+//@ pure
+export function statusFrom(items: GroupItem[], status: MilestoneStatus, first: number, n: number): number {
+  //@ type first nat
+  //@ type n nat
+  //@ decreases n
+  if (n <= 0) return 0;
+  return statusFrom(items, status, first, n - 1) + (!isMoveKind(itemAt(items, first + (n - 1))) && itemAt(items, first + (n - 1)).status === status ? 1 : 0);
+}
+
+/** A group's status from its steps': stopped when one stopped, done when all are, to do when none started, else now. */
+//@ pure
+export function groupStatus(items: GroupItem[], first: number, n: number): MilestoneStatus {
+  //@ type first nat
+  //@ type n nat
+  return statusFrom(items, "stopped", first, n) > 0 ? "stopped"
+    : statusFrom(items, "done", first, n) === stepsFrom(items, first, n) ? "done"
+    : statusFrom(items, "to-do", first, n) === stepsFrom(items, first, n) ? "to-do" : "now";
+}
+
+/** Group `g` of `groups`, or a placeholder past their end. */
+//@ pure
+export function groupAt(groups: ItemGroup[], g: number): ItemGroup {
+  //@ type g nat
+  return g < groups.length ? groups[g]! : { label: "", status: "to-do", counted: false, done: 0, total: 0, first: 0, count: 0 };
+}
+
+/** A backend's setup item, for the setup entry at `place`: its name once it is set up, else what it is doing. */
+export function setupItem(title: string, step: string, backend: string, place: number): GroupItem {
+  // Note: the item isSetupItem describes.
+  //@ ensures isSetupItem(\result, title, step, backend, place)
+  const label = step === "setup.ready" ? title : step === "setup.install" ? title + ": installing it" : step === "setup.connect" ? title + ": connecting it to the project" : title + " is set up";
+  return { kind: "setup", status: step === "setup.ready" ? "done" : "now", label, tries: "", key: "setup:" + backend, entries: [place], milestone: -1, redone: 0, repairs: 0, from: -1, to: -1, at: "", folded: 0, stop: "", entry: -1 };
+}
+
+/** The inline check's item, with its note as `label`. */
+export function quickItem(label: string): GroupItem {
+  // Note: the item isQuickItem describes.
+  //@ ensures isQuickItem(\result, label)
+  return { kind: "quick", status: "now", label, tries: "", key: "quick", entries: [0], milestone: -1, redone: 0, repairs: 0, from: -1, to: -1, at: "", folded: 0, stop: "", entry: -1 };
+}
+
+/**
+ * The group `label` of the items `part`, which are the items from `first` on: its status from its steps', and how many
+ * of them are done of how many.
+ */
+export function groupOf(label: string, part: GroupItem[], first: number, counted: boolean): ItemGroup {
+  //@ type n nat
+  // Note: the group's status and counts, over its steps.
+  //@ ensures \result.label === label && \result.counted === counted && \result.first === first && \result.count === part.length
+  //@ ensures \result.status === groupStatus(part, 0, part.length)
+  //@ ensures \result.done === statusFrom(part, "done", 0, part.length) && \result.total === stepsFrom(part, 0, part.length)
+  let steps = 0;
+  let done = 0;
+  let stopped = 0;
+  let todo = 0;
+  let n = 0;
+  while (n < part.length) {
+    //@ invariant n <= part.length
+    //@ invariant steps === stepsFrom(part, 0, n) && done === statusFrom(part, "done", 0, n)
+    //@ invariant stopped === statusFrom(part, "stopped", 0, n) && todo === statusFrom(part, "to-do", 0, n)
+    //@ decreases part.length - n
+    const item = part[n]!;
+    if (!isMoveKind(item)) {
+      steps = steps + 1;
+      if (item.status === "done") done = done + 1;
+      if (item.status === "stopped") stopped = stopped + 1;
+      if (item.status === "to-do") todo = todo + 1;
+    }
+    n = n + 1;
+  }
+  const status: MilestoneStatus = stopped > 0 ? "stopped" : done === steps ? "done" : todo === steps ? "to-do" : "now";
+  return { label, status, counted, done, total: steps, first, count: part.length };
+}
+
+/**
+ * The plan the person is most likely looking at, as its place among the record's plans: the active one when the active
+ * entry is a plan (-1 when no plan has its slug), else the one whose last step is latest, the first of those when two
+ * are, else the first plan; -1 when there is none.
+ */
+export function focusIndex(activeKind: string, activeSlug: string, slugs: string[], lastAts: string[], moved: boolean[]): number {
+  //@ requires lastAts.length === slugs.length && moved.length === slugs.length
+  //@ type k nat
+  //@ type p nat
+  // The focused plan is the active one, else the one that moved last, else the first
+  //@ ensures -1 <= \result && \result < slugs.length
+  //@ ensures activeKind === "plan" ==> (\result === -1 ? forall(j: nat, j < slugs.length ==> slugs[j] !== activeSlug) : (slugs[\result] === activeSlug && forall(j: nat, j < \result ==> slugs[j] !== activeSlug)))
+  //@ ensures activeKind !== "plan" ==> (\result === -1 <==> slugs.length === 0)
+  //@ ensures activeKind !== "plan" && \result >= 0 && !moved[\result] ==> forall(j: nat, j < slugs.length ==> !moved[j])
+  //@ ensures activeKind !== "plan" && \result >= 0 && !moved[\result] ==> \result === 0
+  //@ ensures activeKind !== "plan" && \result >= 0 && moved[\result] ==> forall(j: nat, j < slugs.length && moved[j] ==> !(lastAts[\result] < lastAts[j]) && (j < \result ==> lastAts[j] < lastAts[\result]))
+  if (activeKind === "plan") {
+    let found = -1;
+    let k = 0;
+    while (k < slugs.length) {
+      //@ invariant k <= slugs.length
+      //@ invariant -1 <= found && found < k
+      //@ invariant found === -1 ? forall(j: nat, j < k ==> slugs[j] !== activeSlug) : (slugs[found] === activeSlug && forall(j: nat, j < found ==> slugs[j] !== activeSlug))
+      //@ decreases slugs.length - k
+      if (found === -1 && slugs[k]! === activeSlug) found = k;
+      k = k + 1;
+    }
+    return found;
+  }
+  let best = -1;
+  let p = 0;
+  while (p < slugs.length) {
+    //@ invariant p <= slugs.length
+    //@ invariant -1 <= best && best < p
+    //@ invariant best === -1 ? forall(j: nat, j < p ==> !moved[j]) : (moved[best] && forall(j: nat, j < p && moved[j] ==> !(lastAts[best] < lastAts[j]) && (j < best ==> lastAts[j] < lastAts[best])))
+    //@ decreases slugs.length - p
+    if (moved[p]! && (best === -1 || (best >= 0 && best < lastAts.length && p < lastAts.length && lastAts[best]! < lastAts[p]!))) best = p;
+    p = p + 1;
+  }
+  return best === -1 ? (slugs.length > 0 ? 0 : -1) : best;
+}
+
+/**
+ * The items of milestones `from` up to `to` of the plan `slug` on `step`: each milestone's own item, then its fold and
+ * its moves back shown. `expanded` holds the fold keys the person opened.
+ */
+export function planItems(slug: string, from: number, to: number, step: string, at: number, finished: boolean, reviewTries: number, attackTries: number,
+  ms: number[], legal: boolean[], reviews: boolean[], attacks: boolean[], repairs: boolean[], tries: number[], steps: string[], ats: string[], origin: number[],
+  expanded: string[]): GroupItem[] {
+  //@ requires legal.length === ms.length && reviews.length === ms.length && attacks.length === ms.length && repairs.length === ms.length && tries.length === ms.length
+  //@ requires steps.length === ms.length && ats.length === ms.length && origin.length === ms.length
+  //@ requires from <= to
+  //@ type from nat
+  //@ type to nat
+  //@ type i nat
+  //@ type t nat
+  // Note: each milestone adds its own item, its fold and the moves back it shows, in milestone order.
+  //@ ensures \result.length === itemsBetween(ms, legal, slug, expanded, from, to)
+  // Every milestone before the plan's is done, every one after it is to do, and the plan's own is done, stopped or now
+  //@ ensures forall(i: nat, from <= i && i < to ==> isMilestoneItem(itemAt(\result, itemsBetween(ms, legal, slug, expanded, from, i)), slug, i, step, at, finished, reviewTries, attackTries, ms, legal, reviews, attacks, repairs, tries))
+  // Note: each milestone's recorded steps, each entry at it in order.
+  //@ ensures forall(i: nat, forall(k: nat, (from <= i && i < to && k < ms.length && ms[k] === i) ==> holdsEntry(itemAt(\result, itemsBetween(ms, legal, slug, expanded, from, i)), atMilestone(ms, i, k), origin, k)))
+  // A milestone shows its three most recent moves back and folds every older one
+  //@ ensures forall(i: nat, (from <= i && i < to && foldedMoves(ms, legal, i) > 0) ==> isFoldItem(itemAt(\result, itemsBetween(ms, legal, slug, expanded, from, i) + 1), slug, i, expanded.includes(foldKey(slug, i)), foldedMoves(ms, legal, i)))
+  //@ ensures forall(i: nat, forall(k: nat, (from <= i && i < to && k >= 1 && k < ms.length && isJump(ms, legal, k) && ms[k - 1] === i && jumpsOutOf(ms, legal, i, k) < foldedMoves(ms, legal, i)) ==> holdsEntry(itemAt(\result, itemsBetween(ms, legal, slug, expanded, from, i) + 1), jumpsOutOf(ms, legal, i, k), origin, k)))
+  //@ ensures forall(i: nat, forall(k: nat, (from <= i && i < to && k >= 1 && k < ms.length && isJump(ms, legal, k) && ms[k - 1] === i && (expanded.includes(foldKey(slug, i)) || jumpsOutOf(ms, legal, i, k) >= foldedMoves(ms, legal, i))) ==> isMoveItem(itemAt(\result, itemsBetween(ms, legal, slug, expanded, from, i) + 1 + (foldedMoves(ms, legal, i) > 0 ? 1 : 0) + jumpsOutOf(ms, legal, i, k) - (expanded.includes(foldKey(slug, i)) ? 0 : foldedMoves(ms, legal, i))), slug, i, k, ms, legal, steps, ats, origin)))
+  let out: GroupItem[] = [];
+  let i = from;
+  while (i < to) {
+    //@ invariant from <= i && i <= to
+    //@ invariant out.length === itemsBetween(ms, legal, slug, expanded, from, i)
+    //@ invariant forall(p: nat, from <= p && p < i ==> isMilestoneItem(itemAt(out, itemsBetween(ms, legal, slug, expanded, from, p)), slug, p, step, at, finished, reviewTries, attackTries, ms, legal, reviews, attacks, repairs, tries))
+    //@ invariant forall(p: nat, forall(k: nat, (from <= p && p < i && k < ms.length && ms[k] === p) ==> holdsEntry(itemAt(out, itemsBetween(ms, legal, slug, expanded, from, p)), atMilestone(ms, p, k), origin, k)))
+    //@ invariant forall(p: nat, (from <= p && p < i && foldedMoves(ms, legal, p) > 0) ==> isFoldItem(itemAt(out, itemsBetween(ms, legal, slug, expanded, from, p) + 1), slug, p, expanded.includes(foldKey(slug, p)), foldedMoves(ms, legal, p)))
+    //@ invariant forall(p: nat, forall(k: nat, (from <= p && p < i && k >= 1 && k < ms.length && isJump(ms, legal, k) && ms[k - 1] === p && jumpsOutOf(ms, legal, p, k) < foldedMoves(ms, legal, p)) ==> holdsEntry(itemAt(out, itemsBetween(ms, legal, slug, expanded, from, p) + 1), jumpsOutOf(ms, legal, p, k), origin, k)))
+    //@ invariant forall(p: nat, forall(k: nat, (from <= p && p < i && k >= 1 && k < ms.length && isJump(ms, legal, k) && ms[k - 1] === p && (expanded.includes(foldKey(slug, p)) || jumpsOutOf(ms, legal, p, k) >= foldedMoves(ms, legal, p))) ==> isMoveItem(itemAt(out, itemsBetween(ms, legal, slug, expanded, from, p) + 1 + (foldedMoves(ms, legal, p) > 0 ? 1 : 0) + jumpsOutOf(ms, legal, p, k) - (expanded.includes(foldKey(slug, p)) ? 0 : foldedMoves(ms, legal, p))), slug, p, k, ms, legal, steps, ats, origin)))
+    //@ decreases to - i
+    const own = milestoneItem(slug, i, step, at, finished, reviewTries, attackTries, ms, legal, reviews, attacks, repairs, tries, origin);
+    const moves = moveItems(slug, i, expanded.includes(foldKey(slug, i)), ms, legal, steps, ats, origin);
+    out = [...out, own, ...moves];
+    i = i + 1;
+  }
+  return out;
+}
+
+/**
+ * The groups the checklist and the graph draw, and their items: the backends' setup when there is any, then the inline
+ * check when it is the active entry, else the focused plan's Plan, Prove and Ship, each with its milestones in order
+ * and their moves back; no plan groups when there is no focused plan (`focus` below 0). The setup entries give each
+ * backend's title, step and id; the plan's arrays are its plan steps, as planItems reads them.
+ */
+export function progressGroupsOf(titles: string[], setupSteps: string[], backends: string[], quickShown: boolean, quickLabel: string, focus: number,
+  slug: string, step: string, at: number, finished: boolean, reviewTries: number, attackTries: number,
+  ms: number[], legal: boolean[], reviews: boolean[], attacks: boolean[], repairs: boolean[], tries: number[], steps: string[], ats: string[], origin: number[],
+  expanded: string[]): ItemGroups {
+  //@ requires setupSteps.length === titles.length && backends.length === titles.length
+  //@ requires legal.length === ms.length && reviews.length === ms.length && attacks.length === ms.length && repairs.length === ms.length && tries.length === ms.length
+  //@ requires steps.length === ms.length && ats.length === ms.length && origin.length === ms.length
+  //@ type s nat
+  //@ type p nat
+  // The groups are Set up when there is setup, then the inline check, or Plan, Prove and Ship when a plan is focused, and nothing more
+  //@ ensures \result.groups.length === (titles.length > 0 ? 1 : 0) + (quickShown ? 1 : (focus >= 0 ? 3 : 0))
+  //@ ensures titles.length > 0 ==> isGroup(groupAt(\result.groups, 0), "Set up", false, \result.items.slice(0, titles.length), 0)
+  //@ ensures quickShown ==> isGroup(groupAt(\result.groups, titles.length > 0 ? 1 : 0), "Quick check", false, \result.items.slice(titles.length, titles.length + 1), titles.length)
+  //@ ensures !quickShown && focus >= 0 ==> isGroup(groupAt(\result.groups, titles.length > 0 ? 1 : 0), "Plan", true, \result.items.slice(titles.length, titles.length + itemsBetween(ms, legal, slug, expanded, 0, 5)), titles.length)
+  //@ ensures !quickShown && focus >= 0 ==> isGroup(groupAt(\result.groups, titles.length > 0 ? 2 : 1), "Prove", true, \result.items.slice(titles.length + itemsBetween(ms, legal, slug, expanded, 0, 5), titles.length + itemsBetween(ms, legal, slug, expanded, 0, 5) + itemsBetween(ms, legal, slug, expanded, 5, 7)), titles.length + itemsBetween(ms, legal, slug, expanded, 0, 5))
+  //@ ensures !quickShown && focus >= 0 ==> isGroup(groupAt(\result.groups, titles.length > 0 ? 3 : 2), "Ship", true, \result.items.slice(titles.length + itemsBetween(ms, legal, slug, expanded, 0, 5) + itemsBetween(ms, legal, slug, expanded, 5, 7), titles.length + itemsBetween(ms, legal, slug, expanded, 0, 5) + itemsBetween(ms, legal, slug, expanded, 5, 7) + itemsBetween(ms, legal, slug, expanded, 7, 8)), titles.length + itemsBetween(ms, legal, slug, expanded, 0, 5) + itemsBetween(ms, legal, slug, expanded, 5, 7))
+  // Note: the items are the setup's, then the inline check's or the plan's, and nothing more.
+  //@ ensures \result.items.length === titles.length + (quickShown ? 1 : (focus >= 0 ? itemsBetween(ms, legal, slug, expanded, 0, 8) : 0))
+  //@ ensures forall(s: nat, s < titles.length ==> isSetupItem(itemAt(\result.items, s), titles[s], setupSteps[s], backends[s], s))
+  //@ ensures quickShown ==> isQuickItem(itemAt(\result.items, titles.length), quickLabel)
+  // Every milestone before the plan's is done, every one after it is to do, and the plan's own is done, stopped or now
+  //@ ensures forall(i: nat, (!quickShown && focus >= 0 && i < 8) ==> isMilestoneItem(itemAt(\result.items, titles.length + itemsBetween(ms, legal, slug, expanded, 0, i)), slug, i, step, at, finished, reviewTries, attackTries, ms, legal, reviews, attacks, repairs, tries))
+  // Note: each milestone's recorded steps, each entry at it in order.
+  //@ ensures forall(i: nat, forall(k: nat, (!quickShown && focus >= 0 && i < 8 && k < ms.length && ms[k] === i) ==> holdsEntry(itemAt(\result.items, titles.length + itemsBetween(ms, legal, slug, expanded, 0, i)), atMilestone(ms, i, k), origin, k)))
+  // A milestone shows its three most recent moves back and folds every older one
+  //@ ensures forall(i: nat, (!quickShown && focus >= 0 && i < 8 && foldedMoves(ms, legal, i) > 0) ==> isFoldItem(itemAt(\result.items, titles.length + itemsBetween(ms, legal, slug, expanded, 0, i) + 1), slug, i, expanded.includes(foldKey(slug, i)), foldedMoves(ms, legal, i)))
+  //@ ensures forall(i: nat, forall(k: nat, (!quickShown && focus >= 0 && i < 8 && k >= 1 && k < ms.length && isJump(ms, legal, k) && ms[k - 1] === i && jumpsOutOf(ms, legal, i, k) < foldedMoves(ms, legal, i)) ==> holdsEntry(itemAt(\result.items, titles.length + itemsBetween(ms, legal, slug, expanded, 0, i) + 1), jumpsOutOf(ms, legal, i, k), origin, k)))
+  //@ ensures forall(i: nat, forall(k: nat, (!quickShown && focus >= 0 && i < 8 && k >= 1 && k < ms.length && isJump(ms, legal, k) && ms[k - 1] === i && (expanded.includes(foldKey(slug, i)) || jumpsOutOf(ms, legal, i, k) >= foldedMoves(ms, legal, i))) ==> isMoveItem(itemAt(\result.items, titles.length + itemsBetween(ms, legal, slug, expanded, 0, i) + 1 + (foldedMoves(ms, legal, i) > 0 ? 1 : 0) + jumpsOutOf(ms, legal, i, k) - (expanded.includes(foldKey(slug, i)) ? 0 : foldedMoves(ms, legal, i))), slug, i, k, ms, legal, steps, ats, origin)))
+  const setup: GroupItem[] = [];
+  let s = 0;
+  while (s < titles.length) {
+    //@ invariant s <= titles.length
+    //@ invariant setup.length === s
+    //@ invariant forall(j: nat, j < s ==> isSetupItem(itemAt(setup, j), titles[j], setupSteps[j], backends[j], j))
+    //@ decreases titles.length - s
+    setup.push(setupItem(titles[s]!, setupSteps[s]!, backends[s]!, s));
+    s = s + 1;
+  }
+  const planned = !quickShown && focus >= 0;
+  const quick = quickShown ? [quickItem(quickLabel)] : [];
+  const planning = planned ? planItems(slug, 0, 5, step, at, finished, reviewTries, attackTries, ms, legal, reviews, attacks, repairs, tries, steps, ats, origin, expanded) : [];
+  const proving = planned ? planItems(slug, 5, 7, step, at, finished, reviewTries, attackTries, ms, legal, reviews, attacks, repairs, tries, steps, ats, origin, expanded) : [];
+  const shipping = planned ? planItems(slug, 7, 8, step, at, finished, reviewTries, attackTries, ms, legal, reviews, attacks, repairs, tries, steps, ats, origin, expanded) : [];
+  const items = [...setup, ...quick, ...planning, ...proving, ...shipping];
+  const firstProve = titles.length + planning.length;
+  const firstShip = firstProve + proving.length;
+  const setupGroup = groupOf("Set up", items.slice(0, titles.length), 0, false);
+  const quickGroup = groupOf("Quick check", items.slice(titles.length, titles.length + 1), titles.length, false);
+  const planGroup = groupOf("Plan", items.slice(titles.length, firstProve), titles.length, true);
+  const proveGroup = groupOf("Prove", items.slice(firstProve, firstShip), firstProve, true);
+  const shipGroup = groupOf("Ship", items.slice(firstShip, firstShip + shipping.length), firstShip, true);
+  const stages: ItemGroup[] = quickShown ? [quickGroup] : planned ? [planGroup, proveGroup, shipGroup] : [];
+  const groups: ItemGroup[] = titles.length > 0 ? [setupGroup, ...stages] : stages;
+  return { groups, items };
+}
+
+/** Whether `group` is the group `label` of the items `part`, the items from `first` on, with its status and counts from its steps'. */
+//@ pure
+export function isGroup(group: ItemGroup, label: string, counted: boolean, part: GroupItem[], first: number): boolean {
+  return group.label === label && group.counted === counted && group.first === first && group.count === part.length
+    && group.status === groupStatus(part, 0, part.length) && group.done === statusFrom(part, "done", 0, part.length) && group.total === stepsFrom(part, 0, part.length);
+}
+
 // jumpsInto, jumpsOutOf, roundStart, repairsBetween and lastTryIn define what the contracts above mean. They recurse once
 // for each entry, so a long history can overflow the stack: the code calls the loops that the contracts tie to them.
 
@@ -349,4 +967,43 @@ export function spotNoTries(): number {
   const flags = [false, false];
   const tries = [1, 1];
   return lastTry(flags, tries);
+}
+
+// pdd_spot: While the reviewers are on their second try, their milestone says which try of five it is.
+//@ ensures \result === "try 2 of 5"
+export function spotReviewersOnTheirTry(): string {
+  const made = milestoneItem("refunds", 2, "plan.review", 2, false, 2, 0, [0, 1, 2], [true, true, true], [false, false, true], [false, false, false],
+    [false, false, false], [1, 1, 2], [0, 1, 2]);
+  return made.tries;
+}
+
+// pdd_spot: Once the plan is written, the reviewers' loop shows the tries it took.
+//@ ensures \result === "2 tries"
+export function spotFinishedLoopTries(): string {
+  const made = milestoneItem("refunds", 2, "plan.write", 3, false, 2, 0, [1, 2, 2, 3], [true, true, true, true], [false, true, true, false],
+    [false, false, false, false], [false, false, false, false], [1, 1, 2, 1], [0, 1, 2, 3]);
+  return made.tries;
+}
+
+// pdd_spot: A backend's setup that is still installing says so after the backend's name.
+//@ ensures \result === "Verus: installing it"
+export function spotSetupInstalling(): string {
+  const made = setupItem("Verus", "setup.install", "verus", 0);
+  return made.label;
+}
+
+// pdd_spot: With no focused plan, the only group is the backends' setup.
+//@ ensures \result === 1
+export function spotNoPlanNoPlanGroups(): number {
+  const none = -1;
+  const made = progressGroupsOf(["Verus"], ["setup.ready"], ["verus"], false, "", none, "", "", none, false, 0, 0, [], [], [], [], [], [], [], [], [], []);
+  return made.groups.length;
+}
+
+// pdd_spot: A focused plan adds its Plan, Prove and Ship groups after the setup.
+//@ ensures \result === 4
+export function spotPlanAddsItsStages(): number {
+  const before = -1;
+  const made = progressGroupsOf(["Verus"], ["setup.ready"], ["verus"], false, "", 0, "refunds", "", before, false, 0, 0, [], [], [], [], [], [], [], [], [], []);
+  return made.groups.length;
 }

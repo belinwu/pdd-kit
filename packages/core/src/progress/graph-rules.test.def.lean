@@ -25,3 +25,28 @@ method spotCurrentMilestone  returns (res : MilestoneStatus)
   ensures ensures_1: (res = MilestoneStatus.now : Prop)
   do
     return Pure.spotCurrentMilestone
+
+method spotNoPlanNoFocus  returns (res : Int)
+  ensures ensures_1: (res = -1 : Prop)
+  do
+    return Pure.spotNoPlanNoFocus
+
+method spotActivePlanNoPlans  returns (res : Int)
+  ensures ensures_1: (res = -1 : Prop)
+  do
+    return Pure.spotActivePlanNoPlans
+
+method spotLatestPlanFocused  returns (res : Int)
+  ensures ensures_1: (res = 1 : Prop)
+  do
+    return Pure.spotLatestPlanFocused
+
+method spotFirstPlanFocused  returns (res : Int)
+  ensures ensures_1: (res = 0 : Prop)
+  do
+    return Pure.spotFirstPlanFocused
+
+method spotActivePlanGone  returns (res : Int)
+  ensures ensures_1: (res = -1 : Prop)
+  do
+    return Pure.spotActivePlanGone

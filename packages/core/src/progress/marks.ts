@@ -37,3 +37,19 @@ export function milestoneShortName(index: number): string {
   if (index === 7) return "ship";
   return "";
 }
+
+/** Milestone `index`'s label, as the checklist's rows name it; "" past the eighth. */
+//@ pure
+export function milestoneLabel(index: number): string {
+  // Each of the eight milestones has its label, in the order a plan goes through them
+  //@ ensures \result === (index === 0 ? "What it should do, and how to check it" : index === 1 ? "Contracts written and checked" : index === 2 ? "Reviewers agree with the contracts" : index === 3 ? "Plan written for you to read" : index === 4 ? "You approve the plan" : index === 5 ? "Code and its proof" : index === 6 ? "Proof passes security testing" : index === 7 ? "Build and CI check the proof" : "")
+  if (index === 0) return "What it should do, and how to check it";
+  if (index === 1) return "Contracts written and checked";
+  if (index === 2) return "Reviewers agree with the contracts";
+  if (index === 3) return "Plan written for you to read";
+  if (index === 4) return "You approve the plan";
+  if (index === 5) return "Code and its proof";
+  if (index === 6) return "Proof passes security testing";
+  if (index === 7) return "Build and CI check the proof";
+  return "";
+}

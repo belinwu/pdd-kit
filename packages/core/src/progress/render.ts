@@ -1,8 +1,8 @@
 import { columnsOf, fitColumns } from "./columns.ts";
 import { milestoneShortName, statusMarkOf } from "./marks.ts";
 import { printedText } from "../workflows/lib/printed-path.ts";
-import { finishesMilestone, milestoneOf, milestones, stages, tryCaps, waitingOn, type PlanStep, type WaitingOn } from "./progress-rules.ts";
-import { foldStart, isJump, lastTry, leftCount, milestoneStatus, redoneCount, repairCount } from "./graph-rules.ts";
+import { finishesMilestone, milestoneOf, milestones, tryCaps, waitingOn, type PlanStep, type WaitingOn } from "./progress-rules.ts";
+import { focusIndex, milestoneStatus, progressGroupsOf, type GroupItem } from "./graph-rules.ts";
 import { isPlanStep, transitionRefusal } from "./step-rules.ts";
 import { reviewMessage } from "./review-message.ts";
 import { placeTime } from "./chat-place.ts";
@@ -101,14 +101,15 @@ function setupWords(setup: SetupProgress, titles: BackendTitles): string {
   return `${title} is set up`;
 }
 
-/** The plan the person is most likely looking at: the active one, else the one that moved last, else the first. */
+/**
+ * The plan the person is most likely looking at: the active one, else the one that moved last, else the first, as
+ * graph-rules.ts's focusIndex proves it chooses from the record's plans.
+ */
 export function focusPlan(record: ProgressRecord): PlanProgress | undefined {
   const active = record.active;
-  if (active?.kind === "plan") return record.plans.find(plan => plan.slug === active.slug);
-  const moved = record.plans.filter(plan => plan.history.length > 0);
-  const lastAt = (plan: PlanProgress) => plan.history.at(-1)!.at;
-  const last = moved.reduce<PlanProgress | undefined>((latest, plan) => latest === undefined || lastAt(plan) > lastAt(latest) ? plan : latest, undefined);
-  return last ?? record.plans[0];
+  const index = focusIndex(active?.kind ?? "", active?.kind === "plan" ? active.slug : "", record.plans.map(plan => plan.slug),
+    record.plans.map(plan => plan.history.at(-1)?.at ?? ""), record.plans.map(plan => plan.history.length > 0));
+  return index < 0 ? undefined : record.plans[index];
 }
 
 const ofPlans = (record: ProgressRecord, plan: PlanProgress) =>
@@ -292,87 +293,58 @@ export interface ProgressItem {
  */
 export interface ProgressGroup { label: string; status: StepStatus; mark: Mark; items: ProgressItem[]; done?: number; total?: number }
 
-/** A stage's status from its items': stopped when one stopped, done when all are, to do when none started, else now. */
-function stageStatus(items: readonly ProgressItem[]): StepStatus {
-  if (items.some(item => item.status === "stopped")) return "stopped";
-  if (items.every(item => item.status === "done")) return "done";
-  if (items.every(item => item.status === "to-do")) return "to-do";
-  return "now";
-}
-
-const item = (status: StepStatus, label: string, extra: { tries?: string; entries?: StepEntry[]; key?: string } = {}): ProgressItem => ({ status, mark: markOf(status), label, ...extra });
 const entriesOf = (entries: readonly StepEntry[], key: string) => entries.length === 0 ? {} : { entries: entries.map(entry => ({ ...entry })), key };
 const entry = (step: StepEntry["step"], at: string, chat: ChatPlace | undefined, note?: string): StepEntry => ({ step, at, ...note === undefined ? {} : { note }, ...chat === undefined ? {} : { chat } });
-const isMove = (entry: ProgressItem) => entry.jump !== undefined || entry.folded !== undefined;
-const group = (label: string, items: ProgressItem[], counted: boolean): ProgressGroup => {
-  const steps = items.filter(entry => !isMove(entry));
-  const status = stageStatus(steps);
-  return { label, status, mark: markOf(status), items, ...counted ? { done: steps.filter(entry => entry.status === "done").length, total: steps.length } : {} };
-};
 
 /** How the checklist and the graph show a plan's moves back: `expanded` names the fold items opened to show every move. */
 export interface GroupOptions { expanded?: ReadonlySet<string> }
 
 /**
- * The items a milestone's moves back add after it: the "+N earlier" fold of every move before foldStart, when there is
- * one, then each move shown. An open fold shows every move.
+ * The progress as stages: the backends' setup, then the focused plan's Plan, Prove and Ship, each with its steps.
+ * graph-rules.ts's progressGroupsOf builds them, proven: this reads the record for it (each backend's title, each
+ * plan step's milestone, whether its move is allowed and what it is, the inline check's note as printed) and turns
+ * its items back into the record's recorded steps.
  */
-function moveItems(slug: string, entries: readonly HistoryEntry[], ms: number[], legal: boolean[], index: number, expanded: ReadonlySet<string>): ProgressItem[] {
-  if (!Number.isSafeInteger(index) || leftCount(ms, legal, index) === 0) return [];
-  const foldKey = `fold:plan:${slug}:${index}`;
-  const open = expanded.has(foldKey);
-  const start = foldStart(ms, legal, index);
-  const moves = entries.flatMap((_, k) => Number.isSafeInteger(k) && isJump(ms, legal, k) && ms[k - 1] === index ? [k] : []);
-  const older = moves.filter(k => k < start);
-  const shown = open ? moves : moves.filter(k => k >= start);
-  const fold: ProgressItem[] = older.length === 0 ? [] : [{
-    status: "done", mark: "✓", folded: older.length,
-    label: open ? older.length === 1 ? "fold the earlier move back" : `fold the ${older.length} earlier moves back` : `${older.length} earlier move${older.length === 1 ? "" : "s"} back`,
-    ...entriesOf(older.map(k => entries[k]!), foldKey),
-  }];
-  const moveOf = (k: number) => `${entries[k - 1]!.step}>${entries[k]!.step}@${entries[k]!.at}`;
-  const sameBefore = (k: number) => moves.filter(j => j < k && moveOf(j) === moveOf(k)).length;
-  const moveKey = (k: number) => `jump:plan:${slug}:${index}:${moveOf(k)}#${sameBefore(k)}`;
-  return [...fold, ...shown.map(k => ({ status: "done" as const, mark: "✓" as const, label: `back to the ${milestoneShortNames[ms[k]!]}`, jump: { from: index, to: ms[k]!, at: entries[k]!.at }, ...entriesOf([entries[k]!], moveKey(k)) }))];
-}
-
-/** The progress as stages: the backends' setup, then the focused plan's Plan, Prove and Ship, each with its steps. */
 export function progressGroups(record: ProgressRecord, titles: BackendTitles = {}, options: GroupOptions = {}): ProgressGroup[] {
-  const setupItems: ProgressItem[] = record.setup.map(setup => {
-    const opens = entriesOf([entry(setup.step, setup.at, setup.chat)], `setup:${setup.backend}`);
-    return setup.step === "setup.ready"
-      ? item("done", titleOf(titles, setup.backend), opens)
-      : item("now", setupWords(setup, titles).replace(/^Setting up /, ""), opens);
-  });
-  const setup: ProgressGroup[] = setupItems.length === 0 ? [] : [group("Set up", setupItems, false)];
-  if (record.active?.kind === "quick" && record.quick !== undefined) {
-    const quick = record.quick;
-    return [...setup, group("Quick check", [item("now", noteOf(quick.note, "Checking"), entriesOf([entry(quick.step, quick.at, quick.chat, quick.note)], "quick"))], false)];
-  }
-  const plan = focusPlan(record);
-  if (plan === undefined) return setup;
-  const statuses = milestoneStatuses(plan.step);
-  const counting = plan.step === "plan.review" ? "review" : plan.step === "prove.attack" ? "attack" : undefined;
-  const steps = plan.history.filter(recorded => isPlanStep(recorded.step));
-  const ms = steps.map(recorded => milestoneOf(recorded.step as PlanStep));
-  const legal = steps.map((recorded, k) => k === 0 || transitionRefusal(steps[k - 1]!.step, recorded.step) === "");
-  const repairs = repairCount(ms, steps.map(recorded => recorded.step === "prove.repair"));
-  const expanded = options.expanded ?? new Set<string>();
-  const loops: Readonly<Record<number, string>> = { 2: "plan.review", 6: "prove.attack" };
-  return [...setup, ...stages.map(stage => group(stage, milestones.flatMap((milestone, index) => {
-    if (milestone.stage !== stage || !Number.isSafeInteger(index)) return [];
-    const redone = redoneCount(ms, legal, index);
-    const loop = loops[index];
-    const runs = loop === undefined ? 0 : steps.filter(recorded => recorded.step === loop).length;
-    const last = statuses[index] === "done" && loop !== undefined ? lastTry(steps.map(recorded => recorded.step === loop), steps.map(recorded => recorded.try ?? 1)) : 0;
-    const taken = last > 1 || runs > 1 ? last : 0;
-    const shown = item(statuses[index]!, milestone.label, {
-      ...statuses[index] === "now" && counting !== undefined ? { tries: tries(plan, counting) } : taken > 0 ? { tries: `${taken} ${taken === 1 ? "try" : "tries"}` } : {},
-      ...entriesOf(plan.history.filter(recorded => (milestone.steps as readonly string[]).includes(recorded.step)), `plan:${plan.slug}:${index}`),
-    });
-    const stop = statuses[index] === "stopped" && (plan.step === "blocked" || plan.step === "failed") ? { stop: plan.step } : {};
-    return [{ ...shown, milestone: index, ...redone > 0 ? { redone } : {}, ...index === 6 && repairs > 0 && statuses[index] !== "to-do" ? { repairs } : {}, ...stop }, ...moveItems(plan.slug, steps, ms, legal, index, expanded)];
-  }), true))];
+  const quick = record.active?.kind === "quick" ? record.quick : undefined;
+  const plan = quick === undefined ? focusPlan(record) : undefined;
+  const history = plan?.history ?? [];
+  const origin = history.flatMap((recorded, k) => isPlanStep(recorded.step) ? [k] : []);
+  const steps = origin.map(k => history[k]!);
+  const step = plan?.step;
+  const at = step === undefined ? -1 : milestoneOf(step);
+  const review = plan?.tries.review ?? 0;
+  const attack = plan?.tries.attack ?? 0;
+  // The record's reader keeps only whole counts, so a record with other tries was never read: it shows nothing.
+  if (!Number.isSafeInteger(at) || !Number.isSafeInteger(review) || !Number.isSafeInteger(attack)) return [];
+  const safe = (value: number) => Number.isSafeInteger(value) ? value : 0;
+  const grouped = progressGroupsOf(
+    record.setup.map(setup => titleOf(titles, setup.backend)), record.setup.map(setup => setup.step), record.setup.map(setup => setup.backend),
+    quick !== undefined, quick === undefined ? "" : noteOf(quick.note, "Checking"), plan === undefined ? -1 : 0,
+    plan?.slug ?? "", step ?? "", at, step !== undefined && finishesMilestone(step),
+    review, attack,
+    steps.map(recorded => milestoneOf(recorded.step as PlanStep)), steps.map((recorded, k) => k === 0 || transitionRefusal(steps[k - 1]!.step, recorded.step) === ""),
+    steps.map(recorded => recorded.step === "plan.review"), steps.map(recorded => recorded.step === "prove.attack"), steps.map(recorded => recorded.step === "prove.repair"),
+    steps.map(recorded => safe(recorded.try ?? 1)), steps.map(recorded => recorded.step), steps.map(recorded => recorded.at), origin, [...options.expanded ?? []],
+  );
+  const recorded = (item: GroupItem) => item.kind === "setup"
+    ? item.entries.map(place => { const setup = record.setup[place]!; return entry(setup.step, setup.at, setup.chat); })
+    : item.kind === "quick" ? [entry(quick!.step, quick!.at, quick!.chat, quick!.note)] : item.entries.map(place => history[place]!);
+  const itemOf = (item: GroupItem): ProgressItem => {
+    const mark = markOf(item.status);
+    const opens = entriesOf(recorded(item), item.key);
+    if (item.kind === "fold") return { status: item.status, mark, folded: item.folded, label: item.label, ...opens };
+    if (item.kind === "move") return { status: item.status, mark, label: item.label, jump: { from: item.from, to: item.to, at: item.at }, ...opens };
+    if (item.kind !== "milestone") return { status: item.status, mark, label: item.label, ...opens };
+    return {
+      status: item.status, mark, label: item.label, ...item.tries === "" ? {} : { tries: item.tries }, ...opens, milestone: item.milestone,
+      ...item.redone > 0 ? { redone: item.redone } : {}, ...item.repairs > 0 ? { repairs: item.repairs } : {}, ...item.stop === "" ? {} : { stop: item.stop as "blocked" | "failed" },
+    };
+  };
+  return grouped.groups.map(group => ({
+    label: group.label, status: group.status, mark: markOf(group.status), items: grouped.items.slice(group.first, group.first + group.count).map(itemOf),
+    ...group.counted ? { done: group.done, total: group.total } : {},
+  }));
 }
 
 /** One span of a row and how it is painted. */
