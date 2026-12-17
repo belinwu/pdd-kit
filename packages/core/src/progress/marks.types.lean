@@ -56,4 +56,31 @@ def milestoneShortName (index : Int) : String :=
                 else
                   ""
 
+def milestoneLabel (index : Int) : String :=
+  if index = 0 then
+    "What it should do, and how to check it"
+  else
+    if index = 1 then
+      "Contracts written and checked"
+    else
+      if index = 2 then
+        "Reviewers agree with the contracts"
+      else
+        if index = 3 then
+          "Plan written for you to read"
+        else
+          if index = 4 then
+            "You approve the plan"
+          else
+            if index = 5 then
+              "Code and its proof"
+            else
+              if index = 6 then
+                "Proof passes security testing"
+              else
+                if index = 7 then
+                  "Build and CI check the proof"
+                else
+                  ""
+
 end Pure
