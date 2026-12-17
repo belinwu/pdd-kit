@@ -113,6 +113,11 @@ prove_correct hookRows by
     | (simp; omega)
     | (have hk : k = counts.size := by omega
        subst hk; assumption)
+    | (have hk : k = counts.size := by omega
+       subst hk
+       intro b r hb hr
+       obtain ⟨a, h1, -, -, h3, h4⟩ := invariant_6 b r hb hr
+       exact ⟨a, h1, h3, h4⟩)
     | (intro i hi; omega)
     | (intro i hi
        rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi | hi
@@ -126,14 +131,14 @@ prove_correct hookRows by
     | (intro b r1 hb hr1
        rcases Nat.lt_succ_iff_lt_or_eq.mp hb with hb | hb
        · rw [append_get_lt (by omega)] at hr1
-         obtain ⟨a3, ha, h1, h2⟩ := invariant_6 b r1 hb hr1
-         exact ⟨a3, ha, by rw [append_get_lt (by omega)]; exact h1, h2⟩
+         obtain ⟨a3, ha, hak, hat, h1, h2⟩ := invariant_6 b r1 hb hr1
+         exact ⟨a3, ha, by simp; omega, hat, by rw [append_get_lt (by omega)]; exact h1, h2⟩
        · rw [hb] at hr1 ⊢
          rw [append_get_at (by omega)] at hr1
          first
           | omega
-          | (obtain ⟨a3, ha, h1, h2⟩ := invariant_10 r1 (by omega)
-             exact ⟨a3, ha, by rw [append_get_lt (by omega)]; exact h1, h2⟩))
+          | (obtain ⟨a3, ha, -, -, h1, h2⟩ := invariant_10 r1 (by omega)
+             exact ⟨a3, ha, by simp; omega, by omega, by rw [append_get_lt (by omega)]; exact h1, h2⟩))
     | (intro q hq
        rcases Nat.lt_succ_iff_lt_or_eq.mp hq with hq | hq
        · exact invariant_10 q hq
@@ -145,7 +150,7 @@ prove_correct hookRows by
          rw [rowAt_lt (by omega)] at h1
          rw [textAt_lt (by omega), hooksMeet_iff] at h2
          try simp only [natCast_eq] at h2
-         exact ⟨a3, ha, by rw [h1, invariant_8, hq], h2⟩)
+         exact ⟨a3, ha, by omega, by omega, by rw [h1, invariant_8, hq], h2⟩)
     | (intro a b h1 h2 h3 h4
        exact invariant_5 a b h1 (by omega) (by omega) (by omega) h3 h4)
     | (intro a2 b hab hb hak hat h0 heq

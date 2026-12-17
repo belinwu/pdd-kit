@@ -155,7 +155,7 @@ method hookRows (counts : Array Int) (texts : Array String) (pitch : Int) (width
       invariant invariant_3: (∀ i : Nat, i < k → (rows[i]! ≥ 0 ↔ counts[i]! > 0 ∧ 2 + pitch * i + 3 + (texts[i]!).length < width) : Prop)
       invariant invariant_4: (∀ i : Nat, i < k → rows[i]! ≥ -1 ∧ rows[i]! ≤ i : Prop)
       invariant invariant_5: (∀ a : Nat, ∀ b : Nat, a < b → b < k → a < rows.size → a < texts.size → rows[a]! ≥ 0 → rows[a]! = rows[b]! → 2 + pitch * a + 3 + (texts[a]!).length < 2 + pitch * b - 1 : Prop)
-      invariant invariant_6: (∀ b : Nat, ∀ r : Nat, b < k → r < rows[b]! → ∃ a : Nat, a < b ∧ rows[a]! = r ∧ 2 + pitch * a + 3 + (texts[a]!).length ≥ 2 + pitch * b - 1 : Prop)
+      invariant invariant_6: (∀ b : Nat, ∀ r : Nat, b < k → r < rows[b]! → ∃ a : Nat, a < b ∧ a < rows.size ∧ a < texts.size ∧ rows[a]! = r ∧ 2 + pitch * a + 3 + (texts[a]!).length ≥ 2 + pitch * b - 1 : Prop)
       decreasing counts.size - k
     do
       if counts[k]! > 0 && 2 + pitch * k + 3 + (texts[k]!).length < width then
@@ -167,7 +167,7 @@ method hookRows (counts : Array Int) (texts : Array String) (pitch : Int) (width
           invariant invariant_7: (r ≤ k : Prop)
           invariant invariant_8: (row = r : Prop)
           invariant invariant_9: (clear = Pure.rowClear rows texts row k pitch k : Prop)
-          invariant invariant_10: (∀ q : Nat, q < r → ∃ a : Nat, a < k ∧ rows[a]! = q ∧ 2 + pitch * a + 3 + (texts[a]!).length ≥ 2 + pitch * k - 1 : Prop)
+          invariant invariant_10: (∀ q : Nat, q < r → ∃ a : Nat, a < k ∧ a < rows.size ∧ a < texts.size ∧ rows[a]! = q ∧ 2 + pitch * a + 3 + (texts[a]!).length ≥ 2 + pitch * k - 1 : Prop)
           decreasing k - r
         do
           r := r + 1

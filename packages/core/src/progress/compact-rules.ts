@@ -250,7 +250,7 @@ export function hookRows(counts: number[], texts: string[], pitch: number, width
     //@ invariant forall(i: nat, i < k ==> (rows[i] >= 0 <==> (counts[i] > 0 && 2 + pitch * i + 3 + texts[i].length < width)))
     //@ invariant forall(i: nat, i < k ==> rows[i] >= -1 && rows[i] <= i)
     //@ invariant forall(a: nat, forall(b: nat, a < b && b < k && a < rows.length && a < texts.length && rows[a] >= 0 && rows[a] === rows[b] ==> 2 + pitch * a + 3 + texts[a].length < 2 + pitch * b - 1))
-    //@ invariant forall(b: nat, forall(r: nat, b < k && r < rows[b] ==> exists(a: nat, a < b && rows[a] === r && 2 + pitch * a + 3 + texts[a].length >= 2 + pitch * b - 1)))
+    //@ invariant forall(b: nat, forall(r: nat, b < k && r < rows[b] ==> exists(a: nat, a < b && a < rows.length && a < texts.length && rows[a] === r && 2 + pitch * a + 3 + texts[a].length >= 2 + pitch * b - 1)))
     //@ decreases counts.length - k
     if (counts[k]! > 0 && 2 + pitch * k + 3 + texts[k]!.length < width) {
       let r = 0;
@@ -260,7 +260,7 @@ export function hookRows(counts: number[], texts: string[], pitch: number, width
         //@ invariant r <= k
         //@ invariant row === r
         //@ invariant clear === rowClear(rows, texts, row, k, pitch, k)
-        //@ invariant forall(q: nat, q < r ==> exists(a: nat, a < k && rows[a] === q && 2 + pitch * a + 3 + texts[a].length >= 2 + pitch * k - 1))
+        //@ invariant forall(q: nat, q < r ==> exists(a: nat, a < k && a < rows.length && a < texts.length && rows[a] === q && 2 + pitch * a + 3 + texts[a].length >= 2 + pitch * k - 1))
         //@ decreases k - r
         r = r + 1;
         row = row + 1;
