@@ -42,9 +42,6 @@ def labelFrom (text : String) (i : Nat) (started : Bool) (pending : Bool) : Stri
       (if pending then " " else "") ++ c ++ labelFrom text (i + 1) true false
 termination_by text.length - i
 
-def mermaidLabel (text : String) : String :=
-  labelFrom text 0 false false
-
 def isDecision (milestone : Int) : Bool :=
   milestone = 2 ∨ milestone = 4 ∨ milestone = 6
 
@@ -63,11 +60,14 @@ def mermaidClass (status : String) : String :=
 def stationText (station : Station) : String :=
   statusMarkOf station.status false ++ " " ++ milestoneShortName station.milestone ++ (if isDecision station.milestone then "?" else "") ++ (if station.tries = "" then "" else " · " ++ station.tries) ++ (if station.redone > 0 then " · redone ×" ++ toString station.redone else "")
 
-def stationNode (station : Station) : String :=
+def stationLabel (station : Station) : String :=
+  labelFrom (stationText station) 0 false false
+
+def stationNode (station : Station) (label : String) : String :=
   if isDecision station.milestone then
-    "m" ++ toString station.milestone ++ "{\"" ++ mermaidLabel (stationText station) ++ "\"}:::" ++ mermaidClass station.status
+    "m" ++ toString station.milestone ++ "{\"" ++ label ++ "\"}:::" ++ mermaidClass station.status
   else
-    "m" ++ toString station.milestone ++ "([\"" ++ mermaidLabel (stationText station) ++ "\"]):::" ++ mermaidClass station.status
+    "m" ++ toString station.milestone ++ "([\"" ++ label ++ "\"]):::" ++ mermaidClass station.status
 
 def answerOf (milestone : Int) : String :=
   if isDecision milestone then
@@ -78,11 +78,11 @@ def answerOf (milestone : Int) : String :=
   else
     ""
 
-def stepLine (station : Station) (next : Station) : String :=
-  "  " ++ stationNode station ++ " " ++ (if next.status = "to-do" then "-.->" else "-->") ++ answerOf station.milestone ++ " " ++ stationNode next
-
-def moveLine (move : MoveBack) : String :=
-  "  m" ++ toString move.«from» ++ " ==>|\"↩ " ++ move.clock ++ "\"| m" ++ toString move.«to»
+def backAnswer (milestone : Int) : String :=
+  if milestone = 2 ∨ milestone = 4 then
+    "no"
+  else
+    "edit"
 
 def stepCount (stations : Nat) : Nat :=
   if stations ≥ 2 then
@@ -95,26 +95,5 @@ def lineAt (lines : Array String) (i : Nat) : String :=
     lines[i]!
   else
     ""
-
-def spotReviewersDiamond  : String :=
-  stationNode { milestone := 2, status := "now", tries := "try 2 of 5", redone := 0 }
-
-def spotRedoneBox  : String :=
-  stationNode { milestone := 1, status := "done", tries := "", redone := 2 }
-
-def spotStoppedSecurity  : String :=
-  stationNode { milestone := 6, status := "stopped", tries := "try 3 of 10", redone := 0 }
-
-def spotDottedAhead  : String :=
-  stepLine { milestone := 2, status := "now", tries := "try 2 of 5", redone := 0 } { milestone := 3, status := "to-do", tries := "", redone := 0 }
-
-def spotSolidProven  : String :=
-  stepLine { milestone := 6, status := "done", tries := "2 tries", redone := 0 } { milestone := 7, status := "now", tries := "", redone := 0 }
-
-def spotMoveBack  : String :=
-  moveLine { «from» := 2, «to» := 1, clock := "14:02" }
-
-def spotLabelCleaned  : String :=
-  mermaidLabel "  a \"b\"\n[c] "
 
 end Pure

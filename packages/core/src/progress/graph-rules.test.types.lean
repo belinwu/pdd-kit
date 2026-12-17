@@ -13,8 +13,8 @@ deriving Repr, Inhabited, DecidableEq
 opaque milestoneStatus (index : Int) («at» : Int) (finished : Bool) (stopped : Bool) : MilestoneStatus
 @[grind] axiom milestoneStatus_spec (index : Int) («at» : Int) (finished : Bool) (stopped : Bool) : (milestoneStatus index «at» finished stopped = MilestoneStatus.done ↔ index < «at» ∨ index = «at» ∧ finished) ∧ (milestoneStatus index «at» finished stopped = MilestoneStatus.«to-do» ↔ index > «at») ∧ (milestoneStatus index «at» finished stopped = MilestoneStatus.stopped ↔ index = «at» ∧ ¬(finished) ∧ stopped) ∧ (milestoneStatus index «at» finished stopped = MilestoneStatus.now ↔ index = «at» ∧ ¬(finished) ∧ ¬(stopped))
 
-opaque focusIndex (activeKind : String) (activeSlug : String) (slugs : Array String) (lastAts : Array String) (moved : Array Bool) : Int
-@[grind] axiom focusIndex_spec (activeKind : String) (activeSlug : String) (slugs : Array String) (lastAts : Array String) (moved : Array Bool) : (lastAts.size = slugs.size ∧ moved.size = slugs.size) → (-1 ≤ focusIndex activeKind activeSlug slugs lastAts moved ∧ focusIndex activeKind activeSlug slugs lastAts moved < slugs.size) ∧ (activeKind = "plan" → if focusIndex activeKind activeSlug slugs lastAts moved = -1 then ∀ j : Nat, j < slugs.size → slugs[j]! ≠ activeSlug else slugs[(focusIndex activeKind activeSlug slugs lastAts moved).toNat]! = activeSlug ∧ (∀ j : Nat, j < focusIndex activeKind activeSlug slugs lastAts moved → slugs[j]! ≠ activeSlug)) ∧ (activeKind ≠ "plan" → (focusIndex activeKind activeSlug slugs lastAts moved = -1 ↔ slugs.size = 0)) ∧ (activeKind ≠ "plan" → focusIndex activeKind activeSlug slugs lastAts moved ≥ 0 → ¬(moved[(focusIndex activeKind activeSlug slugs lastAts moved).toNat]!) → ∀ j : Nat, j < slugs.size → ¬(moved[j]!)) ∧ (activeKind ≠ "plan" → focusIndex activeKind activeSlug slugs lastAts moved ≥ 0 → ¬(moved[(focusIndex activeKind activeSlug slugs lastAts moved).toNat]!) → focusIndex activeKind activeSlug slugs lastAts moved = 0) ∧ (activeKind ≠ "plan" → focusIndex activeKind activeSlug slugs lastAts moved ≥ 0 → moved[(focusIndex activeKind activeSlug slugs lastAts moved).toNat]! → ∀ j : Nat, j < slugs.size → moved[j]! → ¬(lastAts[(focusIndex activeKind activeSlug slugs lastAts moved).toNat]! < lastAts[j]!) ∧ (j < focusIndex activeKind activeSlug slugs lastAts moved → lastAts[j]! < lastAts[(focusIndex activeKind activeSlug slugs lastAts moved).toNat]!))
+opaque focusIndex (activeKind : String) (activeSlug : String) (slugs : Array String) (ranks : Array Int) (moved : Array Bool) : Int
+@[grind] axiom focusIndex_spec (activeKind : String) (activeSlug : String) (slugs : Array String) (ranks : Array Int) (moved : Array Bool) : (ranks.size = slugs.size ∧ moved.size = slugs.size) → (-1 ≤ focusIndex activeKind activeSlug slugs ranks moved ∧ focusIndex activeKind activeSlug slugs ranks moved < slugs.size) ∧ (activeKind = "plan" → if focusIndex activeKind activeSlug slugs ranks moved = -1 then ∀ j : Nat, j < slugs.size → slugs[j]! ≠ activeSlug else slugs[(focusIndex activeKind activeSlug slugs ranks moved).toNat]! = activeSlug ∧ (∀ j : Nat, j < focusIndex activeKind activeSlug slugs ranks moved → slugs[j]! ≠ activeSlug)) ∧ (activeKind ≠ "plan" → (focusIndex activeKind activeSlug slugs ranks moved = -1 ↔ slugs.size = 0)) ∧ (activeKind ≠ "plan" → focusIndex activeKind activeSlug slugs ranks moved ≥ 0 → ¬(moved[(focusIndex activeKind activeSlug slugs ranks moved).toNat]!) → ∀ j : Nat, j < slugs.size → ¬(moved[j]!)) ∧ (activeKind ≠ "plan" → focusIndex activeKind activeSlug slugs ranks moved ≥ 0 → ¬(moved[(focusIndex activeKind activeSlug slugs ranks moved).toNat]!) → focusIndex activeKind activeSlug slugs ranks moved = 0) ∧ (activeKind ≠ "plan" → focusIndex activeKind activeSlug slugs ranks moved ≥ 0 → moved[(focusIndex activeKind activeSlug slugs ranks moved).toNat]! → ∀ j : Nat, j < slugs.size → moved[j]! → ¬(ranks[(focusIndex activeKind activeSlug slugs ranks moved).toNat]! < ranks[j]!) ∧ (j < focusIndex activeKind activeSlug slugs ranks moved → ranks[j]! < ranks[(focusIndex activeKind activeSlug slugs ranks moved).toNat]!))
 
 namespace Pure
 
@@ -38,12 +38,18 @@ def spotActivePlanNoPlans  : Int :=
   focusIndex "plan" "refunds" #[] #[] #[]
 
 def spotLatestPlanFocused  : Int :=
-  focusIndex "setup" "" #["ledger", "refunds", "payouts"] #["2026-12-01", "2026-12-03", "2026-12-02"] #[true, true, true]
+  focusIndex "setup" "" #["ledger", "refunds", "payouts"] #[1, 3, 2] #[true, true, true]
 
 def spotFirstPlanFocused  : Int :=
-  focusIndex "" "" #["ledger", "refunds"] #["", ""] #[false, false]
+  focusIndex "" "" #["ledger", "refunds"] #[0, 0] #[false, false]
 
 def spotActivePlanGone  : Int :=
-  focusIndex "plan" "gone" #["ledger", "refunds"] #["2026-12-01", "2026-12-03"] #[true, true]
+  focusIndex "plan" "gone" #["ledger", "refunds"] #[1, 3] #[true, true]
+
+def spotTiedPlansFocusTheFirst  : Int :=
+  focusIndex "" "" #["ledger", "refunds", "payouts"] #[5, 9, 9] #[true, true, true]
+
+def spotUnmovedPlanNeverLatest  : Int :=
+  focusIndex "" "" #["ledger", "refunds", "payouts"] #[99, 3, 3] #[false, true, true]
 
 end Pure

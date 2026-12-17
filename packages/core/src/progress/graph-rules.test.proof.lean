@@ -31,7 +31,7 @@ macro "focus_spot" a:term:max b:term:max c:term:max d:term:max e:term:max : tact
 
 prove_correct spotLatestPlanFocused by
   velvet_vcgen [spotLatestPlanFocused] with (expose_names)
-  all_goals (simp only [Pure.spotLatestPlanFocused]; focus_spot "setup" "" #["ledger", "refunds", "payouts"] #["2026-12-01", "2026-12-03", "2026-12-02"] #[true, true, true])
+  all_goals (simp only [Pure.spotLatestPlanFocused]; focus_spot "setup" "" #["ledger", "refunds", "payouts"] #[1, 3, 2] #[true, true, true])
 
 prove_correct spotNoPlanNoFocus by
   velvet_vcgen [spotNoPlanNoFocus] with (expose_names)
@@ -39,12 +39,20 @@ prove_correct spotNoPlanNoFocus by
 
 prove_correct spotActivePlanGone by
   velvet_vcgen [spotActivePlanGone] with (expose_names)
-  all_goals (simp only [Pure.spotActivePlanGone]; focus_spot "plan" "gone" #["ledger", "refunds"] #["2026-12-01", "2026-12-03"] #[true, true])
+  all_goals (simp only [Pure.spotActivePlanGone]; focus_spot "plan" "gone" #["ledger", "refunds"] #[1, 3] #[true, true])
 
 prove_correct spotFirstPlanFocused by
   velvet_vcgen [spotFirstPlanFocused] with (expose_names)
-  all_goals (simp only [Pure.spotFirstPlanFocused]; focus_spot "" "" #["ledger", "refunds"] #["", ""] #[false, false])
+  all_goals (simp only [Pure.spotFirstPlanFocused]; focus_spot "" "" #["ledger", "refunds"] #[0, 0] #[false, false])
 
 prove_correct spotActivePlanNoPlans by
   velvet_vcgen [spotActivePlanNoPlans] with (expose_names)
   all_goals (simp only [Pure.spotActivePlanNoPlans]; focus_spot "plan" "refunds" #[] #[] #[])
+
+prove_correct spotTiedPlansFocusTheFirst by
+  velvet_vcgen [spotTiedPlansFocusTheFirst] with (expose_names)
+  all_goals (simp only [Pure.spotTiedPlansFocusTheFirst]; focus_spot "" "" #["ledger", "refunds", "payouts"] #[5, 9, 9] #[true, true, true])
+
+prove_correct spotUnmovedPlanNeverLatest by
+  velvet_vcgen [spotUnmovedPlanNeverLatest] with (expose_names)
+  all_goals (simp only [Pure.spotUnmovedPlanNeverLatest]; focus_spot "" "" #["ledger", "refunds", "payouts"] #[99, 3, 3] #[false, true, true])

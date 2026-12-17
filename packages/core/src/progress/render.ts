@@ -3,7 +3,7 @@ import { milestoneShortName, statusMarkOf } from "./marks.ts";
 import { printedText } from "../workflows/lib/printed-path.ts";
 import { finishesMilestone, milestoneOf, milestones, tryCaps, waitingOn, type PlanStep, type WaitingOn } from "./progress-rules.ts";
 import { focusIndex, milestoneStatus, progressGroupsOf, type GroupItem } from "./graph-rules.ts";
-import { isPlanStep, transitionRefusal } from "./step-rules.ts";
+import { isPlanStep, milestoneOf as milestoneOfStep, transitionRefusal } from "./step-rules.ts";
 import { reviewMessage } from "./review-message.ts";
 import { placeTime } from "./chat-place.ts";
 import type { ChatPlace } from "./chat-place.ts";
@@ -102,13 +102,23 @@ function setupWords(setup: SetupProgress, titles: BackendTitles): string {
 }
 
 /**
+ * Where a recorded time falls among all times, as a whole number graph-rules.ts can order: its milliseconds since 1970.
+ * A time that doesn't read as one ranks below every time that does, so a plan whose last step has such a time is the
+ * one that moved last only when no plan's last step has a time that reads, and then the first of them.
+ */
+export function timeRank(at: string): number {
+  const time = Date.parse(at);
+  return Number.isSafeInteger(time) ? time : Number.MIN_SAFE_INTEGER;
+}
+
+/**
  * The plan the person is most likely looking at: the active one, else the one that moved last, else the first, as
- * graph-rules.ts's focusIndex proves it chooses from the record's plans.
+ * graph-rules.ts's focusIndex proves it chooses from the record's plans and the times of their last steps.
  */
 export function focusPlan(record: ProgressRecord): PlanProgress | undefined {
   const active = record.active;
   const index = focusIndex(active?.kind ?? "", active?.kind === "plan" ? active.slug : "", record.plans.map(plan => plan.slug),
-    record.plans.map(plan => plan.history.at(-1)?.at ?? ""), record.plans.map(plan => plan.history.length > 0));
+    record.plans.map(plan => timeRank(plan.history.at(-1)?.at ?? "")), record.plans.map(plan => plan.history.length > 0));
   return index < 0 ? undefined : record.plans[index];
 }
 
@@ -312,21 +322,25 @@ export function progressGroups(record: ProgressRecord, titles: BackendTitles = {
   const origin = history.flatMap((recorded, k) => isPlanStep(recorded.step) ? [k] : []);
   const steps = origin.map(k => history[k]!);
   const step = plan?.step;
-  const at = step === undefined ? -1 : milestoneOf(step);
+  const at = step === undefined ? -1 : milestoneOfStep(step);
   const review = plan?.tries.review ?? 0;
   const attack = plan?.tries.attack ?? 0;
-  // The record's reader keeps only whole counts, so a record with other tries was never read: it shows nothing.
-  if (!Number.isSafeInteger(at) || !Number.isSafeInteger(review) || !Number.isSafeInteger(attack)) return [];
   const safe = (value: number) => Number.isSafeInteger(value) ? value : 0;
-  const grouped = progressGroupsOf(
-    record.setup.map(setup => titleOf(titles, setup.backend)), record.setup.map(setup => setup.step), record.setup.map(setup => setup.backend),
-    quick !== undefined, quick === undefined ? "" : noteOf(quick.note, "Checking"), plan === undefined ? -1 : 0,
-    plan?.slug ?? "", step ?? "", at, step !== undefined && finishesMilestone(step),
-    review, attack,
-    steps.map(recorded => milestoneOf(recorded.step as PlanStep)), steps.map((recorded, k) => k === 0 || transitionRefusal(steps[k - 1]!.step, recorded.step) === ""),
-    steps.map(recorded => recorded.step === "plan.review"), steps.map(recorded => recorded.step === "prove.attack"), steps.map(recorded => recorded.step === "prove.repair"),
-    steps.map(recorded => safe(recorded.try ?? 1)), steps.map(recorded => recorded.step), steps.map(recorded => recorded.at), origin, [...options.expanded ?? []],
-  );
+  const titled = record.setup.map(setup => titleOf(titles, setup.backend));
+  const setupSteps = record.setup.map(setup => setup.step);
+  const backends = record.setup.map(setup => setup.backend);
+  const note = quick === undefined ? "" : noteOf(quick.note, "Checking");
+  // The record's reader keeps only whole counts. A plan whose tries aren't is drawn as no plan: the setup and the inline
+  // check stay, and no plan's groups.
+  const grouped = Number.isSafeInteger(review) && Number.isSafeInteger(attack)
+    ? progressGroupsOf(
+      titled, setupSteps, backends, quick !== undefined, note, plan === undefined ? -1 : 0,
+      plan?.slug ?? "", step ?? "", at, step !== undefined && finishesMilestone(step), review, attack,
+      steps.map(recorded => milestoneOf(recorded.step as PlanStep)), steps.map((recorded, k) => k === 0 || transitionRefusal(steps[k - 1]!.step, recorded.step) === ""),
+      steps.map(recorded => recorded.step === "plan.review"), steps.map(recorded => recorded.step === "prove.attack"), steps.map(recorded => recorded.step === "prove.repair"),
+      steps.map(recorded => safe(recorded.try ?? 1)), steps.map(recorded => recorded.step), steps.map(recorded => recorded.at), origin, [...options.expanded ?? []],
+    )
+    : progressGroupsOf(titled, setupSteps, backends, quick !== undefined, note, -1, "", "", -1, false, 0, 0, [], [], [], [], [], [], [], [], [], []);
   const recorded = (item: GroupItem) => item.kind === "setup"
     ? item.entries.map(place => { const setup = record.setup[place]!; return entry(setup.step, setup.at, setup.chat); })
     : item.kind === "quick" ? [entry(quick!.step, quick!.at, quick!.chat, quick!.note)] : item.entries.map(place => history[place]!);

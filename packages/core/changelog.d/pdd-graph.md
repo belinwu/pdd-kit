@@ -7,7 +7,7 @@
 
 ### Changed
 
-- The checklist shows each move back as a row under the step it left, with its time, and says how often a step was redone, how many tries a finished loop took and the repairs of the current round. The facts both views draw come from rules proven with LemmaScript.
+- The checklist shows each move back as a row under the step it left, with its time, and says how often a step was redone, and how many tries a finished loop took and how many repairs security testing made, both since the plan last went back into planning. The facts both views draw come from rules proven with LemmaScript.
   ([#684](https://github.com/githubnext/pdd-kit/pull/684))
 - The step under way is orange: 256-colour orange where the terminal has it, else yellow.
   ([#684](https://github.com/githubnext/pdd-kit/pull/684))
