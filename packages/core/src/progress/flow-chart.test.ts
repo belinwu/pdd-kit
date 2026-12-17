@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { spotChartFitsThree, spotCutFitsWidth, spotDoneMarkInAscii, spotEmptyChart, spotFoldLabel, spotHalfOfFive, spotJumpFromReviewersAnswersNo, spotJumpFromSecurityIsEdit, spotJumpTime, spotJumpWithoutTimeInAscii, spotMarkIsTheBoxs, spotNowMark, spotNowNameBold, spotOneBoxSameRows, spotPutAtEnd, spotPutOverIsLeftOut, spotQuestionInAngles, spotQuestionName, spotSelectedJump, spotSelectedName, spotStepInSquareBrackets, spotStoppedMarkInAscii, spotToDoMark, spotToDoNameDim, spotTwoBoxesInOrder } from "./flow-chart.ts";
+import { spotBoxRowIsARow, spotChartFitsThree, spotCutFitsWidth, spotDoneMarkInAscii, spotEmptyChart, spotFoldLabel, spotHalfOfFive, spotJumpFromReviewersAnswersNo, spotJumpFromSecurityIsEdit, spotJumpTime, spotJumpWithoutTimeInAscii, spotMarkIsTheBoxs, spotNowMark, spotNowNameBold, spotOneBoxSameRows, spotPutAtEnd, spotPutOverIsLeftOut, spotQuestionInAngles, spotQuestionName, spotSelectedJump, spotSelectedName, spotStepInSquareBrackets, spotStoppedMarkInAscii, spotToDoMark, spotToDoNameDim, spotTwoBoxesInOrder } from "./flow-chart.ts";
 
 test("spotCutFitsWidth", () => assert.equal(spotCutFitsWidth(), 5));
 test("spotPutOverIsLeftOut", () => assert.equal(spotPutOverIsLeftOut(), 1));
 test("spotPutAtEnd", () => assert.equal(spotPutAtEnd(), 8));
 test("spotHalfOfFive", () => assert.equal(spotHalfOfFive(), 2));
 test("spotOneBoxSameRows", () => assert.equal(spotOneBoxSameRows(), true));
+test("spotBoxRowIsARow", () => assert.equal(spotBoxRowIsARow(), true));
 test("spotTwoBoxesInOrder", () => assert.equal(spotTwoBoxesInOrder(), true));
 test("spotChartFitsThree", () => assert.equal(spotChartFitsThree(), 3));
 test("spotQuestionInAngles", () => assert.equal(spotQuestionInAngles(), "< "));
@@ -203,3 +204,9 @@ export function refuteEmptyChart(): number {
   return spotEmptyChart();
 }
 
+// pdd_refute: box_row_past_the_last_row
+//@ skip
+//@ ensures \result === false
+export function refuteBoxRowIsARow(): boolean {
+  return spotBoxRowIsARow();
+}

@@ -554,3 +554,10 @@ prove_correct spotEmptyChart by
     | (simp_all; done)
     | decide
     | (simp_all; decide)
+
+prove_correct spotBoxRowIsARow by
+  velvet_vcgen [spotBoxRowIsARow] with (expose_names; try finish)
+  all_goals first
+    | (simp_all; done)
+    | omega
+    | (simp_all; omega)

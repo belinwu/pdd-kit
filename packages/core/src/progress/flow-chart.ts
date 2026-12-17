@@ -1458,6 +1458,16 @@ export function spotOneBoxSameRows(): boolean {
   return chart.unicode.length === chart.ascii.length && chart.boxRows.length === 1;
 }
 
+// pdd_spot: A box's row is one of the chart's rows.
+//@ ensures \result === true
+export function spotBoxRowIsARow(): boolean {
+  const noItem = noPart();
+  const box: FlowBox = { milestone: 3, status: "to-do", item: 3, tries: "", redone: 0, repairs: 0, stop: "", stage: "", stageStatus: "to-do", folded: 0, foldItem: noItem };
+  const jumps: FlowJump[] = [];
+  const chart = flowChart([box], jumps, 40, noItem);
+  return chart.boxRows.length === 1 && chart.boxRows[0]! < chart.unicode.length;
+}
+
 // pdd_spot: In a chart of two boxes the first box's row comes before the second's.
 //@ ensures \result === true
 export function spotTwoBoxesInOrder(): boolean {
