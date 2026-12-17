@@ -25,6 +25,22 @@ theorem stepCount_cases (n : Nat) : (n ≥ 2 → Pure.stepCount n = n - 1) ∧ (
   unfold Pure.stepCount
   constructor <;> intro h <;> split_ifs <;> omega
 
+theorem hasMilestone_zero (stations : Array Station) (m : Int) : Pure.hasMilestone stations m 0 = false := by
+  rw [Pure.hasMilestone]; simp
+
+theorem hasMilestone_succ (stations : Array Station) (m : Int) (k : Nat) (hk : k < stations.size) :
+    Pure.hasMilestone stations m (k + 1) = (decide (stations[k]!.milestone = m) || Pure.hasMilestone stations m k) := by
+  rw [Pure.hasMilestone]
+  simp only [show ¬ (k + 1 ≤ 0 ∨ k + 1 > stations.size) by omega, ↓reduceIte, Nat.add_sub_cancel]
+  by_cases h : stations[k]!.milestone = m <;> simp [h]
+
+/-- The way out's line count, as arithmetic omega reads. -/
+theorem wayOut_cases (stations : Array Station) :
+    (Pure.hasMilestone stations 6 stations.size = true → Pure.wayOut stations = 1) ∧
+    (Pure.hasMilestone stations 6 stations.size = false → Pure.wayOut stations = 0) := by
+  unfold Pure.wayOut
+  constructor <;> intro h <;> simp [h]
+
 /-- A string none of whose characters could end a Mermaid label. -/
 def Clean (s : String) : Prop := ∀ c ∈ s.toList, Pure.isLabelSyntax (String.singleton c) = false
 

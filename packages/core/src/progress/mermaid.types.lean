@@ -96,4 +96,17 @@ def lineAt (lines : Array String) (i : Nat) : String :=
   else
     ""
 
+def hasMilestone (stations : Array Station) (m : Int) (n : Nat) : Bool :=
+  if n ≤ 0 ∨ n > stations.size then
+    false
+  else
+    (stations[n - 1]!).milestone = m ∨ hasMilestone stations m (n - 1)
+termination_by n
+
+def wayOut (stations : Array Station) : Nat :=
+  if hasMilestone stations 6 stations.size then
+    1
+  else
+    0
+
 end Pure

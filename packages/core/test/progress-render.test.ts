@@ -6,11 +6,13 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { applyClaim, emptyRecord, progressFile, type ProgressRecord } from "../src/progress/progress-record.ts";
+import { applyClaim, emptyRecord, progressFile, type HistoryEntry, type ProgressRecord } from "../src/progress/progress-record.ts";
 import { focusPlan, progressBar, progressChecklist, progressGroups, progressLine, progressNowNext, progressPercent, progressTitle, terminalStyle, timeRank, type Tone } from "../src/progress/render.ts";
 import { graphDrawings, graphPanelRows, panelRows, progressDisplay, progressViewAt } from "../src/progress/view.ts";
 import { eventually } from "./support/eventually.ts";
 import { mermaidGraph, progressGraph } from "../src/progress/graph.ts";
+import type { PlanStep } from "../src/progress/progress-rules.ts";
+import { transitionRefusal } from "../src/progress/step-rules.ts";
 
 const at = "2026-12-11T10:00:00.000Z";
 const planAt = (slug: string, step: NonNullable<ProgressRecord["plans"][number]["step"]>, extra: Partial<ProgressRecord["plans"][number]> = {}): ProgressRecord => ({
@@ -560,6 +562,90 @@ test("the chart and the checklist draw the same plan: a quick entry with no inli
   const uncounted: ProgressRecord = { version: 1, setup, active: { kind: "plan", slug: "refunds" }, plans: [{ ...plan, tries: { review: Number.NaN, attack: 0 } }] };
   assert.deepEqual(progressGroups(uncounted).map(group => group.label), ["Set up"], "a plan whose tries aren't whole counts draws no plan, and the setup stays");
   assert.equal(mermaidGraph(uncounted), undefined, "and no chart, rather than one with no stations");
+});
+
+test("a finished loop counts its tries since the plan last went back into planning: after approval, or from proving, and never on a refused move", () => {
+  const time = (minute: number) => new Date(Date.UTC(2026, 11, 16, 9, minute)).toISOString();
+  const plan = (step: PlanStep, names: string[]): ProgressRecord => {
+    const history: HistoryEntry[] = names.map((name, k) => {
+      const [recorded, tried] = name.split("#");
+      return { step: recorded as PlanStep, at: time(k), ...tried === undefined ? {} : { try: Number(tried) } };
+    });
+    return { version: 1, setup: [], active: { kind: "plan", slug: "refunds" }, plans: [{ slug: "refunds", step, tries: { review: 0, attack: 0 }, backends: [], history }] };
+  };
+  const triesOf = (record: ProgressRecord, milestone: number) => progressGroups(record).flatMap(group => group.items).find(item => item.milestone === milestone)!;
+  const reviewed = ["plan.intent", "plan.backend", "plan.spec", "plan.check", "plan.review#1", "plan.spec", "plan.review#2", "plan.write", "plan.ready", "approved"];
+  assert.equal(triesOf(plan("plan.write", [...reviewed, "plan.spec", "plan.review#1", "plan.write"]), 2).tries, undefined, "approved, then back to the contracts and one clean review");
+  assert.equal(triesOf(plan("plan.write", [...reviewed, "plan.spec", "plan.write"]), 2).tries, undefined, "approved, then back to the contracts with no review yet");
+  assert.equal(triesOf(plan("prove.attack", [...reviewed, "prove.implement", "prove.attack#1"]), 2).tries, "2 tries", "approved, then on into proving");
+  const refused = plan("proved", ["plan.spec", "plan.review#1", "plan.review#2", "plan.write", "plan.ready", "approved", "prove.implement", "prove.attack#1", "prove.repair", "prove.attack#2", "approved", "prove.implement", "proved"]);
+  assert.equal(transitionRefusal("prove.attack", "approved") !== "", true, "the rules refuse prove.attack → approved");
+  assert.equal(triesOf(refused, 2).tries, "2 tries", "a refused move back to approval starts no review round");
+  assert.equal(triesOf(refused, 6).tries, "2 tries", "nor a security round");
+  assert.equal(triesOf(refused, 6).repairs, 1, "and keeps the round's repair");
+});
+
+test("show --format mermaid draws every move back, the folded ones too: five moves back from the reviewers make five edges", () => {
+  const time = (hm: string) => `2026-12-16T${hm}:00.000Z`;
+  const history: HistoryEntry[] = [{ step: "plan.intent", at: time("09:00") }, { step: "plan.backend", at: time("09:01") }];
+  for (let n = 0; n < 5; n++) history.push({ step: "plan.spec", at: time(`1${n}:00`) }, { step: "plan.review", at: time(`1${n}:30`), try: n + 1 });
+  history.push({ step: "plan.spec", at: time("15:00") });
+  const record: ProgressRecord = { version: 1, setup: [], active: { kind: "plan", slug: "refunds" }, plans: [{ slug: "refunds", step: "plan.spec", tries: { review: 5, attack: 0 }, backends: [], history }] };
+  const edges = (mermaidGraph(record) ?? "").split("\n").filter(line => line.includes("==>"));
+  assert.deepEqual(edges, [
+    "  m2 ==>|\"no · ↩ 11:00\"| m1",
+    "  m2 ==>|\"no · ↩ 12:00\"| m1",
+    "  m2 ==>|\"no · ↩ 13:00\"| m1",
+    "  m2 ==>|\"no · ↩ 14:00\"| m1",
+    "  m2 ==>|\"no · ↩ 15:00\"| m1",
+  ]);
+  assert.equal(progressGroups(record)[0]!.items.filter(item => item.jump !== undefined).length, 3, "the checklist still folds the two oldest");
+});
+
+test("show --format mermaid draws all five moves back from shipping to the contracts, the two the checklist folds included", () => {
+  const history: HistoryEntry[] = [{ step: "plan.spec", at: "2026-12-15T13:00:00.000Z" }];
+  for (let n = 0; n < 5; n++) {
+    for (const step of ["plan.ready", "approved", "prove.implement", "proved", "ship.build"] as const) history.push({ step, at: `2026-12-15T13:${n}${history.length % 10}:00.000Z` });
+    history.push({ step: "plan.spec", at: `2026-12-15T14:0${n}:00.000Z` });
+  }
+  const record: ProgressRecord = { version: 1, setup: [], active: { kind: "plan", slug: "refunds" }, plans: [{ slug: "refunds", step: "plan.spec", tries: { review: 0, attack: 0 }, backends: [], history }] };
+  const edges = (mermaidGraph(record) ?? "").split("\n").filter(line => line.includes("==>"));
+  assert.deepEqual(edges, [0, 1, 2, 3, 4].map(n => `  m7 ==>|"edit · ↩ 14:0${n}"| m1`));
+});
+
+test("an item opens the recorded steps it names at their places in the whole history, a quick entry between them included, with their chats", () => {
+  const time = (hm: string) => `2026-12-16T${hm}:00.000Z`;
+  const chat = { marker: "pk1", at: time("12:00"), sessions: [{ agent: "pi" as const, session: "s1" }] };
+  const history: HistoryEntry[] = [
+    { step: "plan.intent", at: time("09:00") }, { step: "plan.spec", at: time("09:10") }, { step: "plan.review", at: time("09:20"), try: 1 },
+    { step: "quick.checking", at: time("09:25") }, { step: "plan.spec", at: time("09:30"), chat }, { step: "plan.check", at: time("09:40") },
+  ];
+  const record: ProgressRecord = { version: 1, setup: [], active: { kind: "plan", slug: "refunds" }, plans: [{ slug: "refunds", step: "plan.check", tries: { review: 1, attack: 0 }, backends: [], history }] };
+  const items = progressGroups(record)[0]!.items;
+  const move = items.find(item => item.jump !== undefined)!;
+  assert.deepEqual(move.entries, [history[4]], "the move back opens plan.spec, the step it moved to, with its chat");
+  assert.deepEqual(items.find(item => item.milestone === 1)!.entries, [history[1], history[4], history[5]]);
+  assert.deepEqual(items.find(item => item.milestone === 2)!.entries, [history[2]]);
+});
+
+test("a plan graph-rules.ts can't read whole is drawn as no plan: an unsafe recorded try or a recorded time with a lone surrogate", () => {
+  const time = (hm: string) => `2026-12-16T${hm}:00.000Z`;
+  const setup = [{ backend: "verus", step: "setup.ready" as const, at: time("09:00") }];
+  const plan = (history: HistoryEntry[]) => ({ slug: "refunds", step: "plan.review" as const, tries: { review: 1, attack: 0 }, backends: [], history });
+  const record = (history: HistoryEntry[]): ProgressRecord => ({ version: 1, setup, active: { kind: "plan", slug: "refunds" }, plans: [plan(history)] });
+  const good: HistoryEntry[] = [{ step: "plan.spec", at: time("10:00") }, { step: "plan.review", at: time("10:30"), try: 1 }];
+  assert.deepEqual(progressGroups(record(good)).map(group => group.label), ["Set up", "Plan", "Prove", "Ship"]);
+  for (const bad of [
+    [{ step: "plan.spec" as const, at: time("10:00") }, { step: "plan.review" as const, at: time("10:30"), try: 1.5 }],
+    [{ step: "plan.spec" as const, at: time("10:00") }, { step: "plan.review" as const, at: time("10:30"), try: Number.NaN }],
+    [{ step: "plan.spec" as const, at: "2026-12-16T10:00:00.000Z\uD800" }, { step: "plan.review" as const, at: time("10:30"), try: 1 }],
+    [{ step: "plan.spec" as const, at: "\uDC00" }, { step: "plan.review" as const, at: time("10:30"), try: 1 }],
+  ]) {
+    assert.deepEqual(progressGroups(record(bad)).map(group => group.label), ["Set up"], JSON.stringify(bad));
+    assert.equal(mermaidGraph(record(bad)), undefined, JSON.stringify(bad));
+  }
+  const titled = progressGroups(record(good), { verus: "Ver\uD800us" });
+  assert.equal(titled[0]!.items[0]!.label, "Ver\uFFFDus", "a backend's title shows a lone half as U+FFFD");
 });
 
 test("the plan that moved last is chosen by the times of the plans' last steps, and a time that doesn't read ranks below every time that does", () => {

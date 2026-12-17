@@ -89,6 +89,20 @@ prove_correct stepCount by
 prove_correct lineAt by
   velvet_vcgen [lineAt] with finish
 
+prove_correct hasMilestone by
+  velvet_vcgen [hasMilestone] with finish
+
+prove_correct wayOut by
+  velvet_vcgen [wayOut] with finish
+
+open Mermaid in
+prove_correct drawsSecurity by
+  velvet_vcgen [drawsSecurity] with (expose_names; try finish)
+  all_goals first
+    | exact (hasMilestone_zero stations 6).symm
+    | (rw [hasMilestone_succ stations 6 i h_loop]; simp_all)
+
+set_option maxHeartbeats 1600000 in
 open Mermaid in
 prove_correct mermaidChart by
   velvet_vcgen [mermaidChart] with (expose_names)
@@ -104,13 +118,20 @@ prove_correct mermaidChart by
   all_goals (try intro k hk)
   all_goals (try intro hk)
   all_goals (have hsc := stepCount_cases stations.size)
+  all_goals (obtain ⟨hw1, hw0⟩ := wayOut_cases stations
+             by_cases hsec : Pure.hasMilestone stations 6 stations.size = true
+             all_goals first
+               | have hw := hw1 hsec
+               | have hw := hw0 (by simpa using hsec))
   all_goals (try simp only [Array.size_push] at *)
   all_goals (try simp (disch := ((try simp only [Array.size_push]); omega)) only [push_get_lt, push_get_at])
   all_goals first
     | omega
     | assumption
+    | contradiction
     | rfl
     | (simp; done)
+    | (exact invariant_10 (by omega))
     | (exact invariant_4.2.2 k (by omega))
     | (exact invariant_8.2 k (by omega))
     | (exact invariant_9.2 hk)
@@ -189,14 +210,14 @@ prove_correct spotTwoStations by
     have h2 := ensures_2 (by simp)
     have h3 := ensures_3 (by simp)
     have h4 := (ensures_4 0 (by simp)).2
-    have h6 := ensures_6 (by simp)
     have h7 := ensures_7 (by simp) 0 (by simp)
-    simp only [List.size_toArray, List.length_cons, List.length_nil, Pure.stepCount] at h2 h4 h6 h7
-    simp +decide only [↓reduceIte] at h2 h6 h7
+    have hw : Pure.wayOut #[{ milestone := 0, status := "done", tries := "", redone := 0 }, { milestone := 1, status := "now", tries := "", redone := 1 }] = 0 := by simp +decide [Pure.wayOut, Pure.hasMilestone]
+    rw [hw] at h2 h7
+    simp +decide only [List.size_toArray, List.length_cons, List.length_nil, Pure.stepCount] at h2 h4 h7
+    simp +decide only [↓reduceIte] at h2 h7
     first
       | omega
       | exact h3
-      | exact h6
       | (rw [h4]; simp only [List.getElem!_toArray, List.getElem!_cons_zero, List.getElem!_cons_succ]; chart_eval)
       | (rw [← Mermaid.lineAt_lt (by omega), h7]; simp only [List.getElem!_toArray, List.getElem!_cons_zero]; chart_eval))
 
@@ -205,11 +226,29 @@ prove_correct spotOneStation by
   all_goals (
     have h2 := ensures_2 (by simp)
     have h5 := (ensures_5 (by simp)).2
-    simp only [List.size_toArray, List.length_cons, List.length_nil, Pure.stepCount] at h2
+    have hw : Pure.wayOut #[{ milestone := 0, status := "now", tries := "", redone := 0 }] = 0 := by simp +decide [Pure.wayOut, Pure.hasMilestone]
+    rw [hw] at h2
+    simp +decide only [List.size_toArray, List.length_cons, List.length_nil, Pure.stepCount] at h2
     simp +decide only [↓reduceIte] at h2
     first
       | omega
       | (rw [h5]; simp only [List.getElem!_toArray, List.getElem!_cons_zero]; chart_eval))
+
+prove_correct spotSecurityWayOut by
+  velvet_vcgen [spotSecurityWayOut] with (expose_names)
+  all_goals (
+    have hw : Pure.wayOut #[{ milestone := 5, status := "done", tries := "", redone := 0 }, { milestone := 6, status := "now", tries := "", redone := 0 }] = 1 := by
+      simp +decide [Pure.wayOut, Pure.hasMilestone]
+    have h2 := ensures_2 (by simp)
+    have h4 := (ensures_4 0 (by simp)).2
+    have h6 := ensures_6 (by simp) hw
+    rw [hw] at h2
+    simp +decide only [List.size_toArray, List.length_cons, List.length_nil, Pure.stepCount] at h2 h4 h6
+    simp +decide only [↓reduceIte] at h2 h6
+    first
+      | omega
+      | exact h6
+      | (rw [h4]; simp only [List.getElem!_toArray, List.getElem!_cons_zero, List.getElem!_cons_succ]; chart_eval))
 
 prove_correct spotNoStations by
   velvet_vcgen [spotNoStations] with (expose_names)
