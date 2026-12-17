@@ -1,5 +1,6 @@
 import type { Drawing } from "./graph-view.ts";
 import { fitColumns } from "./columns.ts";
+import { compactRows } from "./compact-drawing.ts";
 import { flowRows } from "./flow.ts";
 import { metroRows } from "./metro.ts";
 import { milestones } from "./progress-rules.ts";
@@ -14,8 +15,8 @@ const paintSpans = (spans: readonly Span[], style: RenderStyle) => spans.map(spa
 
 /**
  * The progress as a graph, printed: the checklist's heading, Now and Next and Set up, then the plan drawn as `drawing`,
- * then the note that the record is what pdd-kit noted on this machine. Nothing is selected, and no line is wider than
- * `width`.
+ * then the note that the record is what pdd-kit noted on this machine, the compact line's too, since a printed graph has
+ * no height to fit. Nothing is selected, and no line is wider than `width`.
  */
 export function progressGraph(record: ProgressRecord, titles: BackendTitles = {}, options: { width?: number; style?: RenderStyle; drawing?: Drawing } = {}): string[] {
   const style = options.style ?? {};
@@ -24,7 +25,7 @@ export function progressGraph(record: ProgressRecord, titles: BackendTitles = {}
   const planGroups = groups.filter(group => group.label === "Plan" || group.label === "Prove" || group.label === "Ship");
   const { now, next, tone } = progressNowNext(record, titles);
   const top = checklistRows({ ...checklistHeading(record) === undefined ? {} : { heading: checklistHeading(record)! }, now, ...tone === undefined ? {} : { nowTone: tone }, ...next === undefined ? {} : { next }, groups: groups.filter(group => !planGroups.includes(group)) }, style);
-  const drawn = planGroups.length === 0 ? [] : (options.drawing === "flow" ? flowRows : metroRows)({ groups: planGroups }, width, style).map(row => paintSpans(row, style));
+  const drawn = planGroups.length === 0 ? [] : (options.drawing === "flow" ? flowRows : options.drawing === "compact" ? compactRows : metroRows)({ groups: planGroups }, width, style).map(row => paintSpans(row, style));
   const note = groups.length === 0 ? [] : layoutRows([{ kind: "note", left: [{ text: recordFootnote, tone: "muted" }] }], style, width);
   const topLines = layoutRows(top, style, width);
   const lines = [...topLines, ...topLines.length > 0 && drawn.length > 0 ? [""] : [], ...drawn, ...note.length > 0 && (drawn.length > 0 || topLines.length > 0) ? [""] : [], ...note];
