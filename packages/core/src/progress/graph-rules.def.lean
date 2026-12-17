@@ -153,122 +153,595 @@ method lastTry (flags : Array Bool) (tries : Array Int) returns (res : Int)
       k := k + 1
     return last
 
+method setCount (flags : Array Bool) (n : Nat) returns (res : Int)
+  do
+    return Pure.setCount flags n
+
+method atMilestone (ms : Array Int) (m : Int) (n : Nat) returns (res : Int)
+  do
+    return Pure.atMilestone ms m n
+
+method shownTries (index : Int) (status : MilestoneStatus) (reviews : Array Bool) (attacks : Array Bool) (tries : Array Int) returns (res : Int)
+  do
+    return Pure.shownTries index status reviews attacks tries
+
+method triesWords (index : Int) (status : MilestoneStatus) (step : String) (reviewTries : Int) (attackTries : Int) (reviews : Array Bool) (attacks : Array Bool) (tries : Array Int) returns (res : String)
+  do
+    return Pure.triesWords index status step reviewTries attackTries reviews attacks tries
+
+method foldKey (slug : String) (m : Int) returns (res : String)
+  ensures ensures_1: (res = Pure.foldKey slug m : Prop)
+  do
+    return Pure.foldKey slug m
+
+method moveWords (steps : Array String) (ats : Array String) (k : Int) returns (res : String)
+  ensures ensures_1: (res = Pure.moveWords steps ats k : Prop)
+  do
+    return Pure.moveWords steps ats k
+
+method sameMovesBefore (ms : Array Int) (legal : Array Bool) (steps : Array String) (ats : Array String) (m : Int) (k : Int) (n : Nat) returns (res : Int)
+  do
+    return Pure.sameMovesBefore ms legal steps ats m k n
+
+method movesOutOf (ms : Array Int) (legal : Array Bool) (m : Int) (n : Nat) returns (res : Nat)
+  do
+    return Pure.movesOutOf ms legal m n
+
+method shownMoves (ms : Array Int) (legal : Array Bool) (m : Int) («open» : Bool) returns (res : Nat)
+  do
+    return Pure.shownMoves ms legal m «open»
+
+method foldedMoves (ms : Array Int) (legal : Array Bool) (m : Int) returns (res : Int)
+  do
+    return Pure.foldedMoves ms legal m
+
+method itemCount (ms : Array Int) (legal : Array Bool) (slug : String) (expanded : Array String) (m : Int) returns (res : Nat)
+  do
+    return Pure.itemCount ms legal slug expanded m
+
+method itemAt (items : Array GroupItem) (i : Int) returns (res : GroupItem)
+  do
+    return Pure.itemAt items i
+
+method isMilestoneItem (item : GroupItem) (slug : String) (index : Int) (step : String) («at» : Int) (finished : Bool) (reviewTries : Int) (attackTries : Int) (ms : Array Int) (legal : Array Bool) (reviews : Array Bool) (attacks : Array Bool) (repairs : Array Bool) (tries : Array Int) returns (res : Bool)
+  do
+    return Pure.isMilestoneItem item slug index step «at» finished reviewTries attackTries ms legal reviews attacks repairs tries
+
+method isFoldItem (item : GroupItem) (slug : String) (m : Int) («open» : Bool) (folded : Int) returns (res : Bool)
+  do
+    return Pure.isFoldItem item slug m «open» folded
+
+method isMoveItem (item : GroupItem) (slug : String) (m : Int) (k : Nat) (ms : Array Int) (legal : Array Bool) (steps : Array String) (ats : Array String) (origin : Array Int) returns (res : Bool)
+  do
+    return Pure.isMoveItem item slug m k ms legal steps ats origin
+
+method milestoneEntries (ms : Array Int) (origin : Array Int) (index : Int) returns (res : Array Int)
+  requires require_1: (origin.size = ms.size : Prop)
+  ensures ensures_1: (res.size = Pure.atMilestone ms index ms.size : Prop)
+  ensures ensures_2: (∀ k : Nat, k < ms.size → ms[k]! = index → Pure.holdsNumber res (Pure.atMilestone ms index k) origin k : Prop)
+  do
+    let mut out : Array Int := #[]
+    let mut k : Nat := 0
+    while k < ms.size
+      invariant invariant_1: (k ≤ ms.size : Prop)
+      invariant invariant_2: (out.size = Pure.atMilestone ms index k : Prop)
+      invariant invariant_3: (∀ j : Nat, j < k → ms[j]! = index → Pure.holdsNumber out (Pure.atMilestone ms index j) origin j : Prop)
+      decreasing ms.size - k
+    do
+      if ms[k]! = index && k < origin.size then
+        out := Array.push out origin[k]!
+      k := k + 1
+    return out
+
+method setTotal (flags : Array Bool) returns (res : Int)
+  ensures ensures_1: (res = Pure.setCount flags flags.size : Prop)
+  do
+    let mut count : Int := 0
+    let mut k : Nat := 0
+    while k < flags.size
+      invariant invariant_1: (k ≤ flags.size : Prop)
+      invariant invariant_2: (count = Pure.setCount flags k : Prop)
+      decreasing flags.size - k
+    do
+      if flags[k]! then
+        count := count + 1
+      k := k + 1
+    return count
+
+method milestoneItem (slug : String) (index : Int) (step : String) («at» : Int) (finished : Bool) (reviewTries : Int) (attackTries : Int) (ms : Array Int) (legal : Array Bool) (reviews : Array Bool) (attacks : Array Bool) (repairs : Array Bool) (tries : Array Int) (origin : Array Int) returns (res : GroupItem)
+  requires require_1: (legal.size = ms.size : Prop)
+  requires require_2: (reviews.size = ms.size : Prop)
+  requires require_3: (attacks.size = ms.size : Prop)
+  requires require_4: (repairs.size = ms.size : Prop)
+  requires require_5: (tries.size = ms.size : Prop)
+  requires require_6: (origin.size = ms.size : Prop)
+  ensures ensures_1: (Pure.isMilestoneItem res slug index step «at» finished reviewTries attackTries ms legal reviews attacks repairs tries : Prop)
+  ensures ensures_2: (∀ k : Nat, k < ms.size → ms[k]! = index → Pure.holdsEntry res (Pure.atMilestone ms index k) origin k : Prop)
+  do
+    let _t1 ← milestoneStatus index «at» finished (step = "blocked" || step = "failed")
+    let status := _t1
+    let _t2 ← lastTry (if index = 2 then reviews else attacks) tries
+    let last := _t2
+    let _t3 ← setTotal (if index = 2 then reviews else attacks)
+    let runs := _t3
+    let taken := if (index = 2 || index = 6) && status = MilestoneStatus.done && (last > 1 || runs > 1) then last else 0
+    let words := if status = MilestoneStatus.now && step = "plan.review" then "try " ++ toString reviewTries ++ " of 5" else if status = MilestoneStatus.now && step = "prove.attack" then "try " ++ toString attackTries ++ " of 10" else if taken > 0 then toString taken ++ (if taken = 1 then " try" else " tries") else ""
+    let _t4 ← repairCount ms repairs
+    let round := _t4
+    let _t5 ← milestoneEntries ms origin index
+    let mut entries : Array Int := _t5
+    let _t6 ← redoneCount ms legal index
+    return { kind := ItemKind.milestone, status := status, label := milestoneLabel index, tries := words, key := if entries.size > 0 then "plan:" ++ slug ++ ":" ++ toString index else "", entries := entries, milestone := index, redone := _t6, repairs := if index = 6 && status ≠ MilestoneStatus.«to-do» then round else 0, «from» := -1, «to» := -1, «at» := "", folded := 0, stop := if status = MilestoneStatus.stopped && (step = "blocked" || step = "failed") then step else "", entry := -1 }
+
+method sameMoves (ms : Array Int) (legal : Array Bool) (steps : Array String) (ats : Array String) (m : Int) (k : Nat) returns (res : Int)
+  requires require_1: (k ≤ ms.size : Prop)
+  ensures ensures_1: (res = Pure.sameMovesBefore ms legal steps ats m k k : Prop)
+  do
+    let mut count : Int := 0
+    let mut n : Nat := 0
+    while n < k && n < ms.size
+      invariant invariant_1: (n ≤ k : Prop)
+      invariant invariant_2: (n ≤ ms.size : Prop)
+      invariant invariant_3: (count = Pure.sameMovesBefore ms legal steps ats m k n : Prop)
+      decreasing ms.size - n
+    do
+      let mut _branch0 : Bool := n ≥ 1 && n < legal.size && legal[n]! && ms[n]! < ms[n - 1]! && ms[n - 1]! = m
+      if _branch0 then
+        let _t7 ← moveWords steps ats n
+        let _t8 ← moveWords steps ats k
+        _branch0 := _t7 = _t8
+      if _branch0 then
+        count := count + 1
+      n := n + 1
+    return count
+
+method moveItems (slug : String) (m : Int) («open» : Bool) (ms : Array Int) (legal : Array Bool) (steps : Array String) (ats : Array String) (origin : Array Int) returns (res : Array GroupItem)
+  requires require_1: (legal.size = ms.size : Prop)
+  requires require_2: (steps.size = ms.size : Prop)
+  requires require_3: (ats.size = ms.size : Prop)
+  requires require_4: (origin.size = ms.size : Prop)
+  ensures ensures_1: (res.size = (if Pure.foldedMoves ms legal m > 0 then 1 else 0) + Pure.shownMoves ms legal m «open» : Prop)
+  ensures ensures_2: (Pure.foldedMoves ms legal m > 0 → Pure.isFoldItem (Pure.itemAt res 0) slug m «open» (Pure.foldedMoves ms legal m) : Prop)
+  ensures ensures_3: (∀ k : Nat, k ≥ 1 → k < ms.size → Pure.isJump ms legal k → ms[k - 1]! = m → Pure.jumpsOutOf ms legal m k < Pure.foldedMoves ms legal m → Pure.holdsEntry (Pure.itemAt res 0) (Pure.jumpsOutOf ms legal m k) origin k : Prop)
+  ensures ensures_4: (∀ k : Nat, k ≥ 1 → k < ms.size → Pure.isJump ms legal k → ms[k - 1]! = m → «open» ∨ Pure.jumpsOutOf ms legal m k ≥ Pure.foldedMoves ms legal m → Pure.isMoveItem (Pure.itemAt res ((if Pure.foldedMoves ms legal m > 0 then 1 else 0) + Pure.jumpsOutOf ms legal m k - (if «open» then 0 else Pure.foldedMoves ms legal m))) slug m k ms legal steps ats origin : Prop)
+  do
+    let _t9 ← foldStart ms legal m
+    let start := _t9
+    let mut older : Array Int := #[]
+    let mut k : Nat := 0
+    while k < ms.size
+      invariant invariant_1: (k ≤ ms.size : Prop)
+      invariant invariant_2: (older.size = (if Pure.jumpsOutOf ms legal m k < Pure.foldedMoves ms legal m then Pure.jumpsOutOf ms legal m k else Pure.foldedMoves ms legal m) : Prop)
+      invariant invariant_3: (∀ i : Nat, i < k → i ≥ 1 → i < ms.size → Pure.isJump ms legal i → ms[i - 1]! = m → Pure.jumpsOutOf ms legal m i < Pure.foldedMoves ms legal m → Pure.holdsNumber older (Pure.jumpsOutOf ms legal m i) origin i : Prop)
+      decreasing ms.size - k
+    do
+      if k ≥ 1 && k < origin.size && legal[k]! && ms[k]! < ms[k - 1]! && ms[k - 1]! = m && k < start then
+        older := Array.push older origin[k]!
+      k := k + 1
+    let mut out : Array GroupItem := #[]
+    if older.size > 0 then
+      let label := if «open» then if older.size = 1 then "fold the earlier move back" else "fold the " ++ toString older.size ++ " earlier moves back" else toString older.size ++ " earlier move" ++ (if older.size = 1 then "" else "s") ++ " back"
+      let _t10 ← foldKey slug m
+      out := Array.push out { kind := ItemKind.fold, status := MilestoneStatus.done, label := label, tries := "", key := _t10, entries := older, milestone := -1, redone := 0, repairs := 0, «from» := -1, «to» := -1, «at» := "", folded := older.size, stop := "", entry := -1 }
+    let mut j : Nat := 0
+    while j < ms.size
+      invariant invariant_4: (j ≤ ms.size : Prop)
+      invariant invariant_5: (out.size = (if Pure.foldedMoves ms legal m > 0 then 1 else 0) + (if «open» then Pure.jumpsOutOf ms legal m j else if Pure.jumpsOutOf ms legal m j < Pure.foldedMoves ms legal m then 0 else Pure.jumpsOutOf ms legal m j - Pure.foldedMoves ms legal m) : Prop)
+      invariant invariant_6: (Pure.foldedMoves ms legal m > 0 → Pure.isFoldItem (Pure.itemAt out 0) slug m «open» (Pure.foldedMoves ms legal m) : Prop)
+      invariant invariant_7: (∀ k' : Nat, k' ≥ 1 → k' < ms.size → Pure.isJump ms legal k' → ms[k' - 1]! = m → Pure.jumpsOutOf ms legal m k' < Pure.foldedMoves ms legal m → Pure.holdsEntry (Pure.itemAt out 0) (Pure.jumpsOutOf ms legal m k') origin k' : Prop)
+      invariant invariant_8: (∀ k' : Nat, k' < j → k' ≥ 1 → k' < ms.size → Pure.isJump ms legal k' → ms[k' - 1]! = m → «open» ∨ Pure.jumpsOutOf ms legal m k' ≥ Pure.foldedMoves ms legal m → Pure.isMoveItem (Pure.itemAt out ((if Pure.foldedMoves ms legal m > 0 then 1 else 0) + Pure.jumpsOutOf ms legal m k' - (if «open» then 0 else Pure.foldedMoves ms legal m))) slug m k' ms legal steps ats origin : Prop)
+      decreasing ms.size - j
+    do
+      if j ≥ 1 && j < origin.size && j < ats.size && legal[j]! && ms[j]! < ms[j - 1]! && ms[j - 1]! = m && («open» || j ≥ start) then
+        let _t11 ← moveWords steps ats j
+        let _t12 ← sameMoves ms legal steps ats m j
+        out := Array.push out { kind := ItemKind.move, status := MilestoneStatus.done, label := "back to the " ++ milestoneShortName ms[j]!, tries := "", key := "jump:plan:" ++ slug ++ ":" ++ toString m ++ ":" ++ _t11 ++ "#" ++ toString _t12, entries := #[origin[j]!], milestone := -1, redone := 0, repairs := 0, «from» := m, «to» := ms[j]!, «at» := ats[j]!, folded := 0, stop := "", entry := j }
+      j := j + 1
+    return out
+
+method itemsBetween (ms : Array Int) (legal : Array Bool) (slug : String) (expanded : Array String) («from» : Nat) («to» : Nat) returns (res : Nat)
+  do
+    return Pure.itemsBetween ms legal slug expanded «from» «to»
+
+method holdsEntry (item : GroupItem) (place : Int) (origin : Array Int) (k : Int) returns (res : Bool)
+  do
+    return Pure.holdsEntry item place origin k
+
+method holdsNumber (xs : Array Int) (place : Int) (origin : Array Int) (k : Int) returns (res : Bool)
+  do
+    return Pure.holdsNumber xs place origin k
+
+method isSetupItem (item : GroupItem) (title : String) (step : String) (backend : String) (place : Int) returns (res : Bool)
+  do
+    return Pure.isSetupItem item title step backend place
+
+method isQuickItem (item : GroupItem) (label : String) returns (res : Bool)
+  do
+    return Pure.isQuickItem item label
+
+method isMoveKind (item : GroupItem) returns (res : Bool)
+  ensures ensures_1: (res = Pure.isMoveKind item : Prop)
+  do
+    return Pure.isMoveKind item
+
+method stepsFrom (items : Array GroupItem) (first : Nat) (n : Nat) returns (res : Int)
+  do
+    return Pure.stepsFrom items first n
+
+method statusFrom (items : Array GroupItem) (status : MilestoneStatus) (first : Nat) (n : Nat) returns (res : Int)
+  do
+    return Pure.statusFrom items status first n
+
+method groupStatus (items : Array GroupItem) (first : Nat) (n : Nat) returns (res : MilestoneStatus)
+  do
+    return Pure.groupStatus items first n
+
+method groupAt (groups : Array ItemGroup) (g : Nat) returns (res : ItemGroup)
+  do
+    return Pure.groupAt groups g
+
+method setupItem (title : String) (step : String) (backend : String) (place : Int) returns (res : GroupItem)
+  ensures ensures_1: (Pure.isSetupItem res title step backend place : Prop)
+  do
+    return Pure.setupItem title step backend place
+
+method quickItem (label : String) returns (res : GroupItem)
+  ensures ensures_1: (Pure.isQuickItem res label : Prop)
+  do
+    return Pure.quickItem label
+
+method groupOf (label : String) (part : Array GroupItem) (first : Int) (counted : Bool) returns (res : ItemGroup)
+  ensures ensures_1: (res.label = label : Prop)
+  ensures ensures_2: (res.counted = counted : Prop)
+  ensures ensures_3: (res.first = first : Prop)
+  ensures ensures_4: (res.count = part.size : Prop)
+  ensures ensures_5: (res.status = Pure.groupStatus part 0 part.size : Prop)
+  ensures ensures_6: (res.done = Pure.statusFrom part MilestoneStatus.done 0 part.size : Prop)
+  ensures ensures_7: (res.total = Pure.stepsFrom part 0 part.size : Prop)
+  do
+    let mut steps : Int := 0
+    let mut done : Int := 0
+    let mut stopped : Int := 0
+    let mut todo : Int := 0
+    let mut n : Nat := 0
+    while n < part.size
+      invariant invariant_1: (n ≤ part.size : Prop)
+      invariant invariant_2: (steps = Pure.stepsFrom part 0 n : Prop)
+      invariant invariant_3: (done = Pure.statusFrom part MilestoneStatus.done 0 n : Prop)
+      invariant invariant_4: (stopped = Pure.statusFrom part MilestoneStatus.stopped 0 n : Prop)
+      invariant invariant_5: (todo = Pure.statusFrom part MilestoneStatus.«to-do» 0 n : Prop)
+      decreasing part.size - n
+    do
+      let item := part[n]!
+      let _t13 ← isMoveKind item
+      if !(_t13) then
+        steps := steps + 1
+        if item.status = MilestoneStatus.done then
+          done := done + 1
+        if item.status = MilestoneStatus.stopped then
+          stopped := stopped + 1
+        if item.status = MilestoneStatus.«to-do» then
+          todo := todo + 1
+      n := n + 1
+    let status := if stopped > 0 then MilestoneStatus.stopped else if done = steps then MilestoneStatus.done else if todo = steps then MilestoneStatus.«to-do» else MilestoneStatus.now
+    return { label := label, status := status, counted := counted, done := done, total := steps, first := first, count := part.size }
+
+method focusIndex (activeKind : String) (activeSlug : String) (slugs : Array String) (lastAts : Array String) (moved : Array Bool) returns (res : Int)
+  requires require_1: (lastAts.size = slugs.size : Prop)
+  requires require_2: (moved.size = slugs.size : Prop)
+  ensures ensures_1: (-1 ≤ res : Prop)
+  ensures ensures_2: (res < slugs.size : Prop)
+  ensures ensures_3: (activeKind = "plan" → if res = -1 then ∀ j : Nat, j < slugs.size → slugs[j]! ≠ activeSlug else slugs[res.toNat]! = activeSlug ∧ (∀ j : Nat, j < res → slugs[j]! ≠ activeSlug) : Prop)
+  ensures ensures_4: (activeKind ≠ "plan" → (res = -1 ↔ slugs.size = 0) : Prop)
+  ensures ensures_5: (activeKind ≠ "plan" → res ≥ 0 → ¬(moved[res.toNat]!) → ∀ j : Nat, j < slugs.size → ¬(moved[j]!) : Prop)
+  ensures ensures_6: (activeKind ≠ "plan" → res ≥ 0 → ¬(moved[res.toNat]!) → res = 0 : Prop)
+  ensures ensures_7: (activeKind ≠ "plan" → res ≥ 0 → moved[res.toNat]! → ∀ j : Nat, j < slugs.size → moved[j]! → ¬(lastAts[res.toNat]! < lastAts[j]!) ∧ (j < res → lastAts[j]! < lastAts[res.toNat]!) : Prop)
+  do
+    if activeKind = "plan" then
+      let mut found : Int := -1
+      let mut k : Nat := 0
+      while k < slugs.size
+        invariant invariant_1: (k ≤ slugs.size : Prop)
+        invariant invariant_2: (-1 ≤ found : Prop)
+        invariant invariant_3: (found < k : Prop)
+        invariant invariant_4: (if found = -1 then ∀ j : Nat, j < k → slugs[j]! ≠ activeSlug else slugs[found.toNat]! = activeSlug ∧ (∀ j : Nat, j < found → slugs[j]! ≠ activeSlug) : Prop)
+        decreasing slugs.size - k
+      do
+        if found = -1 && slugs[k]! = activeSlug then
+          found := k
+        k := k + 1
+      return found
+    let mut best : Int := -1
+    let mut p : Nat := 0
+    while p < slugs.size
+      invariant invariant_5: (p ≤ slugs.size : Prop)
+      invariant invariant_6: (-1 ≤ best : Prop)
+      invariant invariant_7: (best < p : Prop)
+      invariant invariant_8: (if best = -1 then ∀ j : Nat, j < p → ¬(moved[j]!) else moved[best.toNat]! ∧ (∀ j : Nat, j < p → moved[j]! → ¬(lastAts[best.toNat]! < lastAts[j]!) ∧ (j < best → lastAts[j]! < lastAts[best.toNat]!)) : Prop)
+      decreasing slugs.size - p
+    do
+      if moved[p]! && (best = -1 || best ≥ 0 && best < lastAts.size && p < lastAts.size && lastAts[best.toNat]! < lastAts[p]!) then
+        best := p
+      p := p + 1
+    return if best = -1 then if slugs.size > 0 then 0 else -1 else best
+
+method planItems (slug : String) («from» : Nat) («to» : Nat) (step : String) («at» : Int) (finished : Bool) (reviewTries : Int) (attackTries : Int) (ms : Array Int) (legal : Array Bool) (reviews : Array Bool) (attacks : Array Bool) (repairs : Array Bool) (tries : Array Int) (steps : Array String) (ats : Array String) (origin : Array Int) (expanded : Array String) returns (res : Array GroupItem)
+  requires require_1: (legal.size = ms.size : Prop)
+  requires require_2: (reviews.size = ms.size : Prop)
+  requires require_3: (attacks.size = ms.size : Prop)
+  requires require_4: (repairs.size = ms.size : Prop)
+  requires require_5: (tries.size = ms.size : Prop)
+  requires require_6: (steps.size = ms.size : Prop)
+  requires require_7: (ats.size = ms.size : Prop)
+  requires require_8: (origin.size = ms.size : Prop)
+  requires require_9: («from» ≤ «to» : Prop)
+  ensures ensures_1: (res.size = Pure.itemsBetween ms legal slug expanded «from» «to» : Prop)
+  ensures ensures_2: (∀ i : Nat, «from» ≤ i → i < «to» → Pure.isMilestoneItem (Pure.itemAt res (Pure.itemsBetween ms legal slug expanded «from» i)) slug i step «at» finished reviewTries attackTries ms legal reviews attacks repairs tries : Prop)
+  ensures ensures_3: (∀ i : Nat, ∀ k : Nat, «from» ≤ i → i < «to» → k < ms.size → ms[k]! = i → Pure.holdsEntry (Pure.itemAt res (Pure.itemsBetween ms legal slug expanded «from» i)) (Pure.atMilestone ms i k) origin k : Prop)
+  ensures ensures_4: (∀ i : Nat, «from» ≤ i → i < «to» → Pure.foldedMoves ms legal i > 0 → Pure.isFoldItem (Pure.itemAt res (Pure.itemsBetween ms legal slug expanded «from» i + 1)) slug i (expanded.contains (Pure.foldKey slug i)) (Pure.foldedMoves ms legal i) : Prop)
+  ensures ensures_5: (∀ i : Nat, ∀ k : Nat, «from» ≤ i → i < «to» → k ≥ 1 → k < ms.size → Pure.isJump ms legal k → ms[k - 1]! = i → Pure.jumpsOutOf ms legal i k < Pure.foldedMoves ms legal i → Pure.holdsEntry (Pure.itemAt res (Pure.itemsBetween ms legal slug expanded «from» i + 1)) (Pure.jumpsOutOf ms legal i k) origin k : Prop)
+  ensures ensures_6: (∀ i : Nat, ∀ k : Nat, «from» ≤ i → i < «to» → k ≥ 1 → k < ms.size → Pure.isJump ms legal k → ms[k - 1]! = i → expanded.contains (Pure.foldKey slug i) ∨ Pure.jumpsOutOf ms legal i k ≥ Pure.foldedMoves ms legal i → Pure.isMoveItem (Pure.itemAt res (Pure.itemsBetween ms legal slug expanded «from» i + 1 + (if Pure.foldedMoves ms legal i > 0 then 1 else 0) + Pure.jumpsOutOf ms legal i k - (if expanded.contains (Pure.foldKey slug i) then 0 else Pure.foldedMoves ms legal i))) slug i k ms legal steps ats origin : Prop)
+  do
+    let mut out : Array GroupItem := #[]
+    let mut i : Nat := «from»
+    while i < «to»
+      invariant invariant_1: («from» ≤ i : Prop)
+      invariant invariant_2: (i ≤ «to» : Prop)
+      invariant invariant_3: (out.size = Pure.itemsBetween ms legal slug expanded «from» i : Prop)
+      invariant invariant_4: (∀ p : Nat, «from» ≤ p → p < i → Pure.isMilestoneItem (Pure.itemAt out (Pure.itemsBetween ms legal slug expanded «from» p)) slug p step «at» finished reviewTries attackTries ms legal reviews attacks repairs tries : Prop)
+      invariant invariant_5: (∀ p : Nat, ∀ k : Nat, «from» ≤ p → p < i → k < ms.size → ms[k]! = p → Pure.holdsEntry (Pure.itemAt out (Pure.itemsBetween ms legal slug expanded «from» p)) (Pure.atMilestone ms p k) origin k : Prop)
+      invariant invariant_6: (∀ p : Nat, «from» ≤ p → p < i → Pure.foldedMoves ms legal p > 0 → Pure.isFoldItem (Pure.itemAt out (Pure.itemsBetween ms legal slug expanded «from» p + 1)) slug p (expanded.contains (Pure.foldKey slug p)) (Pure.foldedMoves ms legal p) : Prop)
+      invariant invariant_7: (∀ p : Nat, ∀ k : Nat, «from» ≤ p → p < i → k ≥ 1 → k < ms.size → Pure.isJump ms legal k → ms[k - 1]! = p → Pure.jumpsOutOf ms legal p k < Pure.foldedMoves ms legal p → Pure.holdsEntry (Pure.itemAt out (Pure.itemsBetween ms legal slug expanded «from» p + 1)) (Pure.jumpsOutOf ms legal p k) origin k : Prop)
+      invariant invariant_8: (∀ p : Nat, ∀ k : Nat, «from» ≤ p → p < i → k ≥ 1 → k < ms.size → Pure.isJump ms legal k → ms[k - 1]! = p → expanded.contains (Pure.foldKey slug p) ∨ Pure.jumpsOutOf ms legal p k ≥ Pure.foldedMoves ms legal p → Pure.isMoveItem (Pure.itemAt out (Pure.itemsBetween ms legal slug expanded «from» p + 1 + (if Pure.foldedMoves ms legal p > 0 then 1 else 0) + Pure.jumpsOutOf ms legal p k - (if expanded.contains (Pure.foldKey slug p) then 0 else Pure.foldedMoves ms legal p))) slug p k ms legal steps ats origin : Prop)
+      decreasing «to» - i
+    do
+      let _t14 ← milestoneItem slug i step «at» finished reviewTries attackTries ms legal reviews attacks repairs tries origin
+      let own := _t14
+      let _t16 ← foldKey slug i
+      let _t15 ← moveItems slug i (expanded.contains _t16) ms legal steps ats origin
+      let mut moves : Array GroupItem := _t15
+      out := out ++ #[own] ++ moves
+      i := i + 1
+    return out
+
+method progressGroupsOf (titles : Array String) (setupSteps : Array String) (backends : Array String) (quickShown : Bool) (quickLabel : String) (focus : Int) (slug : String) (step : String) («at» : Int) (finished : Bool) (reviewTries : Int) (attackTries : Int) (ms : Array Int) (legal : Array Bool) (reviews : Array Bool) (attacks : Array Bool) (repairs : Array Bool) (tries : Array Int) (steps : Array String) (ats : Array String) (origin : Array Int) (expanded : Array String) returns (res : ItemGroups)
+  requires require_1: (setupSteps.size = titles.size : Prop)
+  requires require_2: (backends.size = titles.size : Prop)
+  requires require_3: (legal.size = ms.size : Prop)
+  requires require_4: (reviews.size = ms.size : Prop)
+  requires require_5: (attacks.size = ms.size : Prop)
+  requires require_6: (repairs.size = ms.size : Prop)
+  requires require_7: (tries.size = ms.size : Prop)
+  requires require_8: (steps.size = ms.size : Prop)
+  requires require_9: (ats.size = ms.size : Prop)
+  requires require_10: (origin.size = ms.size : Prop)
+  ensures ensures_1: ((res.groups).size = (if titles.size > 0 then 1 else 0) + (if quickShown then 1 else if focus ≥ 0 then 3 else 0) : Prop)
+  ensures ensures_2: (titles.size > 0 → Pure.isGroup (Pure.groupAt res.groups 0) "Set up" false (res.items.extract 0 titles.size) 0 : Prop)
+  ensures ensures_3: (quickShown → Pure.isGroup (Pure.groupAt res.groups (if titles.size > 0 then 1 else 0)) "Quick check" false (res.items.extract titles.size (titles.size + 1)) titles.size : Prop)
+  ensures ensures_4: (¬(quickShown) → focus ≥ 0 → Pure.isGroup (Pure.groupAt res.groups (if titles.size > 0 then 1 else 0)) "Plan" true (res.items.extract titles.size (titles.size + Pure.itemsBetween ms legal slug expanded 0 5)) titles.size : Prop)
+  ensures ensures_5: (¬(quickShown) → focus ≥ 0 → Pure.isGroup (Pure.groupAt res.groups (if titles.size > 0 then 2 else 1)) "Prove" true (res.items.extract (titles.size + Pure.itemsBetween ms legal slug expanded 0 5) (titles.size + Pure.itemsBetween ms legal slug expanded 0 5 + Pure.itemsBetween ms legal slug expanded 5 7)) (titles.size + Pure.itemsBetween ms legal slug expanded 0 5) : Prop)
+  ensures ensures_6: (¬(quickShown) → focus ≥ 0 → Pure.isGroup (Pure.groupAt res.groups (if titles.size > 0 then 3 else 2)) "Ship" true (res.items.extract (titles.size + Pure.itemsBetween ms legal slug expanded 0 5 + Pure.itemsBetween ms legal slug expanded 5 7) (titles.size + Pure.itemsBetween ms legal slug expanded 0 5 + Pure.itemsBetween ms legal slug expanded 5 7 + Pure.itemsBetween ms legal slug expanded 7 8)) (titles.size + Pure.itemsBetween ms legal slug expanded 0 5 + Pure.itemsBetween ms legal slug expanded 5 7) : Prop)
+  ensures ensures_7: ((res.items).size = titles.size + (if quickShown then 1 else if focus ≥ 0 then Pure.itemsBetween ms legal slug expanded 0 8 else 0) : Prop)
+  ensures ensures_8: (∀ s : Nat, s < titles.size → Pure.isSetupItem (Pure.itemAt res.items s) titles[s]! setupSteps[s]! backends[s]! s : Prop)
+  ensures ensures_9: (quickShown → Pure.isQuickItem (Pure.itemAt res.items titles.size) quickLabel : Prop)
+  ensures ensures_10: (∀ i : Nat, ¬(quickShown) → focus ≥ 0 → i < 8 → Pure.isMilestoneItem (Pure.itemAt res.items (titles.size + Pure.itemsBetween ms legal slug expanded 0 i)) slug i step «at» finished reviewTries attackTries ms legal reviews attacks repairs tries : Prop)
+  ensures ensures_11: (∀ i : Nat, ∀ k : Nat, ¬(quickShown) → focus ≥ 0 → i < 8 → k < ms.size → ms[k]! = i → Pure.holdsEntry (Pure.itemAt res.items (titles.size + Pure.itemsBetween ms legal slug expanded 0 i)) (Pure.atMilestone ms i k) origin k : Prop)
+  ensures ensures_12: (∀ i : Nat, ¬(quickShown) → focus ≥ 0 → i < 8 → Pure.foldedMoves ms legal i > 0 → Pure.isFoldItem (Pure.itemAt res.items (titles.size + Pure.itemsBetween ms legal slug expanded 0 i + 1)) slug i (expanded.contains (Pure.foldKey slug i)) (Pure.foldedMoves ms legal i) : Prop)
+  ensures ensures_13: (∀ i : Nat, ∀ k : Nat, ¬(quickShown) → focus ≥ 0 → i < 8 → k ≥ 1 → k < ms.size → Pure.isJump ms legal k → ms[k - 1]! = i → Pure.jumpsOutOf ms legal i k < Pure.foldedMoves ms legal i → Pure.holdsEntry (Pure.itemAt res.items (titles.size + Pure.itemsBetween ms legal slug expanded 0 i + 1)) (Pure.jumpsOutOf ms legal i k) origin k : Prop)
+  ensures ensures_14: (∀ i : Nat, ∀ k : Nat, ¬(quickShown) → focus ≥ 0 → i < 8 → k ≥ 1 → k < ms.size → Pure.isJump ms legal k → ms[k - 1]! = i → expanded.contains (Pure.foldKey slug i) ∨ Pure.jumpsOutOf ms legal i k ≥ Pure.foldedMoves ms legal i → Pure.isMoveItem (Pure.itemAt res.items (titles.size + Pure.itemsBetween ms legal slug expanded 0 i + 1 + (if Pure.foldedMoves ms legal i > 0 then 1 else 0) + Pure.jumpsOutOf ms legal i k - (if expanded.contains (Pure.foldKey slug i) then 0 else Pure.foldedMoves ms legal i))) slug i k ms legal steps ats origin : Prop)
+  do
+    let mut setup : Array GroupItem := #[]
+    let mut s : Nat := 0
+    while s < titles.size
+      invariant invariant_1: (s ≤ titles.size : Prop)
+      invariant invariant_2: (setup.size = s : Prop)
+      invariant invariant_3: (∀ j : Nat, j < s → Pure.isSetupItem (Pure.itemAt setup j) titles[j]! setupSteps[j]! backends[j]! j : Prop)
+      decreasing titles.size - s
+    do
+      let _t17 ← setupItem titles[s]! setupSteps[s]! backends[s]! s
+      setup := Array.push setup _t17
+      s := s + 1
+    let planned := !(quickShown) && focus ≥ 0
+    let mut _branch1 : Array GroupItem := (default : Array GroupItem)
+    if quickShown then
+      let _t18 ← quickItem quickLabel
+      _branch1 := #[_t18]
+    else
+      _branch1 := #[]
+    let mut quick : Array GroupItem := _branch1
+    let mut _branch2 : Array GroupItem := (default : Array GroupItem)
+    if planned then
+      let _t19 ← planItems slug 0 5 step «at» finished reviewTries attackTries ms legal reviews attacks repairs tries steps ats origin expanded
+      _branch2 := _t19
+    else
+      _branch2 := #[]
+    let mut planning : Array GroupItem := _branch2
+    let mut _branch3 : Array GroupItem := (default : Array GroupItem)
+    if planned then
+      let _t20 ← planItems slug 5 7 step «at» finished reviewTries attackTries ms legal reviews attacks repairs tries steps ats origin expanded
+      _branch3 := _t20
+    else
+      _branch3 := #[]
+    let mut proving : Array GroupItem := _branch3
+    let mut _branch4 : Array GroupItem := (default : Array GroupItem)
+    if planned then
+      let _t21 ← planItems slug 7 8 step «at» finished reviewTries attackTries ms legal reviews attacks repairs tries steps ats origin expanded
+      _branch4 := _t21
+    else
+      _branch4 := #[]
+    let mut shipping : Array GroupItem := _branch4
+    let mut items : Array GroupItem := setup ++ quick ++ planning ++ proving ++ shipping
+    let firstProve := titles.size + planning.size
+    let firstShip := firstProve + proving.size
+    let _t22 ← groupOf "Set up" (items.extract 0 titles.size) 0 false
+    let setupGroup := _t22
+    let _t23 ← groupOf "Quick check" (items.extract titles.size (titles.size + 1)) titles.size false
+    let quickGroup := _t23
+    let _t24 ← groupOf "Plan" (items.extract titles.size firstProve) titles.size true
+    let planGroup := _t24
+    let _t25 ← groupOf "Prove" (items.extract firstProve firstShip) firstProve true
+    let proveGroup := _t25
+    let _t26 ← groupOf "Ship" (items.extract firstShip (firstShip + shipping.size)) firstShip true
+    let shipGroup := _t26
+    let mut stages : Array ItemGroup := if quickShown then #[quickGroup] else if planned then #[planGroup, proveGroup, shipGroup] else #[]
+    let mut groups : Array ItemGroup := if titles.size > 0 then #[setupGroup] ++ stages else stages
+    return { groups := groups, items := items }
+
+method isGroup (group : ItemGroup) (label : String) (counted : Bool) (part : Array GroupItem) (first : Int) returns (res : Bool)
+  do
+    return Pure.isGroup group label counted part first
+
 method spotFirstEntryNotRedone  returns (res : Int)
   ensures ensures_1: (res = 0 : Prop)
   do
     let mut ms : Array Int := #[2]
     let mut legal : Array Bool := #[true]
-    let _t1 ← redoneCount ms legal 2
-    return _t1
+    let _t27 ← redoneCount ms legal 2
+    return _t27
 
 method spotEqualMilestonesNotRedone  returns (res : Int)
   ensures ensures_1: (res = 0 : Prop)
   do
     let mut ms : Array Int := #[0, 1, 1]
     let mut legal : Array Bool := #[true, true, true]
-    let _t2 ← redoneCount ms legal 1
-    return _t2
+    let _t28 ← redoneCount ms legal 1
+    return _t28
 
 method spotJumpsLandingOnMilestone  returns (res : Int)
   ensures ensures_1: (res = 2 : Prop)
   do
     let mut ms : Array Int := #[0, 1, 2, 1, 2, 1, 0]
     let mut legal : Array Bool := #[true, true, true, true, true, true, true]
-    let _t3 ← redoneCount ms legal 1
-    return _t3
+    let _t29 ← redoneCount ms legal 1
+    return _t29
 
 method spotSingleEntryNotLeft  returns (res : Int)
   ensures ensures_1: (res = 0 : Prop)
   do
     let mut ms : Array Int := #[2]
     let mut legal : Array Bool := #[true]
-    let _t4 ← leftCount ms legal 2
-    return _t4
+    let _t30 ← leftCount ms legal 2
+    return _t30
 
 method spotEqualMilestonesNotLeft  returns (res : Int)
   ensures ensures_1: (res = 0 : Prop)
   do
     let mut ms : Array Int := #[0, 1, 1]
     let mut legal : Array Bool := #[true, true, true]
-    let _t5 ← leftCount ms legal 1
-    return _t5
+    let _t31 ← leftCount ms legal 1
+    return _t31
 
 method spotJumpsLeavingMilestone  returns (res : Int)
   ensures ensures_1: (res = 1 : Prop)
   do
     let mut ms : Array Int := #[0, 1, 2, 1, 2, 1, 0]
     let mut legal : Array Bool := #[true, true, true, true, true, true, true]
-    let _t6 ← leftCount ms legal 1
-    return _t6
+    let _t32 ← leftCount ms legal 1
+    return _t32
 
 method spotThreeJumpsDoNotFold  returns (res : Int)
   ensures ensures_1: (res = 0 : Prop)
   do
     let mut ms : Array Int := #[0, 1, 2, 1, 2, 1, 2, 1]
     let mut legal : Array Bool := #[true, true, true, true, true, true, true, true]
-    let _t7 ← foldStart ms legal 2
-    return _t7
+    let _t33 ← foldStart ms legal 2
+    return _t33
 
 method spotFourJumpsFoldToThirdMostRecent  returns (res : Int)
   ensures ensures_1: (res = 4 : Prop)
   do
     let mut ms : Array Int := #[0, 2, 1, 2, 1, 2, 1, 0, 2, 1]
     let mut legal : Array Bool := #[true, true, true, true, true, true, true, true, true, true]
-    let _t8 ← foldStart ms legal 2
-    return _t8
+    let _t34 ← foldStart ms legal 2
+    return _t34
 
 method spotRepairsAfterLastPlanningEntry  returns (res : Int)
   ensures ensures_1: (res = 1 : Prop)
   do
     let mut ms : Array Int := #[5, 6, 6, 1, 5, 6, 6, 4, 5, 6, 6]
     let mut repairs : Array Bool := #[false, false, true, false, false, false, true, false, false, false, true]
-    let _t9 ← repairCount ms repairs
-    return _t9
+    let _t35 ← repairCount ms repairs
+    return _t35
 
 method spotRepairsWithoutPlanning  returns (res : Int)
   ensures ensures_1: (res = 2 : Prop)
   do
     let mut ms : Array Int := #[6, 6, 6, 7]
     let mut repairs : Array Bool := #[true, false, true, false]
-    let _t10 ← repairCount ms repairs
-    return _t10
+    let _t36 ← repairCount ms repairs
+    return _t36
 
 method spotCodeEntryIsNotPlanning  returns (res : Int)
   ensures ensures_1: (res = 2 : Prop)
   do
     let mut ms : Array Int := #[6, 5, 6]
     let mut repairs : Array Bool := #[true, false, true]
-    let _t11 ← repairCount ms repairs
-    return _t11
+    let _t37 ← repairCount ms repairs
+    return _t37
 
 method spotRefusedMoveNotRedone  returns (res : Int)
   ensures ensures_1: (res = 0 : Prop)
   do
     let mut ms : Array Int := #[0, 1, 2, 3, 4, 5, 6, 5]
     let mut legal : Array Bool := #[true, true, true, true, true, true, true, false]
-    let _t12 ← redoneCount ms legal 5
-    return _t12
+    let _t38 ← redoneCount ms legal 5
+    return _t38
 
 method spotAllowedMoveRedone  returns (res : Int)
   ensures ensures_1: (res = 1 : Prop)
   do
     let mut ms : Array Int := #[0, 1, 2, 3, 4, 5, 6, 5]
     let mut legal : Array Bool := #[true, true, true, true, true, true, true, true]
-    let _t13 ← redoneCount ms legal 5
-    return _t13
+    let _t39 ← redoneCount ms legal 5
+    return _t39
 
 method spotTriesAfterRestart  returns (res : Int)
   ensures ensures_1: (res = 2 : Prop)
   do
     let mut flags : Array Bool := #[false, true, true, true, false, true, true]
     let mut tries : Array Int := #[1, 1, 2, 3, 1, 1, 2]
-    let _t14 ← lastTry flags tries
-    return _t14
+    let _t40 ← lastTry flags tries
+    return _t40
 
 method spotNoTries  returns (res : Int)
   ensures ensures_1: (res = 0 : Prop)
   do
     let mut flags : Array Bool := #[false, false]
     let mut tries : Array Int := #[1, 1]
-    let _t15 ← lastTry flags tries
-    return _t15
+    let _t41 ← lastTry flags tries
+    return _t41
+
+method spotReviewersOnTheirTry  returns (res : String)
+  ensures ensures_1: (res = "try 2 of 5" : Prop)
+  do
+    let _t42 ← milestoneItem "refunds" 2 "plan.review" 2 false 2 0 #[0, 1, 2] #[true, true, true] #[false, false, true] #[false, false, false] #[false, false, false] #[1, 1, 2] #[0, 1, 2]
+    let made := _t42
+    return made.tries
+
+method spotFinishedLoopTries  returns (res : String)
+  ensures ensures_1: (res = "2 tries" : Prop)
+  do
+    let _t43 ← milestoneItem "refunds" 2 "plan.write" 3 false 2 0 #[1, 2, 2, 3] #[true, true, true, true] #[false, true, true, false] #[false, false, false, false] #[false, false, false, false] #[1, 1, 2, 1] #[0, 1, 2, 3]
+    let made := _t43
+    return made.tries
+
+method spotSetupInstalling  returns (res : String)
+  ensures ensures_1: (res = "Verus: installing it" : Prop)
+  do
+    return Pure.spotSetupInstalling
+
+method spotNoPlanNoPlanGroups  returns (res : Int)
+  ensures ensures_1: (res = 1 : Prop)
+  do
+    let none := -1
+    let _t44 ← progressGroupsOf #["Verus"] #["setup.ready"] #["verus"] false "" none "" "" none false 0 0 #[] #[] #[] #[] #[] #[] #[] #[] #[] #[]
+    let made := _t44
+    return (made.groups).size
+
+method spotPlanAddsItsStages  returns (res : Int)
+  ensures ensures_1: (res = 4 : Prop)
+  do
+    let before := -1
+    let _t45 ← progressGroupsOf #["Verus"] #["setup.ready"] #["verus"] false "" 0 "refunds" "" before false 0 0 #[] #[] #[] #[] #[] #[] #[] #[] #[] #[]
+    let made := _t45
+    return (made.groups).size
