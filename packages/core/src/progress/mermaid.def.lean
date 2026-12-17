@@ -262,11 +262,17 @@ method spotLabelCleaned  returns (res : String)
     let _t29 ← mermaidLabel "  a \"b\"\n[c] "
     return _t29
 
+method spotLabelSyntaxGone  returns (res : String)
+  ensures ensures_1: (res = "a b c d e f g h i j k l m n o p" : Prop)
+  do
+    let _t30 ← mermaidLabel "a\"bc\nd\\e[f]g{h}i(j)k<l>m|n#o;p"
+    return _t30
+
 method spotLabelKeeps  returns (res : String)
   ensures ensures_1: (res = "✓ é·x+y" : Prop)
   do
-    let _t30 ← mermaidLabel "	✓  é·x+y "
-    return _t30
+    let _t31 ← mermaidLabel "	✓  é·x+y "
+    return _t31
 
 method spotTwoStations  returns (res : Array String)
   ensures ensures_1: (res.size = 8 : Prop)
@@ -275,18 +281,18 @@ method spotTwoStations  returns (res : Array String)
   ensures ensures_4: (res[2]! = "  m6 -.->|blocked or failed| x([\"stops\"]):::todo" : Prop)
   ensures ensures_5: (res[3]! = "  m1 ==>|\"edit · ↩ 14:02\"| m0" : Prop)
   do
-    let _t31 ← mermaidChart #[{ milestone := 0, status := "done", tries := "", redone := 0 }, { milestone := 1, status := "now", tries := "", redone := 1 }] #[{ «from» := 1, «to» := 0, clock := "14:02" }]
-    return _t31
+    let _t32 ← mermaidChart #[{ milestone := 0, status := "done", tries := "", redone := 0 }, { milestone := 1, status := "now", tries := "", redone := 1 }] #[{ «from» := 1, «to» := 0, clock := "14:02" }]
+    return _t32
 
 method spotOneStation  returns (res : Array String)
   ensures ensures_1: (res.size = 7 : Prop)
   ensures ensures_2: (res[1]! = "  m0([\"● intent\"]):::now" : Prop)
   do
-    let _t32 ← mermaidChart #[{ milestone := 0, status := "now", tries := "", redone := 0 }] #[]
-    return _t32
+    let _t33 ← mermaidChart #[{ milestone := 0, status := "now", tries := "", redone := 0 }] #[]
+    return _t33
 
 method spotNoStations  returns (res : Array String)
   ensures ensures_1: (res.size = 0 : Prop)
   do
-    let _t33 ← mermaidChart #[] #[{ «from» := 2, «to» := 1, clock := "14:02" }]
-    return _t33
+    let _t34 ← mermaidChart #[] #[{ «from» := 2, «to» := 1, clock := "14:02" }]
+    return _t34

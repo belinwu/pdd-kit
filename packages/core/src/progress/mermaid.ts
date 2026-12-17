@@ -333,6 +333,12 @@ export function spotLabelCleaned(): string {
   return mermaidLabel("  a \"b\"\n[c] ");
 }
 
+// pdd_spot: Every character that could end a label or its node counts as a space: a quote, a line break, a backslash, each bracket, <, >, |, # and ;.
+//@ ensures \result === "a b c d e f g h i j k l m n o p"
+export function spotLabelSyntaxGone(): string {
+  return mermaidLabel("a\"b\rc\nd\\e[f]g{h}i(j)k<l>m|n#o;p");
+}
+
 // pdd_spot: A label keeps every other character as it is, in order.
 //@ ensures \result === "✓ é·x+y"
 export function spotLabelKeeps(): string {

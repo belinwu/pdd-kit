@@ -214,3 +214,7 @@ prove_correct spotOneStation by
 prove_correct spotNoStations by
   velvet_vcgen [spotNoStations] with (expose_names)
   all_goals (exact ensures_1 (by simp))
+
+prove_correct spotLabelSyntaxGone by
+  velvet_vcgen [spotLabelSyntaxGone] with (expose_names)
+  all_goals (rw [ensures_2]; label_eval)

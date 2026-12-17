@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mermaidChart, mermaidLabel, spotApprovalAnswersYes, spotApprovalDiamond, spotClockCleaned, spotDoneToDone, spotDoneToStopped, spotDottedAhead, spotEditBack, spotLabelCleaned, spotLabelKeeps, spotMoveBack, spotNoStations, spotOneStation, spotRedoneBox, spotReviewersDiamond, spotSolidProven, spotStoppedSecurity, spotTwoStations } from "./mermaid.ts";
+import { mermaidChart, mermaidLabel, spotApprovalAnswersYes, spotApprovalDiamond, spotClockCleaned, spotDoneToDone, spotDoneToStopped, spotDottedAhead, spotEditBack, spotLabelCleaned, spotLabelKeeps, spotLabelSyntaxGone, spotMoveBack, spotNoStations, spotOneStation, spotRedoneBox, spotReviewersDiamond, spotSolidProven, spotStoppedSecurity, spotTwoStations } from "./mermaid.ts";
 
 // The proof tests are in mermaid.ts, beside the helpers their contracts name; these run them and refute their wrong twins.
 test("spotReviewersDiamond", () => assert.equal(spotReviewersDiamond(), "  m2{\"● reviewers? · try 2 of 5\"}:::now"));
@@ -16,6 +16,7 @@ test("spotMoveBack", () => assert.equal(spotMoveBack(), "  m2 ==>|\"no · ↩ 14
 test("spotEditBack", () => assert.equal(spotEditBack(), "  m6 ==>|\"edit · ↩ 16:40\"| m1"));
 test("spotClockCleaned", () => assert.equal(spotClockCleaned(), "  m1 ==>|\"edit · ↩ 14:02 m0 evil pwn\"| m0"));
 test("spotLabelCleaned", () => assert.equal(spotLabelCleaned(), "a b c"));
+test("spotLabelSyntaxGone", () => assert.equal(spotLabelSyntaxGone(), "a b c d e f g h i j k l m n o p"));
 test("spotLabelKeeps", () => assert.equal(spotLabelKeeps(), "✓ é·x+y"));
 test("spotTwoStations", () => assert.deepEqual(spotTwoStations(), [
   "flowchart LR",
@@ -186,4 +187,11 @@ export function refuteOneStation(): string[] {
 //@ ensures \result.length === 7
 export function refuteNoStations(): string[] {
   return spotNoStations();
+}
+
+// pdd_refute: hash_kept_in_a_label
+//@ skip
+//@ ensures \result === "a b c d e f g h i j k l m n#o p"
+export function refuteLabelSyntaxGone(): string {
+  return spotLabelSyntaxGone();
 }
