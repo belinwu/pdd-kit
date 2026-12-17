@@ -7,9 +7,11 @@ open MetroMap
 
 prove_correct larger by
   velvet_vcgen [larger] with (expose_names; try finish)
+  all_goals (unfold Pure.larger; split_ifs <;> omega)
 
 prove_correct smaller by
   velvet_vcgen [smaller] with (expose_names; try finish)
+  all_goals (unfold Pure.smaller; split_ifs <;> omega)
 
 prove_correct numberFrom by
   velvet_vcgen [numberFrom] with (expose_names; try finish)
@@ -29,6 +31,64 @@ prove_correct flagFrom by
 prove_correct flagAt by
   velvet_vcgen [flagAt] with (expose_names; try finish)
 
+prove_correct numberOf by
+  velvet_vcgen [numberOf] with (expose_names; try finish)
+  all_goals first
+    | (intro _; exact ⟨rfl, by simp [Pure.numberAt]⟩)
+    | (by_cases hh : hit = true
+       · exact invariant_2 hh
+       · obtain ⟨h1, h2⟩ := invariant_3 hh
+         have hk : xs.size ≤ k := by simp [hh] at h_done_with; omega
+         rw [← h2, numberFrom_end _ _ _ _ hk]
+         exact h1)
+    | (intro _
+       have hl : k < xs.size ∧ hit = false := by simpa using h_loop
+       obtain ⟨_, h2⟩ := invariant_3 (by simp [hl.2])
+       rw [← h2, numberFrom_hit _ _ _ _ hl.1 if_cond])
+    | (intro hh
+       have hl : k < xs.size := by simp [hh] at h_loop; omega
+       obtain ⟨h1, h2⟩ := invariant_3 hh
+       exact ⟨h1, by rw [← h2, numberFrom_miss _ _ _ _ hl if_cond]⟩)
+
+prove_correct textOf by
+  velvet_vcgen [textOf] with (expose_names; try finish)
+  all_goals first
+    | (intro _; exact ⟨rfl, by simp [Pure.textAt]⟩)
+    | (by_cases hh : hit = true
+       · exact invariant_2 hh
+       · obtain ⟨h1, h2⟩ := invariant_3 hh
+         have hk : xs.size ≤ k := by simp [hh] at h_done_with; omega
+         rw [← h2, textFrom_end _ _ _ hk]
+         exact h1)
+    | (intro _
+       have hl : k < xs.size ∧ hit = false := by simpa using h_loop
+       obtain ⟨_, h2⟩ := invariant_3 (by simp [hl.2])
+       rw [← h2, textFrom_hit _ _ _ hl.1 if_cond])
+    | (intro hh
+       have hl : k < xs.size := by simp [hh] at h_loop; omega
+       obtain ⟨h1, h2⟩ := invariant_3 hh
+       exact ⟨h1, by rw [← h2, textFrom_miss _ _ _ hl if_cond]⟩)
+
+prove_correct flagOf by
+  velvet_vcgen [flagOf] with (expose_names; try finish)
+  all_goals first
+    | (intro _; refine ⟨Bool.false_ne_true, ?_⟩; simp [Pure.flagAt]; done)
+    | (intro _; exact ⟨rfl, by simp [Pure.flagAt]⟩)
+    | (by_cases hh : hit = true
+       · exact invariant_2 hh
+       · obtain ⟨h1, h2⟩ := invariant_3 hh
+         have hk : xs.size ≤ k := by simp [hh] at h_done_with; omega
+         rw [← h2, flagFrom_end _ _ _ hk]
+         simpa using h1)
+    | (intro _
+       have hl : k < xs.size ∧ hit = false := by simpa using h_loop
+       obtain ⟨_, h2⟩ := invariant_3 (by simp [hl.2])
+       rw [← h2, flagFrom_hit _ _ _ hl.1 if_cond])
+    | (intro hh
+       have hl : k < xs.size := by simp [hh] at h_loop; omega
+       obtain ⟨h1, h2⟩ := invariant_3 hh
+       exact ⟨h1, by rw [← h2, flagFrom_miss _ _ _ hl if_cond]⟩)
+
 prove_correct milestoneAt by
   velvet_vcgen [milestoneAt] with (expose_names; try finish)
 
@@ -38,17 +98,39 @@ prove_correct reached by
 prove_correct repeated by
   velvet_vcgen [repeated] with (expose_names; try finish)
 
+prove_correct repeatOf by
+  velvet_vcgen [repeatOf] with (expose_names; try finish)
+  all_goals first
+    | exact (repeated_none text 0 (by omega)).symm
+    | (rcases invariant_2 with h | h
+       · have : n = count := by omega
+         subst this; exact invariant_3
+       · subst h
+         rw [invariant_3, repeated_none text 0 (by omega), repeated_none text count (by omega)])
+    | (obtain ⟨m, rfl⟩ := Int.eq_ofNat_of_zero_le invariant_1
+       rw [invariant_3, repeated_snoc])
+
 prove_correct glyph by
   velvet_vcgen [glyph] with (expose_names; try finish)
+  all_goals (intro h; subst h; simp [Pure.glyph])
 
 prove_correct stationMark by
   velvet_vcgen [stationMark] with (expose_names; try finish)
+  all_goals first
+    | (intro h; subst h; simp [Pure.stationMark])
+    | (intro h1 h2 h3; simp [Pure.stationMark, h1, h2, h3])
 
 prove_correct statusTone by
   velvet_vcgen [statusTone] with (expose_names; try finish)
+  all_goals first
+    | (intro h; subst h; simp [Pure.statusTone])
+    | (intro h1 h2 h3; simp [Pure.statusTone, h1, h2, h3])
 
 prove_correct labelTone by
   velvet_vcgen [labelTone] with (expose_names; try finish)
+  all_goals first
+    | (intro h; subst h; simp [Pure.labelTone])
+    | (intro h1 h2; simp [Pure.labelTone, h1, h2])
 
 prove_correct cut by
   velvet_vcgen [cut] with (expose_names; try finish)
@@ -113,8 +195,6 @@ prove_correct placeSnake by
        have e : (start + rowLength start count perRow - 1).toNat = slots.size - 1 := by omega
        rw [e]; omega)
 
-
-
 prove_correct stationColumns by
   velvet_vcgen [stationColumns] with (expose_names; try finish)
 
@@ -157,17 +237,45 @@ prove_correct rowCommands by
 prove_correct stationLine by
   velvet_vcgen [stationLine] with (expose_names; try finish)
 
+prove_correct lineOf by
+  velvet_vcgen [lineOf] with (expose_names; try finish)
+  all_goals (rw [ensures_1_1, ensures_1]; rfl)
+
 prove_correct labelCode by
   velvet_vcgen [labelCode] with (expose_names; try finish)
+  all_goals (intro h; simp [Pure.labelCode, h])
 
 prove_correct labelCommands by
   velvet_vcgen [labelCommands] with (expose_names; try finish)
+  all_goals (have hc := code_eq _ _ ensures_1_3 ensures_2)
+  all_goals (
+    intro m hm1 hm2
+    simp only [Array.size_push] at hm1
+    by_cases hlt : m < out.size
+    · rw [push_get_lt hlt]; exact invariant_3 m hlt hm2
+    · have he : m = out.size := by omega
+      rw [push_get_at he]
+      have hi : m = i := by omega
+      subst hi
+      exact ⟨rfl, ensures_1_1, by rw [ensures_1_2], ensures_1, by rw [ensures_1_4, hc, ensures_1]⟩)
 
 prove_correct noteCommands by
   velvet_vcgen [noteCommands] with (expose_names; try finish)
 
 prove_correct markCommands by
   velvet_vcgen [markCommands] with (expose_names; try finish)
+  all_goals (have hm := mark_eq _ _ _ ensures_1_2 ensures_2 ensures_3 ensures_5)
+  all_goals (have ht := tone_eq _ _ ensures_1_3 ensures_2_1 ensures_3_1 ensures_5_1)
+  all_goals (
+    intro m hm1 hm2
+    simp only [Array.size_push] at hm1
+    by_cases hlt : m < out.size
+    · rw [push_get_lt hlt]; exact invariant_3 m hlt hm2
+    · have he : m = out.size := by omega
+      rw [push_get_at he]
+      have hi : m = i := by omega
+      subst hi
+      exact ⟨rfl, ensures_1, ensures_1_1, hm, ht⟩)
 
 prove_correct metroDraw by
   velvet_vcgen [metroDraw] with (expose_names; try finish)
@@ -208,15 +316,6 @@ prove_correct metroDrawn by
 prove_correct metroMap by
   velvet_vcgen [metroMap] with (expose_names; try finish)
 
-prove_correct spotLayout by
-  velvet_vcgen [spotLayout] with (expose_names; try finish)
-
-prove_correct spotStations by
-  velvet_vcgen [spotStations] with (expose_names; try finish)
-
-prove_correct spotTexts by
-  velvet_vcgen [spotTexts] with (expose_names; try finish)
-
 prove_correct spotFourthStationWraps by
   velvet_vcgen [spotFourthStationWraps] with (expose_names; try finish)
 
@@ -231,62 +330,107 @@ prove_correct spotNarrowColumn by
 
 prove_correct spotSecondMarkColumn by
   velvet_vcgen [spotSecondMarkColumn] with (expose_names; try finish)
-  all_goals (
-    have hs : a.size = 2 := by rw [ensures_1]; rfl
-    have h2 : 1 < a_2.size := by omega
-    have h := ensures_2 1 h2 (by omega)
-    rw [if_pos h2]
-    rw [h.2.1, ensures_1_1]
-    simp [Pure.numberAt, Pure.numberFrom, Pure.spotLayout])
+  all_goals first
+    | (have hs : a.size = 2 := by rw [ensures_1]; rfl
+       have h := ensures_2 1 (by omega) (by simp)
+       simp only [show 1 < a.size by omega, ↓reduceIte, h.2.1]
+       simp [Pure.numberAt, Pure.numberFrom])
 
 prove_correct spotSecondMark by
   velvet_vcgen [spotSecondMark] with (expose_names; try finish)
-  all_goals (
-    have hs : a.size = 2 := by rw [ensures_1]; rfl
-    have h2 : 1 < a_2.size := by omega
-    have h := ensures_2 1 h2 (by omega)
-    rw [if_pos h2]
-    rw [h.2.2.2.1, ensures_1]
-    simp [Pure.stationMark, Pure.spotStations])
+  all_goals first
+    | (have hs : a.size = 2 := by rw [ensures_1]; rfl
+       have h := ensures_2 1 (by omega) (by simp)
+       simp only [show 1 < a.size by omega, ↓reduceIte, h.2.2.2.1]
+       simp [Pure.stationMark])
 
 prove_correct spotSecondMarkAscii by
   velvet_vcgen [spotSecondMarkAscii] with (expose_names; try finish)
-  all_goals (
-    have hs : a.size = 2 := by rw [ensures_1]; rfl
-    have h2 : 1 < a_2.size := by omega
-    have h := ensures_2 1 h2 (by omega)
-    rw [if_pos h2]
-    rw [h.2.2.2.1, ensures_1]
-    simp [Pure.stationMark, Pure.spotStations])
+  all_goals first
+    | (have hs : a.size = 2 := by rw [ensures_1]; rfl
+       have h := ensures_2 1 (by omega) (by simp)
+       simp only [show 1 < a.size by omega, ↓reduceIte, h.2.2.2.1]
+       simp [Pure.stationMark])
 
 prove_correct spotSelectedLabel by
   velvet_vcgen [spotSelectedLabel] with (expose_names; try finish)
-  all_goals (
-    have hs : a.size = 2 := by rw [ensures_1]; rfl
-    have h2 : 1 < a_3.size := by omega
-    have h := (ensures_2 1 h2 (by omega)).2.2.2.2
-    rw [if_pos h2, h, repeated_nat, ensures_1, ensures_1_2]
-    simp [Pure.textAt, Pure.textFrom, Pure.spotTexts, Pure.spotStations, Pure.labelCode, Pure.labelTone]
-    rfl)
+  all_goals first
+    | (have hs : a.size = 2 := by rw [ensures_1]; rfl
+       have h := ensures_2 1 (by omega) (by simp)
+       simp only [show 1 < a.size by omega, ↓reduceIte, h.2.2.2.2]
+       simp [Pure.labelCode, Pure.labelTone, Pure.textAt, Pure.textFrom, repeated_nat]
+       try rfl)
 
 prove_correct spotPlainLabel by
   velvet_vcgen [spotPlainLabel] with (expose_names; try finish)
-  all_goals (
-    have hs : a.size = 2 := by rw [ensures_1]; rfl
-    have h2 : 0 < a_3.size := by omega
-    have h := (ensures_2 0 h2 (by omega)).2.2.2.2
-    rw [if_pos h2, h, repeated_nat, ensures_1, ensures_1_2]
-    simp [Pure.textAt, Pure.textFrom, Pure.spotTexts, Pure.spotStations, Pure.labelCode, Pure.labelTone]
-    rfl)
+  all_goals first
+    | (have hs : a.size = 2 := by rw [ensures_1]; rfl
+       have h := ensures_2 0 (by omega) (by simp)
+       simp only [show 0 < a.size by omega, ↓reduceIte, h.2.2.2.2]
+       simp [Pure.labelCode, Pure.labelTone, Pure.textAt, Pure.textFrom, repeated_nat]
+       try rfl)
 
 prove_correct spotRowCut by
   velvet_vcgen [spotRowCut] with (expose_names; try finish)
 
 prove_correct spotHeight by
   velvet_vcgen [spotHeight] with (expose_names; try finish)
-  all_goals (
-    rw [ensures_1_1] at *
-    first
-      | (simp [Pure.spotLayout])
-      | (have hh : (Pure.spotLayout).height = 3 := rfl
-         omega))
+  all_goals first
+    | decide
+    | (simp at ensures_1 ⊢; omega)
+    | simp
+
+prove_correct spotMarksUnicode by
+  velvet_vcgen [spotMarksUnicode] with (expose_names; try finish)
+  all_goals first
+    | (have hs : a.size = 4 := by rw [ensures_1]; rfl
+       have h0 := ensures_2 0 (by omega) (by simp)
+       have h1 := ensures_2 1 (by omega) (by simp)
+       have h2 := ensures_2 2 (by omega) (by simp)
+       have h3 := ensures_2 3 (by omega) (by simp)
+       simp only [hs, ↓reduceIte, h0.2.2.2.1, h1.2.2.2.1, h2.2.2.2.1, h3.2.2.2.1]
+       simp [Pure.stationMark]
+       try rfl)
+
+prove_correct spotMarksAscii by
+  velvet_vcgen [spotMarksAscii] with (expose_names; try finish)
+  all_goals first
+    | (have hs : a.size = 4 := by rw [ensures_1]; rfl
+       have h0 := ensures_2 0 (by omega) (by simp)
+       have h1 := ensures_2 1 (by omega) (by simp)
+       have h2 := ensures_2 2 (by omega) (by simp)
+       have h3 := ensures_2 3 (by omega) (by simp)
+       simp only [hs, ↓reduceIte, h0.2.2.2.1, h1.2.2.2.1, h2.2.2.2.1, h3.2.2.2.1]
+       simp [Pure.stationMark]
+       try rfl)
+
+prove_correct spotMarkTones by
+  velvet_vcgen [spotMarkTones] with (expose_names; try finish)
+  all_goals first
+    | (have hs : a.size = 4 := by rw [ensures_1]; rfl
+       have h0 := ensures_2 0 (by omega) (by simp)
+       have h1 := ensures_2 1 (by omega) (by simp)
+       have h2 := ensures_2 2 (by omega) (by simp)
+       have h3 := ensures_2 3 (by omega) (by simp)
+       simp only [hs, ↓reduceIte, h0.2.2.2.2, h1.2.2.2.2, h2.2.2.2.2, h3.2.2.2.2]
+       simp [Pure.statusTone]
+       try rfl)
+
+prove_correct spotLabelTones by
+  velvet_vcgen [spotLabelTones] with (expose_names; try finish)
+  all_goals first
+    | (have hs : a.size = 4 := by rw [ensures_1]; rfl
+       have h0 := ensures_2 0 (by omega) (by simp)
+       have h1 := ensures_2 1 (by omega) (by simp)
+       have h2 := ensures_2 2 (by omega) (by simp)
+       have h3 := ensures_2 3 (by omega) (by simp)
+       simp only [hs, ↓reduceIte, h0.2.2.2.2, h1.2.2.2.2, h2.2.2.2.2, h3.2.2.2.2]
+       simp [Pure.labelCode, Pure.labelTone, Pure.textAt, Pure.textFrom, repeated_nat]
+       try rfl)
+
+prove_correct spotEmptyMap by
+  velvet_vcgen [spotEmptyMap] with (expose_names; try finish)
+  all_goals (have h := ensures_3 (by simp); omega)
+
+prove_correct spotOneStation by
+  velvet_vcgen [spotOneStation] with (expose_names; try finish)

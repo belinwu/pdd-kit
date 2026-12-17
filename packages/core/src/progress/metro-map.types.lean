@@ -439,14 +439,8 @@ def cut (text : String) (room : Int) (ascii : Bool) : String :=
     else
       JSString.slice text 0 keep ++ glyph "ellipsis" ascii
 
-def crossesRows (move : MapMove) (rows : Array Int) : Bool :=
-  move.«to» < 0 ∨ numberAt rows move.«from» noStation ≠ numberAt rows move.«to» otherStation
-
 def tagCountText (tag : MapTag) : String :=
   "  " ++ toString tag.done ++ " of " ++ toString tag.total ++ " done"
-
-def putCommand (x : Int) (y : Int) (text : String) (tone : String) : MapCommand :=
-  { kind := "put", x := x, y := y, text := text, tones := repeated tone text.length, «to» := 0 }
 
 def stationLine (layout : MetroLayout) (i : Int) : Int :=
   numberAt layout.rowLine (numberAt layout.stationRow i 0) 0
@@ -456,14 +450,5 @@ def labelCode (station : MapStation) : String :=
     "S"
   else
     labelTone station.status
-
-def spotLayout  : MetroLayout :=
-  { narrow := false, perRow := 2, turn := 20, height := 3, stationRow := #[0, 0], stationSlot := #[0, 1], stationX := #[2, 14], rowStart := #[0], rowSize := #[2], rowTagLine := #[-1], rowLine := #[0], rowBottom := #[1], moveLine := #[], moveStart := #[], moveCrosses := #[], tagCount := #[], legX := #[], legFrom := #[], legTo := #[], startX := #[], startY := #[] }
-
-def spotStations  : Array MapStation :=
-  #[{ milestone := 0, status := "done", selected := false, tries := "", cap := 0, redone := 0, repairs := 0 }, { milestone := 1, status := "now", selected := true, tries := "", cap := 0, redone := 0, repairs := 0 }]
-
-def spotTexts  : MapTexts :=
-  { labels := #["intent", "contracts"], noteStation := #[], notes := #[], noteTones := #[], tags := #[], tagTones := #[], tagWhole := #[], moves := #[] }
 
 end Pure

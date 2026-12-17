@@ -509,3 +509,26 @@ test("a width that isn't a safe integer draws nothing, and the widest safe width
   }
   assert.deepEqual(draw(stateB, securityJump, Number.MAX_SAFE_INTEGER), draw(stateB, securityJump, 120));
 });
+
+test("the longest real history draws, every fold open, at every width in both styles", () => {
+  // Forty rounds through every step to Ship, each sent back to a different earlier step: every station but intent
+  // has moves back, and every fold is open, so every move back of the history is drawn.
+  const full = [...finished, "proved", "ship.build", "ship.ci"];
+  const targets = ["plan.intent", "plan.spec", "plan.write", "prove.implement"];
+  const names: string[] = [];
+  for (let round = 0; round < 40; round++) names.push(...full, targets[round % targets.length]!);
+  names.push(...full);
+  const start = Date.UTC(2026, 11, 1);
+  const history = names.map((step, k) => entry(step, new Date(start + k * 60_000).toISOString(), step === "plan.review" || step === "prove.attack" ? { try: 1 } : {}));
+  const progress = { ...record("prove.attack", history, { review: 1, attack: 1 }), setup: [] };
+  progress.plans[0]!.step = "ship.ci";
+  const expanded = new Set(Array.from({ length: 8 }, (_, milestone) => `fold:plan:refunds:${milestone}`));
+  const groups = progressGroups(progress, {}, { expanded }).filter(group => group.total !== undefined);
+  const moves = groups.flatMap(group => group.items).filter(item => item.jump !== undefined).length;
+  assert.ok(moves >= 40, `${moves} moves back`);
+  for (const style of styles) {
+    for (let width = 1; width <= 120; width++) {
+      for (const line of text(metroRows({ groups }, width, style))) assert.ok([...line].length <= width, `${[...line].length} > ${width}: ${line}`);
+    }
+  }
+});

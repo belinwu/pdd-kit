@@ -190,4 +190,98 @@ theorem repeated_nat (t : String) (n : Nat) : Pure.repeated t n = String.join (L
     rw [Pure.repeated, if_neg (by omega), show ((n + 1 : Nat) : Int) - 1 = (n : Int) by omega, ih]
     simp [List.replicate_succ]
 
+/-! The lookups: a loop's step, read against the recursive definition it is proven equal to. -/
+
+theorem numberFrom_end (xs : Array Int) (i : Int) (k : Nat) (fb : Int) (h : xs.size ≤ k) :
+    Pure.numberFrom xs i k fb = fb := by
+  rw [Pure.numberFrom]; simp [show k ≥ xs.size from h]
+
+theorem numberFrom_hit (xs : Array Int) (i : Int) (k : Nat) (fb : Int) (h : k < xs.size) (hk : (k : Int) = i) :
+    Pure.numberFrom xs i k fb = xs[k]! := by
+  rw [Pure.numberFrom]; simp [show ¬ k ≥ xs.size by omega, hk]
+
+theorem numberFrom_miss (xs : Array Int) (i : Int) (k : Nat) (fb : Int) (h : k < xs.size) (hk : ¬ (k : Int) = i) :
+    Pure.numberFrom xs i k fb = Pure.numberFrom xs i (k + 1) fb := by
+  rw [Pure.numberFrom]; simp [show ¬ k ≥ xs.size by omega, hk]
+
+theorem textFrom_end (xs : Array String) (i : Int) (k : Nat) (h : xs.size ≤ k) :
+    Pure.textFrom xs i k = "" := by
+  rw [Pure.textFrom]; simp [show k ≥ xs.size from h]
+
+theorem textFrom_hit (xs : Array String) (i : Int) (k : Nat) (h : k < xs.size) (hk : (k : Int) = i) :
+    Pure.textFrom xs i k = xs[k]! := by
+  rw [Pure.textFrom]; simp [show ¬ k ≥ xs.size by omega, hk]
+
+theorem textFrom_miss (xs : Array String) (i : Int) (k : Nat) (h : k < xs.size) (hk : ¬ (k : Int) = i) :
+    Pure.textFrom xs i k = Pure.textFrom xs i (k + 1) := by
+  rw [Pure.textFrom]; simp [show ¬ k ≥ xs.size by omega, hk]
+
+theorem flagFrom_end (xs : Array Bool) (i : Int) (k : Nat) (h : xs.size ≤ k) :
+    Pure.flagFrom xs i k = false := by
+  rw [Pure.flagFrom]; simp [show k ≥ xs.size from h]
+
+theorem flagFrom_hit (xs : Array Bool) (i : Int) (k : Nat) (h : k < xs.size) (hk : (k : Int) = i) :
+    Pure.flagFrom xs i k = xs[k]! := by
+  rw [Pure.flagFrom]; simp [show ¬ k ≥ xs.size by omega, hk]
+
+theorem flagFrom_miss (xs : Array Bool) (i : Int) (k : Nat) (h : k < xs.size) (hk : ¬ (k : Int) = i) :
+    Pure.flagFrom xs i k = Pure.flagFrom xs i (k + 1) := by
+  rw [Pure.flagFrom]; simp [show ¬ k ≥ xs.size by omega, hk]
+
+/-! repeated: a text written no times is empty, and writing it once more adds it at the end. -/
+
+theorem repeated_none (t : String) (n : Int) (h : n ≤ 0) : Pure.repeated t n = "" := by
+  rw [Pure.repeated]; simp [h]
+
+theorem repeated_succ (t : String) (m : Nat) : Pure.repeated t ((m : Int) + 1) = t ++ Pure.repeated t m := by
+  rw [Pure.repeated, if_neg (by omega), show (m : Int) + 1 - 1 = m by omega]
+
+theorem repeated_snoc (t : String) : ∀ m : Nat, Pure.repeated t ((m : Int) + 1) = Pure.repeated t m ++ t
+  | 0 => by
+    rw [repeated_succ, repeated_none t ((0 : Nat) : Int) (by omega)]
+    simp
+  | m + 1 => by
+    have ih := repeated_snoc t m
+    rw [repeated_succ t m] at ih
+    have e : ((m + 1 : Nat) : Int) = (m : Int) + 1 := by push_cast; rfl
+    rw [repeated_succ t (m + 1), e, repeated_succ t m, String.append_assoc, ← ih]
+
+/-! A mark and a tone read from their contracts: every status, the four named and any other, has its one value. -/
+
+theorem mark_eq (status : String) (ascii : Bool) (a : String)
+    (h1 : status = "done" → a = if ascii = true then "x" else "✓")
+    (h2 : status = "now" → a = if ascii = true then "*" else "●")
+    (h3 : status = "to-do" → a = if ascii = true then "o" else "○")
+    (h5 : ¬status = "done" → ¬status = "now" → ¬status = "to-do" → a = if ascii = true then "!" else "✗") :
+    a = Pure.stationMark status ascii := by
+  unfold Pure.stationMark
+  by_cases d : status = "done"
+  · rw [if_pos d]; exact h1 d
+  by_cases n : status = "now"
+  · rw [if_neg d, if_pos n]; exact h2 n
+  by_cases t : status = "to-do"
+  · rw [if_neg d, if_neg n, if_pos t]; exact h3 t
+  rw [if_neg d, if_neg n, if_neg t]; exact h5 d n t
+
+theorem tone_eq (status : String) (a : String)
+    (h1 : status = "done" → a = "d") (h2 : status = "now" → a = "n") (h3 : status = "to-do" → a = "t")
+    (h5 : ¬status = "done" → ¬status = "now" → ¬status = "to-do" → a = "s") :
+    a = Pure.statusTone status := by
+  unfold Pure.statusTone
+  by_cases d : status = "done"
+  · rw [if_pos d]; exact h1 d
+  by_cases n : status = "now"
+  · rw [if_neg d, if_pos n]; exact h2 n
+  by_cases t : status = "to-do"
+  · rw [if_neg d, if_neg n, if_pos t]; exact h3 t
+  rw [if_neg d, if_neg n, if_neg t]; exact h5 d n t
+
+theorem code_eq (station : MapStation) (a : String)
+    (h1 : station.selected = true → a = "S") (h2 : ¬station.selected = true → a = Pure.labelTone station.status) :
+    a = Pure.labelCode station := by
+  unfold Pure.labelCode
+  by_cases s : station.selected = true
+  · rw [if_pos s]; exact h1 s
+  · rw [if_neg s]; exact h2 s
+
 end MetroMap
