@@ -9,4 +9,4 @@ prove_correct readableType by
 
 prove_correct linkKind by
   velvet_vcgen [linkKind] with (expose_names; try finish)
-  all_goals (unfold Pure.linkKind; cases remote <;> cases inside <;> cases plain <;> cases folder <;> cases readable <;> simp_all <;> split_ifs <;> simp_all)
+  all_goals (unfold Pure.linkKind; cases canOpen <;> cases remote <;> cases inside <;> cases plain <;> cases folder <;> cases readable <;> simp_all <;> split_ifs <;> simp_all)

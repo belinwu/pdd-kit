@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { registry } from "../src/backends/registry.ts";
 import { runTool } from "../src/backends/tool-cli.ts";
 import { fileSpans } from "../src/progress/chat-preview.ts";
-import { fileLinker, linkedMarkdown, type FileLink } from "../src/progress/file-links.ts";
+import { fileLinker, linkedMarkdown, tuiOpensLinks, type FileLink } from "../src/progress/file-links.ts";
 import { previewRows, progressPanel, type PanelKey } from "../src/progress/view.ts";
 import { eventually } from "./support/eventually.ts";
 import { needsNativeAddon } from "./support/native-addon.ts";
@@ -18,7 +18,7 @@ const native = { skip: needsNativeAddon };
 const local = {};
 
 test("a file link opens a document in the default app, and a type a click could run gets none", () => {
-  const link = fileLinker("/work/my project", local, "linux")!;
+  const link = fileLinker("/work/my project", true, local, "linux");
   assert.equal(link("plans/refunds.md"), "file:///work/my%20project/plans/refunds.md");
   assert.equal(link("src/refunds.ts", 12), "file:///work/my%20project/src/refunds.ts");
   assert.equal(link(".github/pdd-kit/"), "file:///work/my%20project/.github/pdd-kit/");
@@ -26,7 +26,7 @@ test("a file link opens a document in the default app, and a type a click could 
 });
 
 test("a link never leaves the project or carries a control character", () => {
-  const link = fileLinker("/work/app", local, "linux")!;
+  const link = fileLinker("/work/app", true, local, "linux");
   assert.equal(link("../secrets.md"), undefined);
   assert.equal(link("plans/../../secrets.md"), undefined);
   assert.equal(link("/etc/motd.txt"), undefined);
@@ -37,31 +37,48 @@ test("a link never leaves the project or carries a control character", () => {
 });
 
 test("PDD_KIT_FILE_LINKS=vscode opens any file in VS Code at its line, and off turns links off", () => {
-  const link = fileLinker("/work/app", { PDD_KIT_FILE_LINKS: "vscode" }, "linux")!;
+  const link = fileLinker("/work/app", true, { PDD_KIT_FILE_LINKS: "vscode" }, "linux");
   assert.equal(link("src/refunds.js", 12), "vscode://file/work/app/src/refunds.js:12");
   assert.equal(link("plans/refunds.md"), "vscode://file/work/app/plans/refunds.md:1");
   assert.equal(link(".github/pdd-kit/"), undefined);
-  assert.equal(fileLinker("/work/app", { PDD_KIT_FILE_LINKS: "off" }, "linux"), undefined);
-  assert.equal(fileLinker("/work/app", { PDD_KIT_FILE_LINKS: "anything" }, "linux")!("a.md"), "file:///work/app/a.md");
+  assert.equal(fileLinker("/work/app", true, { PDD_KIT_FILE_LINKS: "off" }, "linux")("a.md"), undefined);
+  assert.equal(fileLinker("/work/app", true, { PDD_KIT_FILE_LINKS: "anything" }, "linux")("a.md"), "file:///work/app/a.md");
+});
+
+test("with nothing here to open a clicked link, every path stays plain text, in either mode", () => {
+  for (const env of [local, { PDD_KIT_FILE_LINKS: "vscode" }]) {
+    const link = fileLinker("/work/app", false, env, "linux");
+    assert.deepEqual(["plans/a.md", "src/a.ts", ".github/pdd-kit/"].map(path => link(path, 3)), [undefined, undefined, undefined], JSON.stringify(env));
+  }
+});
+
+test("a TUI that handles the mouse opens links with the system's opener: always on macOS and Windows, with xdg-open on PATH on Linux", async t => {
+  const bin = temporary("pdd-kit-opener-");
+  t.after(() => rm(bin, { recursive: true, force: true }));
+  assert.equal(tuiOpensLinks({ PATH: bin }, "linux"), false);
+  await writeFile(join(bin, "xdg-open"), "#!/bin/sh\n", { mode: 0o755 });
+  assert.equal(tuiOpensLinks({ PATH: bin }, "linux"), true);
+  assert.equal(tuiOpensLinks({ PATH: "" }, "darwin"), true);
+  assert.equal(tuiOpensLinks({ PATH: "" }, "win32"), true);
 });
 
 test("files on another machine get no links: over SSH, in a Codespace or a dev container", () => {
   for (const env of [{ SSH_CONNECTION: "10.0.0.1 22 10.0.0.2 22" }, { SSH_TTY: "/dev/pts/1" }, { CODESPACES: "true" }, { REMOTE_CONTAINERS: "true" }]) {
-    assert.equal(fileLinker("/work/app", env, "linux"), undefined, JSON.stringify(env));
+    assert.equal(fileLinker("/work/app", true, env, "linux")("a.md"), undefined, JSON.stringify(env));
   }
 });
 
 test("in WSL a file link goes through wsl.localhost for a Windows terminal, and VS Code's terminal keeps the Linux path", () => {
   const wsl = { WSL_DISTRO_NAME: "Ubuntu 24.04" };
-  assert.equal(fileLinker("/home/me/app", wsl, "linux")!("plans/a.md"), "file://wsl.localhost/Ubuntu%2024.04/home/me/app/plans/a.md");
-  assert.equal(fileLinker("/home/me/app", { ...wsl, TERM_PROGRAM: "vscode" }, "linux")!("plans/a.md"), "file:///home/me/app/plans/a.md");
-  assert.equal(fileLinker("/home/me/app", { ...wsl, PDD_KIT_FILE_LINKS: "vscode" }, "linux")!("src/a.ts", 3), "vscode://vscode-remote/wsl+Ubuntu%2024.04/home/me/app/src/a.ts:3");
+  assert.equal(fileLinker("/home/me/app", true, wsl, "linux")("plans/a.md"), "file://wsl.localhost/Ubuntu%2024.04/home/me/app/plans/a.md");
+  assert.equal(fileLinker("/home/me/app", true, { ...wsl, TERM_PROGRAM: "vscode" }, "linux")("plans/a.md"), "file:///home/me/app/plans/a.md");
+  assert.equal(fileLinker("/home/me/app", true, { ...wsl, PDD_KIT_FILE_LINKS: "vscode" }, "linux")("src/a.ts", 3), "vscode://vscode-remote/wsl+Ubuntu%2024.04/home/me/app/src/a.ts:3");
 });
 
 test("on Windows a link names the drive", () => {
-  assert.equal(fileLinker("C:\\work\\app", local, "win32")!("plans/a.md"), "file:///C:/work/app/plans/a.md");
-  assert.equal(fileLinker("C:\\work\\app", { PDD_KIT_FILE_LINKS: "vscode" }, "win32")!("src/a.ts", 3), "vscode://file/C:/work/app/src/a.ts:3");
-  assert.equal(fileLinker("C:\\work\\app", local, "win32")!("..\\b.md"), undefined);
+  assert.equal(fileLinker("C:\\work\\app", true, local, "win32")("plans/a.md"), "file:///C:/work/app/plans/a.md");
+  assert.equal(fileLinker("C:\\work\\app", true, { PDD_KIT_FILE_LINKS: "vscode" }, "win32")("src/a.ts", 3), "vscode://file/C:/work/app/src/a.ts:3");
+  assert.equal(fileLinker("C:\\work\\app", true, local, "win32")("..\\b.md"), undefined);
 });
 
 const fake: FileLink = (path, line) => path.startsWith("..") || path.endsWith(".js") ? undefined : `link:${path}${line === undefined ? "" : `@${line}`}`;
@@ -102,7 +119,7 @@ async function project(t: TestContext, files: Record<string, string>): Promise<s
 
 const isolated = Object.fromEntries(["PDD_KIT_FILE_LINKS", "SSH_CONNECTION", "SSH_TTY", "CODESPACES", "REMOTE_CONTAINERS", "WSL_DISTRO_NAME", "TERM_PROGRAM", "ATOMIC_SESSION_ID", "PI_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "COPILOT_AGENT_SESSION_ID", "CODEX_THREAD_ID", "CODEX_SESSION_ID", "FACTORY_SESSION_ID", "KIRO_SESSION_ID", "GEMINI_CLI", "AMP_THREAD_ID", "OPENCODE_SESSION_ID"].map(name => [name, undefined]));
 
-test("in the panel a step's files open on a click, and so do the links of a Markdown file it shows", native, async t => {
+async function openPlanInPanel(t: TestContext, opener?: { xdgOpen: boolean }): Promise<{ root: string; preview: string; shown: string }> {
   setVariables(t, isolated);
   const root = await project(t, {
     "plans/refunds.md": "Status: draft\n\n# Refunds\n\n## Decisions\n\n- **Cap?** **Answer:** the payment. See [the source](../src/refunds.ts) and [the web](https://example.com).\n",
@@ -110,6 +127,12 @@ test("in the panel a step's files open on a click, and so do the links of a Mark
   });
   const err: string[] = [];
   assert.equal(await runTool("progress", "record", ["refunds", "plan.intent", "--project", root], { out: () => undefined, err: text => void err.push(text) }, new AbortController().signal, registry), 0, err.join(""));
+  if (opener !== undefined) {
+    const bin = join(root, ".bin");
+    await mkdir(bin);
+    if (opener.xdgOpen) await writeFile(join(bin, "xdg-open"), "#!/bin/sh\n", { mode: 0o755 });
+    setVariables(t, { PATH: bin });
+  }
   let wake = () => {};
   const rendered = () => new Promise<void>(done => void (wake = done));
   let next = rendered();
@@ -118,19 +141,37 @@ test("in the panel a step's files open on a click, and so do the links of a Mark
     requestRender: () => wake(), close: () => {}, isClose: data => data === "\x1b",
     keyOf: data => ({ "\r": "open" } as Record<string, PanelKey>)[data], rows: () => 40, ascii: false,
     renderMarkdown: text => text.split("\n"), hyperlink: (text, url) => `<${url}|${text}>`,
+    ...opener === undefined ? {} : { opensLinksItself: true },
   });
   t.after(() => panel.dispose());
   await next;
   next = rendered();
   panel.handleInput("\r");
   await next;
-  const url = (line: string | undefined) => /<(file:[^|]+)\|/.exec(line ?? "")?.[1];
   const preview = await eventually(() => panel.render(100).find(line => line.includes("plans/refunds.md#decisions")), { signal: t.signal });
-  assert.equal(fileURLToPath(url(preview)!), join(root, "plans", "refunds.md"), preview);
   next = rendered();
   panel.handleInput("\r");
   await next;
   const shown = await eventually(() => panel.render(100).find(line => line.includes("the source")), { signal: t.signal });
+  return { root, preview, shown };
+}
+
+test("in the panel a step's files open on a click, and so do the links of a Markdown file it shows", native, async t => {
+  const { root, preview, shown } = await openPlanInPanel(t);
+  assert.equal(fileURLToPath(/<(file:[^|]+)\|/.exec(preview)![1]!), join(root, "plans", "refunds.md"), preview);
   assert.equal(fileURLToPath(/\]\(<(file:[^>]+)>\)/.exec(shown)![1]!), join(root, "src", "refunds.ts"), shown);
   assert.ok(shown.includes("[the web](https://example.com)"), shown);
+});
+
+const linux = { skip: needsNativeAddon || (process.platform !== "linux" && "macOS and Windows always have an opener") };
+
+test("a TUI that opens links itself links a step's files when xdg-open is on PATH", linux, async t => {
+  const { root, preview } = await openPlanInPanel(t, { xdgOpen: true });
+  assert.equal(fileURLToPath(/<(file:[^|]+)\|/.exec(preview)![1]!), join(root, "plans", "refunds.md"), preview);
+});
+
+test("when the TUI opens links itself and has no opener, a step's files and a plan's links to the project show as plain text", linux, async t => {
+  const { preview, shown } = await openPlanInPanel(t, { xdgOpen: false });
+  assert.ok(!preview.includes("<file:") && preview.includes("1. plans/refunds.md#decisions"), preview);
+  assert.ok(shown.includes("See the source and [the web](https://example.com)."), shown);
 });

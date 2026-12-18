@@ -96,6 +96,7 @@ export default function pddKit(pi: ExtensionAPI): void {
         putInPrompt: text => ctx.ui.pasteToEditor(text),
         renderMarkdown: (text, width) => new Markdown(text, 0, 0, getMarkdownTheme()).render(width),
         ...getCapabilities().hyperlinks ? { hyperlink } : {},
+        opensLinksItself: tui.mode === "fullscreen",
       }), { overlay: true });
     },
   });

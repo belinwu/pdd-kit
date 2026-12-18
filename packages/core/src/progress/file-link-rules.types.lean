@@ -8,8 +8,8 @@ namespace Pure
 def readableType (extension : String) : Bool :=
   extension = "md" ∨ extension = "markdown" ∨ extension = "txt" ∨ extension = "json" ∨ extension = "jsonc" ∨ extension = "yaml" ∨ extension = "yml" ∨ extension = "toml" ∨ extension = "lean" ∨ extension = "tla" ∨ extension = "cfg" ∨ extension = "rs" ∨ extension = "c" ∨ extension = "h" ∨ extension = "cs" ∨ extension = "fst" ∨ extension = "fsti" ∨ extension = "ts" ∨ extension = "tsx" ∨ extension = "mts" ∨ extension = "cts"
 
-def linkKind (mode : String) (remote : Bool) (inside : Bool) (plain : Bool) (folder : Bool) (readable : Bool) : String :=
-  if mode = "off" ∨ remote ∨ ¬(inside) ∨ ¬(plain) then
+def linkKind (mode : String) (canOpen : Bool) (remote : Bool) (inside : Bool) (plain : Bool) (folder : Bool) (readable : Bool) : String :=
+  if ¬(canOpen) ∨ mode = "off" ∨ remote ∨ ¬(inside) ∨ ¬(plain) then
     ""
   else
     if mode = "vscode" then

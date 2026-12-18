@@ -9,18 +9,19 @@ export function readableType(extension: string): boolean {
 }
 
 /**
- * How a link to a project path opens: "file" in the default app, "vscode" in VS Code, or "" for no link. `mode` is
- * `PDD_KIT_FILE_LINKS` read as "file", "vscode" or "off"; `remote` says the files are on another machine than the
- * terminal; `inside` that the path stays in the project; `plain` that it holds no control character; `folder` that it
- * names a folder; `readable` that its type is one `readableType` accepts.
+ * How a link to a project path opens: "file" in the default app, "vscode" in VS Code, or "" for none, so the path shows
+ * as plain text. `canOpen` says something here opens a clicked link: the terminal, or the TUI's own opener when it
+ * handles the mouse. `mode` is `PDD_KIT_FILE_LINKS` read as "file", "vscode" or "off"; `remote` says the files are on
+ * another machine than the terminal; `inside` that the path stays in the project; `plain` that it holds no control
+ * character; `folder` that it names a folder; `readable` that its type is one `readableType` accepts.
  */
-export function linkKind(mode: string, remote: boolean, inside: boolean, plain: boolean, folder: boolean, readable: boolean): string {
-  // A link opens only a path inside the project with no control character, and none when links are off or the files are elsewhere
-  //@ ensures \result !== "" ==> (mode !== "off" && !remote && inside && plain)
-  //@ ensures \result === "vscode" <==> (mode === "vscode" && !remote && inside && plain && !folder)
-  //@ ensures \result === "file" <==> (mode !== "vscode" && mode !== "off" && !remote && inside && plain && (folder || readable))
+export function linkKind(mode: string, canOpen: boolean, remote: boolean, inside: boolean, plain: boolean, folder: boolean, readable: boolean): string {
+  // A path is a link only when something here opens it, it stays in the project with no control character, links are on and the files are here
+  //@ ensures \result !== "" ==> (canOpen && mode !== "off" && !remote && inside && plain)
+  //@ ensures \result === "vscode" <==> (canOpen && mode === "vscode" && !remote && inside && plain && !folder)
+  //@ ensures \result === "file" <==> (canOpen && mode !== "vscode" && mode !== "off" && !remote && inside && plain && (folder || readable))
   //@ ensures \result === "" || \result === "file" || \result === "vscode"
-  if (mode === "off" || remote || !inside || !plain) return "";
+  if (!canOpen || mode === "off" || remote || !inside || !plain) return "";
   if (mode === "vscode") return folder ? "" : "vscode";
   return folder || readable ? "file" : "";
 }

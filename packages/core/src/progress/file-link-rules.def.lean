@@ -12,10 +12,10 @@ method readableType (extension : String) returns (res : Bool)
   do
     return Pure.readableType extension
 
-method linkKind (mode : String) (remote : Bool) (inside : Bool) (plain : Bool) (folder : Bool) (readable : Bool) returns (res : String)
-  ensures ensures_1: (res ≠ "" → mode ≠ "off" ∧ ¬(remote) ∧ inside ∧ plain : Prop)
-  ensures ensures_2: (res = "vscode" ↔ mode = "vscode" ∧ ¬(remote) ∧ inside ∧ plain ∧ ¬(folder) : Prop)
-  ensures ensures_3: (res = "file" ↔ mode ≠ "vscode" ∧ mode ≠ "off" ∧ ¬(remote) ∧ inside ∧ plain ∧ (folder ∨ readable) : Prop)
+method linkKind (mode : String) (canOpen : Bool) (remote : Bool) (inside : Bool) (plain : Bool) (folder : Bool) (readable : Bool) returns (res : String)
+  ensures ensures_1: (res ≠ "" → canOpen ∧ mode ≠ "off" ∧ ¬(remote) ∧ inside ∧ plain : Prop)
+  ensures ensures_2: (res = "vscode" ↔ canOpen ∧ mode = "vscode" ∧ ¬(remote) ∧ inside ∧ plain ∧ ¬(folder) : Prop)
+  ensures ensures_3: (res = "file" ↔ canOpen ∧ mode ≠ "vscode" ∧ mode ≠ "off" ∧ ¬(remote) ∧ inside ∧ plain ∧ (folder ∨ readable) : Prop)
   ensures ensures_4: (res = "" ∨ res = "file" ∨ res = "vscode" : Prop)
   do
-    return Pure.linkKind mode remote inside plain folder readable
+    return Pure.linkKind mode canOpen remote inside plain folder readable

@@ -4,6 +4,7 @@
  */
 import { posix, win32 } from "node:path";
 
+import { resolveProgram } from "../program-launch.ts";
 import { linkKind, readableType } from "./file-link-rules.ts";
 import { headingLines } from "./file-view.ts";
 
@@ -26,15 +27,24 @@ const elsewhere = (env: NodeJS.ProcessEnv) => [env.SSH_CONNECTION, env.SSH_TTY, 
 const encodedPath = (path: string) => path.split("/").map((part, index) => index === 1 && /^[A-Za-z]:$/.test(part) ? part : encodeURIComponent(part)).join("/");
 
 /**
- * Links for the project at `root`, or undefined when none can open here: `PDD_KIT_FILE_LINKS=off`, or the files are on
- * another machine. Whether a path gets a link, and which kind, is `linkKind`'s proved decision: never for a path that
- * leaves the project or holds a control character, and in `file` mode never for a type a click could run. In WSL, a
- * `file` link goes through `wsl.localhost`, so a Windows terminal can open it.
+ * Whether a TUI that handles the mouse itself can open a clicked link, as Atomic's and Pi's fullscreen modes do with the
+ * system's opener: `open` on macOS and `rundll32` on Windows are always there, and on Linux, WSL included, it takes an
+ * `xdg-open` on PATH.
  */
-export function fileLinker(root: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): FileLink | undefined {
+export function tuiOpensLinks(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): boolean {
+  return platform === "darwin" || platform === "win32" || resolveProgram("xdg-open", env, platform) !== undefined;
+}
+
+/**
+ * Links for the project at `root`. Whether a path gets a link, and which kind, is `linkKind`'s proved decision: none
+ * when nothing here opens a clicked link (`canOpen`), `PDD_KIT_FILE_LINKS=off` or the files are on another machine,
+ * never for a path that leaves the project or holds a control character, and in `file` mode never for a type a click
+ * could run. A path without a link shows as plain text. In WSL, a `file` link goes through `wsl.localhost`, so a Windows
+ * terminal can open it.
+ */
+export function fileLinker(root: string, canOpen: boolean, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): FileLink {
   const mode = fileLinkMode(env);
   const remote = elsewhere(env);
-  if (linkKind(mode, remote, true, true, false, true) === "") return undefined;
   const paths = platform === "win32" ? win32 : posix;
   const top = paths.resolve(root);
   const distro = platform === "linux" ? env.WSL_DISTRO_NAME?.trim() || undefined : undefined;
@@ -45,7 +55,7 @@ export function fileLinker(root: string, env: NodeJS.ProcessEnv = process.env, p
     const inside = paths.relative(top, absolute);
     const within = inside !== ".." && !inside.startsWith(`..${paths.sep}`) && !paths.isAbsolute(inside);
     const extension = /\.([^./]+)$/.exec(path)?.[1]?.toLowerCase() ?? "";
-    const kind = linkKind(mode, remote, within, plain, folder, readableType(extension));
+    const kind = linkKind(mode, canOpen, remote, within, plain, folder, readableType(extension));
     if (kind === "") return undefined;
     const slashed = (platform === "win32" ? `/${absolute.replaceAll("\\", "/")}` : absolute) + (folder && absolute !== top ? "/" : "");
     if (kind === "vscode") {

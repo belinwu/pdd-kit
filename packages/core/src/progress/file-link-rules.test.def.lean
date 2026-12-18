@@ -50,3 +50,13 @@ method spotOffStaysPlain  returns (res : String)
   ensures ensures_1: (res = "" : Prop)
   do
     return Pure.spotOffStaysPlain
+
+method spotNoOpenerStaysPlain  returns (res : String)
+  ensures ensures_1: (res = "" : Prop)
+  do
+    return Pure.spotNoOpenerStaysPlain
+
+method spotNoOpenerInVsCode  returns (res : String)
+  ensures ensures_1: (res = "" : Prop)
+  do
+    return Pure.spotNoOpenerInVsCode

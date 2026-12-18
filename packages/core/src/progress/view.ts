@@ -8,7 +8,7 @@ import { progressFile, progressRoot, readProgress, RecordUnreadable, type PlanPr
 import { completionDelay } from "./completion-delay.ts";
 import { chatLink, type Agent } from "./chat-place.ts";
 import { openableFiles, previewFound, previewSpans, previewOf, selectedFileLine, type Preview } from "./chat-preview.ts";
-import { fileLinker, linkedMarkdown, type FileLink } from "./file-links.ts";
+import { fileLinker, linkedMarkdown, tuiOpensLinks, type FileLink } from "./file-links.ts";
 import { fileViewLines, readFileView, vsCodeOpener, type FileView } from "./file-view.ts";
 import type { StepFile, StepFiles } from "./step-files.ts";
 import type { ChatReader } from "./chat-readers/reader.ts";
@@ -251,6 +251,12 @@ export interface ProgressPanelHost {
    * files and the links in a Markdown file open in the person's default app, or in VS Code with `PDD_KIT_FILE_LINKS=vscode`.
    */
   hyperlink?(text: string, url: string): string;
+  /**
+   * Whether the TUI opens a clicked link itself, as a fullscreen TUI that handles the mouse does, rather than the
+   * terminal. Then links show only where the system's opener is there (`tuiOpensLinks`): without it, a step's files and a
+   * Markdown file's links to the project show as plain text. Default: false, the terminal opens them.
+   */
+  opensLinksItself?: boolean;
 }
 
 /** A panel over the chat that shows the whole checklist, follows the record while open, and closes on Esc. */
@@ -377,7 +383,7 @@ export function progressPanel(cwd: string, given: ProgressPanelHost): ProgressPa
   const root = progressRoot(cwd).catch(() => cwd);
   let link: FileLink | undefined;
   void root.then(at => {
-    link = host.hyperlink === undefined ? undefined : fileLinker(at);
+    link = host.hyperlink === undefined ? undefined : fileLinker(at, host.opensLinksItself !== true || tuiOpensLinks());
   });
   const openables = () => panelChecklist(content).flatMap(row => row.open === undefined ? [] : [row.open]);
   const load = async () => {
