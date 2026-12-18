@@ -1,0 +1,3 @@
+### Added
+
+- In `/pdd-status`, click a step's file, or a link in a plan the panel shows, to open it in your default app, in terminals that show links. `PDD_KIT_FILE_LINKS=vscode` opens files in VS Code at their line instead.

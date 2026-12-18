@@ -8,6 +8,7 @@ import { progressFile, progressRoot, readProgress, RecordUnreadable, type PlanPr
 import { completionDelay } from "./completion-delay.ts";
 import { chatLink, type Agent } from "./chat-place.ts";
 import { openableFiles, previewFound, previewSpans, previewOf, selectedFileLine, type Preview } from "./chat-preview.ts";
+import { fileLinker, linkedMarkdown, type FileLink } from "./file-links.ts";
 import { fileViewLines, readFileView, vsCodeOpener, type FileView } from "./file-view.ts";
 import type { StepFile, StepFiles } from "./step-files.ts";
 import type { ChatReader } from "./chat-readers/reader.ts";
@@ -245,6 +246,11 @@ export interface ProgressPanelHost {
   renderMarkdown?(text: string, width: number): readonly string[];
   /** Opens the project file `path` at `line` in the person's editor. Default: VS Code when `code` is on PATH; the file view offers `o` only when there is one. */
   openInEditor?(path: string, line: number): void;
+  /**
+   * Makes `text` open `url` on a click, as an OSC 8 hyperlink. Pass it only when the terminal shows them: then a step's
+   * files and the links in a Markdown file open in the person's default app, or in VS Code with `PDD_KIT_FILE_LINKS=vscode`.
+   */
+  hyperlink?(text: string, url: string): string;
 }
 
 /** A panel over the chat that shows the whole checklist, follows the record while open, and closes on Esc. */
@@ -322,11 +328,15 @@ export function panelRows(content: PanelContent, width: number, host: BoxHost, s
 }
 
 /** A preview in a box: `scroll` lines down, as many lines as `height` holds, and the keys it takes in its bottom edge. */
-export function previewRows(preview: Preview, width: number, height: number, scroll: number, host: BoxHost & { putInPrompt?: unknown }, selectedFile?: number): string[] {
+export function previewRows(preview: Preview, width: number, height: number, scroll: number, host: BoxHost & { putInPrompt?: unknown; hyperlink?: ProgressPanelHost["hyperlink"] }, selectedFile?: number, link?: FileLink): string[] {
   const style = styleOf(host);
   const inner = Math.max(1, width - 4);
   const files = openableFiles(preview.files).length;
-  const lines = previewSpans(preview, inner, style, { numberFiles: true, measure: host.measure, ...files > 0 ? { selectedFile: selectedFile ?? 0 } : {} }).map(spans => spans.map(span => span.tone === undefined || host.paint === undefined ? span.text : host.paint(span.tone, span.text)).join(""));
+  const linking = host.hyperlink === undefined || link === undefined ? {} : { link };
+  const lines = previewSpans(preview, inner, style, { numberFiles: true, measure: host.measure, ...linking, ...files > 0 ? { selectedFile: selectedFile ?? 0 } : {} }).map(spans => spans.map(span => {
+    const painted = span.tone === undefined || host.paint === undefined ? span.text : host.paint(span.tone, span.text);
+    return span.link === undefined || host.hyperlink === undefined ? painted : host.hyperlink(painted, span.link);
+  }).join(""));
   const room = Math.max(1, height - 2);
   const top = Math.max(0, Math.min(scroll, lines.length - room));
   const cues = (files > 0 ? panelCues.files : panelCues.preview).filter(cue => cue !== "p put in prompt" || (host.putInPrompt !== undefined && preview.place !== undefined)).map(cue => host.ascii ? cue.replace("↑↓", "Up/Down") : cue);
@@ -365,6 +375,10 @@ export function progressPanel(cwd: string, given: ProgressPanelHost): ProgressPa
   const previews = new Map<string, Preview>();
   const shown = ({ preview, files }: NonNullable<typeof open>): Preview => files === undefined ? preview : { ...preview, files };
   const root = progressRoot(cwd).catch(() => cwd);
+  let link: FileLink | undefined;
+  void root.then(at => {
+    link = host.hyperlink === undefined ? undefined : fileLinker(at);
+  });
   const openables = () => panelChecklist(content).flatMap(row => row.open === undefined ? [] : [row.open]);
   const load = async () => {
     const at = await root;
@@ -456,14 +470,17 @@ export function progressPanel(cwd: string, given: ProgressPanelHost): ProgressPa
     if (closed || open === undefined || request !== readRequest) return;
     const view = await readFileView(at, file);
     if (closed || view === undefined || open === undefined || request !== readRequest) return;
-    reading = { view, scroll: 0, layout: width => fileViewLines(view, width, { ...host.renderMarkdown === undefined ? {} : { renderMarkdown: host.renderMarkdown }, measure: host.measure }) };
+    const render = host.renderMarkdown;
+    const linked = link;
+    const renderMarkdown = render === undefined ? undefined : linked === undefined ? render : (text: string, width: number) => render(linkedMarkdown(text, view.path, linked, view.firstLine), width);
+    reading = { view, scroll: 0, layout: width => fileViewLines(view, width, { ...renderMarkdown === undefined ? {} : { renderMarkdown }, measure: host.measure }) };
     host.requestRender();
   };
   return {
     render: width => {
       lastWidth = width;
       if (reading !== undefined) return fileRows(reading.view, readLines(width), width, height(), reading.scroll, host);
-      return open === undefined ? panelRows(content, width, host, selected) : previewRows(shown(open), width, height(), open.scroll, host, open.file);
+      return open === undefined ? panelRows(content, width, host, selected) : previewRows(shown(open), width, height(), open.scroll, host, open.file, link);
     },
     invalidate() {
       if (reading !== undefined) reading.lines = undefined;
