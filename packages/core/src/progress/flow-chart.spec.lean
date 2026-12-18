@@ -690,3 +690,51 @@ theorem wellRow_sizes (row : Row2) (h : Pure.wellRow row = true) : row.u.size = 
   exact ((paired_iff _ _).mp h.2.2).1
 
 end FlowChart
+
+-- Lemmas for the proofs of the narrow sections.
+namespace FlowChart
+
+/-- A picked jump is the only pick: no box, no fold and no earlier jump is picked with it. -/
+theorem only_jump (pick : FlowPick) (i : Int) (j : Nat) (P : Prop) (R : Nat → Prop)
+    (h1 : Pure.onePick pick = true) (h2 : 0 ≤ pick.jump ∧ pick.jump = ↑j) :
+    ¬ (Pure.boxPicked pick i = true ∨ Pure.foldPicked pick i = true ∧ P ∨ ∃ q < j, Pure.jumpPicked pick ↑q = true ∧ R q) := by
+  simp only [Pure.onePick, decide_eq_true_eq] at h1
+  rintro (h | ⟨h, _⟩ | ⟨q, hq, h, _⟩)
+  · simp only [Pure.boxPicked, decide_eq_true_eq] at h; omega
+  · simp only [Pure.foldPicked, decide_eq_true_eq] at h; omega
+  · simp only [Pure.jumpPicked, decide_eq_true_eq] at h; omega
+
+/-- What a box's part of the chart holds, said pick by pick. -/
+theorem pickedIn_iff (pick : FlowPick) (boxes : Array FlowBox) (jumps : Array FlowJump) (i : Int)
+    (h0 : 0 ≤ i) (h1 : i < boxes.size) :
+    Pure.pickedIn pick boxes jumps i = true ↔
+      (Pure.boxPicked pick i = true ∨ Pure.foldPicked pick i = true ∧ 0 < boxes[i.toNat]!.folded ∨
+        ∃ q < jumps.size, Pure.jumpPicked pick ↑q = true ∧ jumps[q]!.box = i) := by
+  unfold Pure.pickedIn
+  simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, Pure.jumpPicked]
+  constructor
+  · rintro (h | ⟨hf, _, _, hp⟩ | ⟨a, b, c⟩)
+    · exact Or.inl h
+    · exact Or.inr (Or.inl ⟨hf, hp⟩)
+    · exact Or.inr (Or.inr ⟨pick.jump.toNat, by omega, by omega, by rw [← c]⟩)
+  · rintro (h | ⟨hf, hp⟩ | ⟨q, hq, ⟨a, b⟩, c⟩)
+    · exact Or.inl h
+    · exact Or.inr (Or.inl ⟨hf, h0, h1, hp⟩)
+    · refine Or.inr (Or.inr ⟨a, by omega, ?_⟩)
+      rw [show pick.jump.toNat = q by omega]; exact c
+
+end FlowChart
+
+namespace FlowChart
+
+theorem push_get_ite {α : Type} [Inhabited α] (xs : Array α) (x : α) (r : Nat) :
+    (xs.push x)[r]! = if r < xs.size then xs[r]! else if r = xs.size then x else default := by
+  split_ifs with h1 h2
+  · exact push_get_lt xs x r h1
+  · exact push_get_eq xs x r h2
+  · rw [getElem!_neg]; simp; omega
+
+theorem quiet_of_tones (u : Array Part) (h : ∀ k < u.size, (u[k]!).tone ≠ "selected") : Pure.quietFrom u 0 = true :=
+  (quiet_iff u).mpr h
+
+end FlowChart

@@ -1489,6 +1489,9 @@ export function jumpsBefore(jumps: FlowJump[], i: number): number {
 /** A row of the narrow chart: its shapes in both styles, fullest first, and what it draws. */
 export interface FlowShapes { shapes: Row2[]; kind: string }
 
+/** How many jumps leave a box, and the place of the last of them (-1 for none). */
+export interface FlowTally { count: number; last: number }
+
 /** A single shape of words, `lead` symbols first when there are any, in `tone`. */
 export function leadAndWords(leadU: string, leadA: string, words: string, tone: string): Row2 {
   // Its symbols, then its words, all in its tone
@@ -1671,6 +1674,90 @@ export function stopShapes(b: FlowBox, outcome: string): Row2[] {
   return [full, teed, marked, narrow];
 }
 
+/** The rows that start box `i`'s part of the narrow chart: its stage's tag when it starts one, the box, its facts, and its fold, and which of them shows the selection. */
+export function narrowHead(b: FlowBox, i: number, picked: boolean, joint: string, foldChosen: boolean): FlowShapes[] {
+  //@ requires boxFits(b, i) && !(picked && foldChosen)
+  //@ type r nat
+  //@ type k nat
+  // Note: the box's row comes after the stage's tag, and the facts and fold after it.
+  //@ ensures \result.length >= 1 + (b.stage !== "" ? 1 : 0)
+  //@ ensures forall(r: nat, r < \result.length ==> \result[r].shapes.length >= 1 && forall(k: nat, k < \result[r].shapes.length ==> wellRow(\result[r].shapes[k]) && \result[r].shapes[k].u.length >= 1))
+  //@ ensures \result[(b.stage !== "" ? 1 : 0)].kind === "box" && \result[(b.stage !== "" ? 1 : 0)].shapes.length === 3
+  //@ ensures forall(k: nat, k < 3 ==> exists(p: nat, p < \result[(b.stage !== "" ? 1 : 0)].shapes[k].u.length && \result[(b.stage !== "" ? 1 : 0)].shapes[k].u[p].box === i && \result[(b.stage !== "" ? 1 : 0)].shapes[k].u[p].symbol && \result[(b.stage !== "" ? 1 : 0)].shapes[k].u[p].tone === b.status))
+  //@ ensures \result[(b.stage !== "" ? 1 : 0)].shapes[2].u[0].box === i && \result[(b.stage !== "" ? 1 : 0)].shapes[2].u[0].symbol && \result[(b.stage !== "" ? 1 : 0)].shapes[2].u[0].tone === b.status
+  //@ ensures forall(r: nat, forall(k: nat, r < \result.length && k < \result[r].shapes.length && (r === (b.stage !== "" ? 1 : 0) || showsFrom(\result[r].shapes[0].u, 0)) ==> startsClear(\result[r].shapes[k])))
+  //@ ensures forall(r: nat, forall(k: nat, r < \result.length && k < \result[r].shapes.length ==> (showsFrom(\result[r].shapes[0].u, 0) ==> showsFrom(\result[r].shapes[k].u, 0)) && (!showsFrom(\result[r].shapes[0].u, 0) ==> quietFrom(\result[r].shapes[k].u, 0))))
+  // Note: one row at most shows the selection, and one does when the name or the fold is picked.
+  //@ ensures forall(r: nat, forall(q: nat, r < \result.length && q < \result.length && showsFrom(\result[r].shapes[0].u, 0) && showsFrom(\result[q].shapes[0].u, 0) ==> r === q))
+  //@ ensures exists(r: nat, r < \result.length && showsFrom(\result[r].shapes[0].u, 0)) <==> (picked || (foldChosen && b.folded > 0))
+  const rows: FlowShapes[] = [];
+  if (b.stage !== "") {
+    const tag = stageTag(b, b.stage.length, false);
+    const narrowTag = stageTag(b, b.stage.length, true);
+    rows.push({ shapes: [tag, narrowTag], kind: "stage" });
+  }
+  const box = putBox(emptyRow(), 0, 0, b, i, picked);
+  const bare = bareBox(b, i, picked, false);
+  const narrowBox = bareBox(b, i, picked, true);
+  rows.push({ shapes: [box, bare, narrowBox], kind: "box" });
+  if (b.tries !== "" || b.redone > 0) {
+    const note = putNote(emptyRow(), b);
+    rows.push({ shapes: [note], kind: "note" });
+  }
+  if (b.folded > 0) {
+    const fold = foldShapes(b, joint, foldChosen);
+    rows.push({ shapes: fold, kind: "fold" });
+  }
+  return rows;
+}
+
+/** How many of `jumps` leave box `i`, and the place of the last of them (-1 for none). */
+export function jumpTally(jumps: FlowJump[], i: number): FlowTally {
+  //@ type j nat
+  // Note: the count of the jumps that leave box `i`, and the last of them.
+  //@ ensures \result.count >= 0 && \result.last >= 0 - 1 && \result.last < jumps.length
+  let count = 0;
+  let last = noPart();
+  let j = 0;
+  while (j < jumps.length) {
+    //@ invariant j <= jumps.length && count >= 0 && last >= 0 - 1 && last < j
+    //@ decreases jumps.length - j
+    if (jumps[j]!.box === i) {
+      count = count + 1;
+      last = j;
+    }
+    j = j + 1;
+  }
+  return { count, last };
+}
+
+/** The rows that end box `i`'s part of the narrow chart: security's loop and its stops, and the spine down to the next box. */
+export function narrowTail(boxes: FlowBox[], i: number): FlowShapes[] {
+  //@ requires i >= 0 && i < boxes.length && boxFits(boxes[i], i)
+  //@ requires i + 1 < boxes.length ==> isStatus(boxes[i + 1].status)
+  //@ type r nat
+  //@ type k nat
+  // Note: none of them shows the selection.
+  //@ ensures forall(r: nat, r < \result.length ==> \result[r].shapes.length >= 1 && forall(k: nat, k < \result[r].shapes.length ==> wellRow(\result[r].shapes[k]) && \result[r].shapes[k].u.length >= 1 && quietFrom(\result[r].shapes[k].u, 0)))
+  const rows: FlowShapes[] = [];
+  const b = boxes[i]!;
+  if (b.milestone === 6) {
+    rows.push({ shapes: repairShapes(b), kind: "repair" });
+    rows.push({ shapes: stopShapes(b, "blocked"), kind: "stop" });
+    rows.push({ shapes: stopShapes(b, "failed"), kind: "stop" });
+  }
+  if (i + 1 < boxes.length) {
+    const travelled = boxes[i + 1]!.status !== "to-do";
+    const spine = travelled ? "up" : "upDotted";
+    const spineU = glyph(spine, false);
+    const spineA = glyph(spine, true);
+    const words = exitWords(b.milestone);
+    const down = leadAndWords(spineU, spineA, words, travelled ? "done" : "muted");
+    rows.push({ shapes: [down], kind: "spine" });
+  }
+  return rows;
+}
+
 /** The narrow rows of box `i`'s part of the chart, each with its shapes in both styles. */
 export function narrowSection(boxes: FlowBox[], jumps: FlowJump[], i: number, pick: FlowPick): FlowShapes[] {
   //@ requires i >= 0 && i < boxes.length && boxFits(boxes[i], i)
@@ -1679,6 +1766,7 @@ export function narrowSection(boxes: FlowBox[], jumps: FlowJump[], i: number, pi
   //@ requires forall(j: nat, j < jumps.length ==> jumpOk(boxes, jumps, j))
   //@ type j nat
   //@ type r nat
+  //@ type t nat
   // The stage's tag when the box starts one, then the box, its facts, its fold, its jumps, security's loop and stops, and the spine
   //@ ensures \result.length >= 1 + (boxes[i].stage !== "" ? 1 : 0)
   //@ ensures forall(r: nat, r < \result.length ==> \result[r].shapes.length >= 1 && forall(k: nat, k < \result[r].shapes.length ==> wellRow(\result[r].shapes[k]) && \result[r].shapes[k].u.length >= 1))
@@ -1693,44 +1781,14 @@ export function narrowSection(boxes: FlowBox[], jumps: FlowJump[], i: number, pi
   //@ ensures forall(r: nat, forall(k: nat, r < \result.length && k < \result[r].shapes.length ==> (showsFrom(\result[r].shapes[0].u, 0) ==> showsFrom(\result[r].shapes[k].u, 0)) && (!showsFrom(\result[r].shapes[0].u, 0) ==> quietFrom(\result[r].shapes[k].u, 0))))
   //@ ensures forall(r: nat, forall(s: nat, r < \result.length && s < \result.length && showsFrom(\result[r].shapes[0].u, 0) && showsFrom(\result[s].shapes[0].u, 0) ==> r === s))
   //@ ensures exists(r: nat, r < \result.length && showsFrom(\result[r].shapes[0].u, 0)) <==> pickedIn(pick, boxes, jumps, i)
-  const rows: FlowShapes[] = [];
   const b = boxes[i]!;
   const last = i + 1 >= boxes.length;
-  let shown = noPart();
-  if (b.stage !== "") {
-    const tag = stageTag(b, b.stage.length, false);
-    const narrowTag = stageTag(b, b.stage.length, true);
-    rows.push({ shapes: [tag, narrowTag], kind: "stage" });
-  }
+  const tally = jumpTally(jumps, i);
   const picked = boxPicked(pick, i);
-  if (picked) shown = rows.length;
-  const box = putBox(emptyRow(), 0, 0, b, i, picked);
-  const bare = bareBox(b, i, picked, false);
-  const narrowBox = bareBox(b, i, picked, true);
-  rows.push({ shapes: [box, bare, narrowBox], kind: "box" });
-  if (b.tries !== "" || b.redone > 0) {
-    const note = putNote(emptyRow(), b);
-    rows.push({ shapes: [note], kind: "note" });
-  }
-  let jumpCount = 0;
-  let lastOfBox = noPart();
+  const foldChosen = foldPicked(pick, i);
+  const head = narrowHead(b, i, picked, tally.count === 0 && last ? "bottomLeft" : "tee", foldChosen);
+  const rows = head;
   let j = 0;
-  while (j < jumps.length) {
-    //@ invariant j <= jumps.length
-    //@ decreases jumps.length - j
-    if (jumps[j]!.box === i) {
-      jumpCount = jumpCount + 1;
-      lastOfBox = j;
-    }
-    j = j + 1;
-  }
-  if (b.folded > 0) {
-    const foldChosen = foldPicked(pick, i);
-    if (foldChosen) shown = rows.length;
-    const fold = foldShapes(b, jumpCount === 0 && last ? "bottomLeft" : "tee", foldChosen);
-    rows.push({ shapes: fold, kind: "fold" });
-  }
-  j = 0;
   while (j < jumps.length) {
     //@ invariant j <= jumps.length && rows.length >= 1 + (b.stage !== "" ? 1 : 0)
     //@ invariant forall(r: nat, r < rows.length ==> rows[r].shapes.length >= 1 && forall(k: nat, k < rows[r].shapes.length ==> wellRow(rows[r].shapes[k]) && rows[r].shapes[k].u.length >= 1))
@@ -1739,30 +1797,31 @@ export function narrowSection(boxes: FlowBox[], jumps: FlowJump[], i: number, pi
     //@ invariant rows[(b.stage !== "" ? 1 : 0)].shapes[2].u[0].box === i && rows[(b.stage !== "" ? 1 : 0)].shapes[2].u[0].symbol && rows[(b.stage !== "" ? 1 : 0)].shapes[2].u[0].tone === b.status
     //@ invariant forall(r: nat, forall(k: nat, r < rows.length && k < rows[r].shapes.length && (r === (b.stage !== "" ? 1 : 0) || showsFrom(rows[r].shapes[0].u, 0)) ==> startsClear(rows[r].shapes[k])))
     //@ invariant forall(r: nat, forall(k: nat, r < rows.length && k < rows[r].shapes.length ==> (showsFrom(rows[r].shapes[0].u, 0) ==> showsFrom(rows[r].shapes[k].u, 0)) && (!showsFrom(rows[r].shapes[0].u, 0) ==> quietFrom(rows[r].shapes[k].u, 0))))
-    //@ invariant shown >= 0 - 1 && shown < rows.length && forall(r: nat, r < rows.length ==> (showsFrom(rows[r].shapes[0].u, 0) <==> r === shown))
-    //@ invariant shown >= 0 <==> (boxPicked(pick, i) || (foldPicked(pick, i) && b.folded > 0) || exists(q: nat, q < j && jumpPicked(pick, q) && jumps[q].box === i))
+    //@ invariant forall(r: nat, forall(q: nat, r < rows.length && q < rows.length && showsFrom(rows[r].shapes[0].u, 0) && showsFrom(rows[q].shapes[0].u, 0) ==> r === q))
+    //@ invariant exists(r: nat, r < rows.length && showsFrom(rows[r].shapes[0].u, 0)) <==> (boxPicked(pick, i) || (foldPicked(pick, i) && b.folded > 0) || exists(q: nat, q < j && jumpPicked(pick, q) && jumps[q].box === i))
     //@ decreases jumps.length - j
     if (jumps[j]!.box === i) {
       const jumpChosen = jumpPicked(pick, j);
-      if (jumpChosen) shown = rows.length;
-      const jump = jumpShapes(b.milestone, jumps[j]!, last && j === lastOfBox ? "bottomLeft" : "tee", jumpChosen);
+      const jump = jumpShapes(b.milestone, jumps[j]!, last && j === tally.last ? "bottomLeft" : "tee", jumpChosen);
       rows.push({ shapes: jump, kind: "jump" });
     }
     j = j + 1;
   }
-  if (b.milestone === 6) {
-    rows.push({ shapes: repairShapes(b), kind: "repair" });
-    rows.push({ shapes: stopShapes(b, "blocked"), kind: "stop" });
-    rows.push({ shapes: stopShapes(b, "failed"), kind: "stop" });
-  }
-  if (i + 1 < boxes.length) {
-    const travelled = boxes[i + 1]!.status !== "to-do";
-    const spine = travelled ? "up" : "upDotted";
-    const spineU = glyph(spine, false);
-    const spineA = glyph(spine, true);
-    const words = exitWords(b.milestone);
-    const down = leadAndWords(spineU, spineA, words, travelled ? "done" : "muted");
-    rows.push({ shapes: [down], kind: "spine" });
+  const tail = narrowTail(boxes, i);
+  let t = 0;
+  while (t < tail.length) {
+    //@ invariant t <= tail.length && rows.length >= 1 + (b.stage !== "" ? 1 : 0)
+    //@ invariant forall(r: nat, r < rows.length ==> rows[r].shapes.length >= 1 && forall(k: nat, k < rows[r].shapes.length ==> wellRow(rows[r].shapes[k]) && rows[r].shapes[k].u.length >= 1))
+    //@ invariant rows[(b.stage !== "" ? 1 : 0)].kind === "box" && rows[(b.stage !== "" ? 1 : 0)].shapes.length === 3
+    //@ invariant forall(k: nat, k < 3 ==> exists(p: nat, p < rows[(b.stage !== "" ? 1 : 0)].shapes[k].u.length && rows[(b.stage !== "" ? 1 : 0)].shapes[k].u[p].box === i && rows[(b.stage !== "" ? 1 : 0)].shapes[k].u[p].symbol && rows[(b.stage !== "" ? 1 : 0)].shapes[k].u[p].tone === b.status))
+    //@ invariant rows[(b.stage !== "" ? 1 : 0)].shapes[2].u[0].box === i && rows[(b.stage !== "" ? 1 : 0)].shapes[2].u[0].symbol && rows[(b.stage !== "" ? 1 : 0)].shapes[2].u[0].tone === b.status
+    //@ invariant forall(r: nat, forall(k: nat, r < rows.length && k < rows[r].shapes.length && (r === (b.stage !== "" ? 1 : 0) || showsFrom(rows[r].shapes[0].u, 0)) ==> startsClear(rows[r].shapes[k])))
+    //@ invariant forall(r: nat, forall(k: nat, r < rows.length && k < rows[r].shapes.length ==> (showsFrom(rows[r].shapes[0].u, 0) ==> showsFrom(rows[r].shapes[k].u, 0)) && (!showsFrom(rows[r].shapes[0].u, 0) ==> quietFrom(rows[r].shapes[k].u, 0))))
+    //@ invariant forall(r: nat, forall(q: nat, r < rows.length && q < rows.length && showsFrom(rows[r].shapes[0].u, 0) && showsFrom(rows[q].shapes[0].u, 0) ==> r === q))
+    //@ invariant exists(r: nat, r < rows.length && showsFrom(rows[r].shapes[0].u, 0)) <==> pickedIn(pick, boxes, jumps, i)
+    //@ decreases tail.length - t
+    rows.push(tail[t]!);
+    t = t + 1;
   }
   return rows;
 }
@@ -2060,7 +2119,6 @@ export function narrowChart(boxes: FlowBox[], jumps: FlowJump[], width: number, 
     const base = rows.length;
     const at = base + (boxes[i]!.stage !== "" ? 1 : 0);
     boxRows.push(at);
-    const before = picked;
     let q = 0;
     while (q < section.length) {
       //@ invariant q <= section.length && kinds.length === rows.length && rows.length === base + q && boxRows.length === i + 1 && boxRows[i] === at
@@ -2072,7 +2130,7 @@ export function narrowChart(boxes: FlowBox[], jumps: FlowJump[], width: number, 
       //@ invariant picked >= 0 - 1 && picked < rows.length
       //@ invariant forall(r: nat, r < rows.length && r !== picked ==> quietFrom(rows[r].u, 0))
       //@ invariant picked >= 0 ==> showsFrom(rows[picked].u, 0)
-      //@ invariant picked < base ==> picked === before
+      //@ invariant picked < base ==> (picked >= 0 <==> exists(s: nat, s < i && pickedIn(pick, boxes, jumps, s)))
       //@ invariant picked >= base ==> exists(s: nat, s < q && showsFrom(section[s].shapes[0].u, 0) && picked === base + s)
       //@ invariant forall(s: nat, s < q && showsFrom(section[s].shapes[0].u, 0) ==> picked === base + s)
       //@ decreases section.length - q

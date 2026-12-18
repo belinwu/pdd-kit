@@ -505,8 +505,201 @@ prove_correct repairShapes by
 prove_correct stopShapes by
   velvet_vcgen [stopShapes] with (expose_names; try finish)
 
+prove_correct narrowHead by
+  velvet_vcgen [narrowHead] with (expose_names; try finish)
+
+prove_correct jumpTally by
+  velvet_vcgen [jumpTally] with (expose_names)
+  all_goals iom
+
+set_option maxHeartbeats 4000000 in
+prove_correct narrowTail by
+  velvet_vcgen [narrowTail] with (expose_names)
+  all_goals (try (have f := require_3; simp only [Pure.boxFits, decide_eq_true_eq] at f; omega))
+  all_goals
+    intro r hr
+    simp only [Array.size_push, push_get_ite, List.size_toArray, List.length_nil, List.length_cons] at hr ⊢
+    (try split_ifs) <;> (try omega)
+  all_goals first
+    | (exact ⟨by rw [ensures_1]; omega, fun k hk => ensures_2 k (by rw [ensures_1] at hk; omega)⟩)
+    | (exact ⟨by rw [ensures_1_1]; omega, fun k hk => ensures_2_1 k (by rw [ensures_1_1] at hk; omega)⟩)
+    | (exact ⟨by rw [ensures_1_2]; omega, fun k hk => ensures_2_2 k (by rw [ensures_1_2] at hk; omega)⟩)
+    | (refine ⟨by simp, fun k hk => ?_⟩
+       have hk0 : k = 0 := by simp at hk; omega
+       subst hk0
+       simp only [List.getElem!_toArray, List.getElem!_cons_zero]
+       first
+         | (refine ⟨by assumption, by assumption, quiet_of_tones _ (fun p hp => ?_)⟩
+            obtain ⟨ht, -⟩ := (‹∀ k < a_3.u.size, _ ∧ _›) p hp
+            rw [ht]; split <;> decide)
+         | (refine ⟨by assumption, by assumption, quiet_of_tones _ (fun p hp => ?_)⟩
+            obtain ⟨ht, -⟩ := (‹∀ k < a_6.u.size, _ ∧ _›) p hp
+            rw [ht]; split <;> decide))
+
+set_option maxHeartbeats 8000000 in
 prove_correct narrowSection by
-  velvet_vcgen [narrowSection] with (expose_names; try finish)
+  velvet_vcgen [narrowSection] with (expose_names)
+  all_goals (try (have hB1 : (if ¬boxes[i.toNat]!.stage = "" then 1 else 0) ≤ 1 := by split <;> omega))
+  all_goals (try (generalize (if ¬boxes[i.toNat]!.stage = "" then 1 else 0) = B at *))
+  all_goals (try assumption)
+  all_goals (try omega)
+  -- what is picked, said with the picks' own words
+  all_goals (try (have hb : (Pure.boxPicked pick i = true) = (a_1 = true) := by rw [ensures_1_1]; simp [Pure.boxPicked]))
+  all_goals (try (have hf : (Pure.foldPicked pick i = true) = (a_2 = true) := by rw [ensures_1_2]; simp [Pure.foldPicked]))
+  -- the jump's row
+  all_goals (try (have hj : (Pure.jumpPicked pick ↑j = true) = (a_4 = true) := by rw [ensures_1_4]; simp [Pure.jumpPicked]))
+  all_goals first
+    -- narrowHead's requires: the name and the fold are not both picked
+    | (rintro ⟨h1, h2⟩
+       rw [ensures_1_1] at h1; rw [ensures_1_2] at h2
+       simp only [Pure.onePick, decide_eq_true_eq] at require_4
+       omega)
+    -- jumpShapes's requires: the jump goes back to an earlier milestone
+    | (have ok := require_6 j h_loop
+       simp only [Pure.jumpOk, decide_eq_true_eq, Int.toNat_natCast] at ok
+       have fits := require_3
+       simp only [Pure.boxFits, decide_eq_true_eq] at fits
+       omega)
+    -- the loop starts with the rows narrowHead made
+    | (rw [ensures_12, hb, hf]
+       constructor
+       · rintro (h | h); exact Or.inl h; exact Or.inr (Or.inl h)
+       · rintro (h | h | ⟨q, hq, _⟩); exact Or.inl h; exact Or.inr h; exact absurd hq (Nat.not_lt_zero _))
+    -- the jumps' loop ends with every jump looked at
+    | (have hj' : j = jumps.size := by omega
+       subst hj'
+       rw [pickedIn_iff pick boxes jumps i require_1 require_2]
+       exact invariant_13)
+    -- a jump of another box adds no row
+    | (rw [invariant_13]
+       constructor
+       · rintro (h | h | ⟨q, hq, h⟩); exact Or.inl h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr ⟨q, by omega, h⟩)
+       · rintro (h | h | ⟨q, hq, h⟩)
+         · exact Or.inl h
+         · exact Or.inr (Or.inl h)
+         · by_cases hqj : q < j
+           · exact Or.inr (Or.inr ⟨q, hqj, h⟩)
+           · have : q = j := by omega
+             subst this
+             exact absurd h.2 if_cond)
+    -- a pushed row leaves the rows before it as they were
+    | (simp only [Array.size_push]; omega)
+    | (rw [push_get_lt rows _ B (by omega)]; assumption)
+    | (intro k hk; rw [push_get_lt rows _ B (by omega)]; exact invariant_6 k hk)
+    | (intro k hk; rw [push_get_lt rows _ B (by omega)]; exact invariant_19 k hk)
+    -- the jump's row: its shapes
+    | (intro r hr
+       simp only [Array.size_push] at hr
+       by_cases h : r < rows.size
+       · rw [push_get_lt rows _ r h]; exact invariant_3 r h
+       · rw [push_get_eq rows _ r (by omega)]
+         exact ⟨by show 1 ≤ a_5.size; omega, fun k hk => ensures_2_2 k hk⟩)
+    | (intro r k hr hk hc
+       simp only [Array.size_push] at hr
+       by_cases h : r < rows.size
+       · rw [push_get_lt rows _ r h] at hk hc ⊢; exact invariant_10 r k h hk hc
+       · rw [push_get_eq rows _ r (by omega)] at hk ⊢; exact ensures_5_1 k hk)
+    | (intro r k hr hk
+       simp only [Array.size_push] at hr
+       by_cases h : r < rows.size
+       · rw [push_get_lt rows _ r h] at hk ⊢; exact invariant_11 r k h hk
+       · rw [push_get_eq rows _ r (by omega)] at hk ⊢
+         show (Pure.showsFrom a_5[0]!.u 0 = true → Pure.showsFrom a_5[k]!.u 0 = true) ∧ (¬Pure.showsFrom a_5[0]!.u 0 = true → Pure.quietFrom a_5[k]!.u 0 = true)
+         by_cases ha : a_4 = true
+         · exact ⟨fun _ => (ensures_6_1 k hk).1 ha, fun h0 => absurd ((ensures_6_1 0 (by omega)).1 ha) h0⟩
+         · refine ⟨fun h0 => ?_, fun _ => (ensures_6_1 k hk).2 ha⟩
+           have := quiet_not_shows _ ((ensures_6_1 0 (by omega)).2 ha)
+           rw [this] at h0; exact absurd h0 (by decide))
+    | (intro r q hr hq hsr hsq
+       simp only [Array.size_push] at hr hq
+       have newShows : Pure.showsFrom a_5[0]!.u 0 = true → a_4 = true := by
+         intro h0; by_contra ha
+         have := quiet_not_shows _ ((ensures_6_1 0 (by omega)).2 ha)
+         rw [this] at h0; exact absurd h0 (by decide)
+       have oldQuiet : a_4 = true → ∀ s < rows.size, ¬ Pure.showsFrom rows[s]!.shapes[0]!.u 0 = true := by
+         intro ha s hs h0
+         have pj : 0 ≤ pick.jump ∧ pick.jump = ↑j := by rw [← ensures_1_4]; exact ha
+         exact only_jump pick i j _ _ require_4 pj (invariant_13.mp ⟨s, hs, h0⟩)
+       by_cases h1 : r < rows.size <;> by_cases h2 : q < rows.size
+       · rw [push_get_lt rows _ r h1] at hsr; rw [push_get_lt rows _ q h2] at hsq
+         exact invariant_12 r q h1 h2 hsr hsq
+       · rw [push_get_lt rows _ r h1] at hsr; rw [push_get_eq rows _ q (by omega)] at hsq
+         exact absurd hsr (oldQuiet (newShows hsq) r h1)
+       · rw [push_get_eq rows _ r (by omega)] at hsr; rw [push_get_lt rows _ q h2] at hsq
+         exact absurd hsq (oldQuiet (newShows hsr) q h2)
+       · omega)
+    | (constructor
+       · rintro ⟨r, hr, h0⟩
+         simp only [Array.size_push] at hr
+         by_cases h : r < rows.size
+         · rw [push_get_lt rows _ r h] at h0
+           rcases invariant_13.mp ⟨r, h, h0⟩ with h | h | ⟨q, hq, h⟩
+           · exact Or.inl h
+           · exact Or.inr (Or.inl h)
+           · exact Or.inr (Or.inr ⟨q, by omega, h⟩)
+         · rw [push_get_eq rows _ r (by omega)] at h0
+           have ha : a_4 = true := by
+             by_contra ha
+             have := quiet_not_shows _ ((ensures_6_1 0 (by omega)).2 ha)
+             rw [this] at h0; exact absurd h0 (by decide)
+           exact Or.inr (Or.inr ⟨j, by omega, by rw [hj]; exact ha, if_cond⟩)
+       · rintro (h | h | ⟨q, hq, h⟩)
+         · obtain ⟨r, hr, h0⟩ := invariant_13.mpr (Or.inl h)
+           exact ⟨r, by simp; omega, by rw [push_get_lt rows _ r hr]; exact h0⟩
+         · obtain ⟨r, hr, h0⟩ := invariant_13.mpr (Or.inr (Or.inl h))
+           exact ⟨r, by simp; omega, by rw [push_get_lt rows _ r hr]; exact h0⟩
+         · by_cases hqj : q < j
+           · obtain ⟨r, hr, h0⟩ := invariant_13.mpr (Or.inr (Or.inr ⟨q, hqj, h⟩))
+             exact ⟨r, by simp; omega, by rw [push_get_lt rows _ r hr]; exact h0⟩
+           · have : q = j := by omega
+             subst this
+             have ha : a_4 = true := by rw [← hj]; exact h.1
+             exact ⟨rows.size, by simp, by rw [push_get_eq rows _ _ rfl]; exact (ensures_6_1 0 (by omega)).1 ha⟩)
+    -- the tail's rows: none shows the selection
+    | (intro r hr
+       simp only [Array.size_push] at hr
+       by_cases h : r < rows.size
+       · rw [push_get_lt rows _ r h]; exact invariant_16 r h
+       · rw [push_get_eq rows _ r (by omega)]
+         exact ⟨(ensures_1_4 t h_loop).1, fun k hk => ⟨((ensures_1_4 t h_loop).2 k hk).1, ((ensures_1_4 t h_loop).2 k hk).2.1⟩⟩)
+    | (intro r k hr hk hc
+       simp only [Array.size_push] at hr
+       by_cases h : r < rows.size
+       · rw [push_get_lt rows _ r h] at hk hc ⊢; exact invariant_23 r k h hk hc
+       · rw [push_get_eq rows _ r (by omega)] at hk hc
+         rcases hc with hc | hc
+         · omega
+         · have := quiet_not_shows _ (((ensures_1_4 t h_loop).2 0 (by have := (ensures_1_4 t h_loop).1; omega)).2.2)
+           rw [this] at hc; exact absurd hc (by decide))
+    | (intro r k hr hk
+       simp only [Array.size_push] at hr
+       by_cases h : r < rows.size
+       · rw [push_get_lt rows _ r h] at hk ⊢; exact invariant_24 r k h hk
+       · rw [push_get_eq rows _ r (by omega)] at hk ⊢
+         refine ⟨fun h0 => ?_, fun _ => ((ensures_1_4 t h_loop).2 k hk).2.2⟩
+         have := quiet_not_shows _ (((ensures_1_4 t h_loop).2 0 (by have := (ensures_1_4 t h_loop).1; omega)).2.2)
+         rw [this] at h0; exact absurd h0 (by decide))
+    | (have tq : ¬ Pure.showsFrom a_4[t]!.shapes[0]!.u 0 = true := by
+         have := quiet_not_shows _ (((ensures_1_4 t h_loop).2 0 (by have := (ensures_1_4 t h_loop).1; omega)).2.2)
+         rw [this]; decide
+       first
+         | (intro r q hr hq hsr hsq
+            simp only [Array.size_push] at hr hq
+            by_cases h1 : r < rows.size <;> by_cases h2 : q < rows.size
+            · rw [push_get_lt rows _ r h1] at hsr; rw [push_get_lt rows _ q h2] at hsq
+              exact invariant_25 r q h1 h2 hsr hsq
+            · rw [push_get_eq rows _ q (by omega)] at hsq; exact absurd hsq tq
+            · rw [push_get_eq rows _ r (by omega)] at hsr; exact absurd hsr tq
+            · omega)
+         | (rw [← invariant_26]
+            constructor
+            · rintro ⟨r, hr, h0⟩
+              simp only [Array.size_push] at hr
+              by_cases h : r < rows.size
+              · rw [push_get_lt rows _ r h] at h0; exact ⟨r, h, h0⟩
+              · rw [push_get_eq rows _ r (by omega)] at h0; exact absurd h0 tq
+            · rintro ⟨r, hr, h0⟩
+              exact ⟨r, by simp; omega, by rw [push_get_lt rows _ r hr]; exact h0⟩))
 
 prove_correct lengthsOf by
   velvet_vcgen [lengthsOf] with (expose_names; try finish)
@@ -700,8 +893,7 @@ prove_correct narrowChart by
       have hs : Pure.showsFrom a_1[q]!.shapes[0]!.u 0 = true := hsh.mp h6s
       by_contra hc
       by_cases hb : picked < ↑rows_1.size
-      · have e := invariant_27 hb
-        obtain ⟨q', hq', hpq⟩ := invariant_12.mp (by iom)
+      · obtain ⟨q', hq', hpq⟩ := (invariant_27 hb).mp (by iom)
         have := pickedIn_unique pick boxes jumps q' i require_4 hpq (ensures_12.mp ⟨q, h_loop_1, hs⟩)
         iom
       · obtain ⟨s, hs', hss, _⟩ := invariant_28 (by iom)
@@ -726,16 +918,14 @@ prove_correct narrowChart by
     constructor
     · intro h
       by_cases hb : picked < ↑rows_1.size
-      · have e := invariant_27 hb
-        obtain ⟨q', hq', hpq⟩ := invariant_12.mp (by iom)
+      · obtain ⟨q', hq', hpq⟩ := (invariant_27 hb).mp (by iom)
         exact ⟨q', by iom, hpq⟩
       · obtain ⟨s, hs, hss, _⟩ := invariant_28 (by iom)
         exact ⟨i, by iom, ensures_12.mp ⟨s, by iom, hss⟩⟩
     · rintro ⟨q', hq', hpq⟩
       by_cases h : q' < i
-      · have h1 := invariant_12.mpr ⟨q', h, hpq⟩
-        by_cases hb : picked < ↑rows_1.size
-        · have := invariant_27 hb; iom
+      · by_cases hb : picked < ↑rows_1.size
+        · exact (invariant_27 hb).mpr ⟨q', h, hpq⟩
         · iom
       · have hqi : q' = i := by iom
         subst hqi
@@ -868,6 +1058,10 @@ prove_correct narrowChart by
     intro h
     obtain ⟨s, hs, h1, h2⟩ := invariant_28 h
     exact ⟨s, by iom, h1, h2⟩
+  all_goals first
+    | (intro _; exact invariant_12)
+    | (intro _; iom)
+    | exact invariant_27
 
 prove_correct styleRows by
   velvet_vcgen [styleRows] with (expose_names; try finish)

@@ -80,6 +80,11 @@ structure FlowShapes where
   kind : String
 deriving Repr, Inhabited, DecidableEq
 
+structure FlowTally where
+  count : Int
+  last : Int
+deriving Repr, Inhabited, DecidableEq
+
 structure FlowRows where
   rows : Array Row2
   kinds : Array String
