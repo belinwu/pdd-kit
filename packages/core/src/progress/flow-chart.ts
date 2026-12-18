@@ -661,6 +661,7 @@ export function putNote(row: Row2, b: FlowBox): Row2 {
   // The tries are in the now tone while they count, the rest muted
   //@ ensures forall(k: nat, k >= row.u.length && k < \result.u.length ==> (\result.u[k].tone === "now" || \result.u[k].tone === "muted") && \result.u[k].box === noPart())
   //@ ensures b.tries === "" && b.redone <= 0 ==> \result.u.length === row.u.length
+  //@ ensures b.tries !== "" || b.redone > 0 ==> \result.u.length > row.u.length
   //@ ensures rowEnd(\result.u) >= rowEnd(row.u) && rowEnd(\result.a) >= rowEnd(row.a)
   const noItem = noPart();
   let p = row;
@@ -1674,6 +1675,64 @@ export function stopShapes(b: FlowBox, outcome: string): Row2[] {
   return [full, teed, marked, narrow];
 }
 
+/** A stage's tag as a row of the narrow chart: with its mark, then with a one-column mark in ASCII. */
+export function stageRow(b: FlowBox): FlowShapes {
+  //@ requires isStatus(b.stageStatus)
+  //@ type k nat
+  // Note: two shapes, and neither shows the selection.
+  //@ ensures \result.shapes.length >= 1 && forall(k: nat, k < \result.shapes.length ==> wellRow(\result.shapes[k]) && \result.shapes[k].u.length >= 1)
+  //@ ensures forall(k: nat, k < \result.shapes.length ==> (showsFrom(\result.shapes[0].u, 0) ==> showsFrom(\result.shapes[k].u, 0)) && (!showsFrom(\result.shapes[0].u, 0) ==> quietFrom(\result.shapes[k].u, 0)))
+  //@ ensures !showsFrom(\result.shapes[0].u, 0)
+  const tag = stageTag(b, b.stage.length, false);
+  const narrowTag = stageTag(b, b.stage.length, true);
+  return { shapes: [tag, narrowTag], kind: "stage" };
+}
+
+/** A box as a row of the narrow chart: with its brackets, without them, and with a one-column mark in ASCII. */
+export function boxRow(b: FlowBox, i: number, picked: boolean): FlowShapes {
+  //@ requires boxFits(b, i)
+  //@ type k nat
+  // Note: each shape has the box's mark in its status's tone, the narrowest starts with it, and all show the selection when the name is picked.
+  //@ ensures \result.shapes.length >= 1 && forall(k: nat, k < \result.shapes.length ==> wellRow(\result.shapes[k]) && \result.shapes[k].u.length >= 1)
+  //@ ensures \result.kind === "box"
+  //@ ensures \result.shapes.length === 3
+  //@ ensures forall(k: nat, k < 3 ==> exists(p: nat, p < \result.shapes[k].u.length && \result.shapes[k].u[p].box === i && \result.shapes[k].u[p].symbol && \result.shapes[k].u[p].tone === b.status))
+  //@ ensures \result.shapes[2].u[0].box === i
+  //@ ensures \result.shapes[2].u[0].symbol
+  //@ ensures \result.shapes[2].u[0].tone === b.status
+  //@ ensures forall(k: nat, k < \result.shapes.length ==> startsClear(\result.shapes[k]))
+  //@ ensures forall(k: nat, k < \result.shapes.length ==> (showsFrom(\result.shapes[0].u, 0) ==> showsFrom(\result.shapes[k].u, 0)) && (!showsFrom(\result.shapes[0].u, 0) ==> quietFrom(\result.shapes[k].u, 0)))
+  //@ ensures showsFrom(\result.shapes[0].u, 0) === picked
+  const box = putBox(emptyRow(), 0, 0, b, i, picked);
+  const bare = bareBox(b, i, picked, false);
+  const narrowBox = bareBox(b, i, picked, true);
+  return { shapes: [box, bare, narrowBox], kind: "box" };
+}
+
+/** A box's facts as a row of the narrow chart. */
+export function noteRow(b: FlowBox): FlowShapes {
+  //@ requires b.tries !== "" || b.redone > 0
+  //@ type k nat
+  // Note: one shape, which doesn't show the selection.
+  //@ ensures \result.shapes.length >= 1 && forall(k: nat, k < \result.shapes.length ==> wellRow(\result.shapes[k]) && \result.shapes[k].u.length >= 1)
+  //@ ensures forall(k: nat, k < \result.shapes.length ==> (showsFrom(\result.shapes[0].u, 0) ==> showsFrom(\result.shapes[k].u, 0)) && (!showsFrom(\result.shapes[0].u, 0) ==> quietFrom(\result.shapes[k].u, 0)))
+  //@ ensures !showsFrom(\result.shapes[0].u, 0)
+  const note = putNote(emptyRow(), b);
+  return { shapes: [note], kind: "note" };
+}
+
+/** A box's "+N earlier" fold as a row of the narrow chart. */
+export function foldRowOf(b: FlowBox, joint: string, chosen: boolean): FlowShapes {
+  //@ type k nat
+  // Note: its shapes show the selection when it is picked.
+  //@ ensures \result.shapes.length >= 1 && forall(k: nat, k < \result.shapes.length ==> wellRow(\result.shapes[k]) && \result.shapes[k].u.length >= 1)
+  //@ ensures forall(k: nat, k < \result.shapes.length ==> startsClear(\result.shapes[k]))
+  //@ ensures forall(k: nat, k < \result.shapes.length ==> (showsFrom(\result.shapes[0].u, 0) ==> showsFrom(\result.shapes[k].u, 0)) && (!showsFrom(\result.shapes[0].u, 0) ==> quietFrom(\result.shapes[k].u, 0)))
+  //@ ensures showsFrom(\result.shapes[0].u, 0) === chosen
+  const fold = foldShapes(b, joint, chosen);
+  return { shapes: fold, kind: "fold" };
+}
+
 /** The rows that start box `i`'s part of the narrow chart: its stage's tag when it starts one, the box, its facts, and its fold, and which of them shows the selection. */
 export function narrowHead(b: FlowBox, i: number, picked: boolean, joint: string, foldChosen: boolean): FlowShapes[] {
   //@ requires boxFits(b, i) && !(picked && foldChosen)
@@ -1691,23 +1750,10 @@ export function narrowHead(b: FlowBox, i: number, picked: boolean, joint: string
   //@ ensures forall(r: nat, forall(q: nat, r < \result.length && q < \result.length && showsFrom(\result[r].shapes[0].u, 0) && showsFrom(\result[q].shapes[0].u, 0) ==> r === q))
   //@ ensures exists(r: nat, r < \result.length && showsFrom(\result[r].shapes[0].u, 0)) <==> (picked || (foldChosen && b.folded > 0))
   const rows: FlowShapes[] = [];
-  if (b.stage !== "") {
-    const tag = stageTag(b, b.stage.length, false);
-    const narrowTag = stageTag(b, b.stage.length, true);
-    rows.push({ shapes: [tag, narrowTag], kind: "stage" });
-  }
-  const box = putBox(emptyRow(), 0, 0, b, i, picked);
-  const bare = bareBox(b, i, picked, false);
-  const narrowBox = bareBox(b, i, picked, true);
-  rows.push({ shapes: [box, bare, narrowBox], kind: "box" });
-  if (b.tries !== "" || b.redone > 0) {
-    const note = putNote(emptyRow(), b);
-    rows.push({ shapes: [note], kind: "note" });
-  }
-  if (b.folded > 0) {
-    const fold = foldShapes(b, joint, foldChosen);
-    rows.push({ shapes: fold, kind: "fold" });
-  }
+  if (b.stage !== "") rows.push(stageRow(b));
+  rows.push(boxRow(b, i, picked));
+  if (b.tries !== "" || b.redone > 0) rows.push(noteRow(b));
+  if (b.folded > 0) rows.push(foldRowOf(b, joint, foldChosen));
   return rows;
 }
 

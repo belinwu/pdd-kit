@@ -481,8 +481,9 @@ method putNote (row : Row2) (b : FlowBox) returns (res : Row2)
   ensures ensures_7: (∀ k : Nat, k < (row.a).size → k < (res.a).size → res.a[k]! = row.a[k]! : Prop)
   ensures ensures_8: (∀ k : Nat, k ≥ (row.u).size → k < (res.u).size → ((res.u[k]!).tone = "now" ∨ (res.u[k]!).tone = "muted") ∧ (res.u[k]!).box = Pure.noPart : Prop)
   ensures ensures_9: (b.tries = "" → b.redone ≤ 0 → (res.u).size = (row.u).size : Prop)
-  ensures ensures_10: (Pure.rowEnd res.u ≥ Pure.rowEnd row.u : Prop)
-  ensures ensures_11: (Pure.rowEnd res.a ≥ Pure.rowEnd row.a : Prop)
+  ensures ensures_10: (b.tries ≠ "" ∨ b.redone > 0 → (res.u).size > (row.u).size : Prop)
+  ensures ensures_11: (Pure.rowEnd res.u ≥ Pure.rowEnd row.u : Prop)
+  ensures ensures_12: (Pure.rowEnd res.a ≥ Pure.rowEnd row.a : Prop)
   do
     let _t21 ← noPart
     let noItem := _t21
@@ -1657,6 +1658,65 @@ method stopShapes (b : FlowBox) (outcome : String) returns (res : Array Row2)
     let narrow := _t223
     return #[full, teed, marked, narrow]
 
+method stageRow (b : FlowBox) returns (res : FlowShapes)
+  requires require_1: (Pure.isStatus b.stageStatus : Prop)
+  ensures ensures_1: ((res.shapes).size ≥ 1 : Prop)
+  ensures ensures_2: (∀ k : Nat, k < (res.shapes).size → Pure.wellRow res.shapes[k]! ∧ ((res.shapes[k]!).u).size ≥ 1 : Prop)
+  ensures ensures_3: (∀ k : Nat, k < (res.shapes).size → (Pure.showsFrom (res.shapes[0]!).u 0 → Pure.showsFrom (res.shapes[k]!).u 0) ∧ (¬(Pure.showsFrom (res.shapes[0]!).u 0) → Pure.quietFrom (res.shapes[k]!).u 0) : Prop)
+  ensures ensures_4: (¬(Pure.showsFrom (res.shapes[0]!).u 0) : Prop)
+  do
+    let _t224 ← stageTag b (b.stage).length false
+    let tag := _t224
+    let _t225 ← stageTag b (b.stage).length true
+    let narrowTag := _t225
+    return { shapes := #[tag, narrowTag], kind := "stage" }
+
+method boxRow (b : FlowBox) (i : Int) (picked : Bool) returns (res : FlowShapes)
+  requires require_1: (Pure.boxFits b i : Prop)
+  ensures ensures_1: ((res.shapes).size ≥ 1 : Prop)
+  ensures ensures_2: (∀ k : Nat, k < (res.shapes).size → Pure.wellRow res.shapes[k]! ∧ ((res.shapes[k]!).u).size ≥ 1 : Prop)
+  ensures ensures_3: (res.kind = "box" : Prop)
+  ensures ensures_4: ((res.shapes).size = 3 : Prop)
+  ensures ensures_5: (∀ k : Nat, k < 3 → ∃ p : Nat, p < ((res.shapes[k]!).u).size ∧ ((res.shapes[k]!).u[p]!).box = i ∧ ((res.shapes[k]!).u[p]!).symbol ∧ ((res.shapes[k]!).u[p]!).tone = b.status : Prop)
+  ensures ensures_6: (((res.shapes[2]!).u[0]!).box = i : Prop)
+  ensures ensures_7: (((res.shapes[2]!).u[0]!).symbol : Prop)
+  ensures ensures_8: (((res.shapes[2]!).u[0]!).tone = b.status : Prop)
+  ensures ensures_9: (∀ k : Nat, k < (res.shapes).size → Pure.startsClear res.shapes[k]! : Prop)
+  ensures ensures_10: (∀ k : Nat, k < (res.shapes).size → (Pure.showsFrom (res.shapes[0]!).u 0 → Pure.showsFrom (res.shapes[k]!).u 0) ∧ (¬(Pure.showsFrom (res.shapes[0]!).u 0) → Pure.quietFrom (res.shapes[k]!).u 0) : Prop)
+  ensures ensures_11: (Pure.showsFrom (res.shapes[0]!).u 0 = picked : Prop)
+  do
+    let _t227 ← emptyRow
+    let _t226 ← putBox _t227 0 0 b i picked
+    let box := _t226
+    let _t228 ← bareBox b i picked false
+    let bare := _t228
+    let _t229 ← bareBox b i picked true
+    let narrowBox := _t229
+    return { shapes := #[box, bare, narrowBox], kind := "box" }
+
+method noteRow (b : FlowBox) returns (res : FlowShapes)
+  requires require_1: (b.tries ≠ "" ∨ b.redone > 0 : Prop)
+  ensures ensures_1: ((res.shapes).size ≥ 1 : Prop)
+  ensures ensures_2: (∀ k : Nat, k < (res.shapes).size → Pure.wellRow res.shapes[k]! ∧ ((res.shapes[k]!).u).size ≥ 1 : Prop)
+  ensures ensures_3: (∀ k : Nat, k < (res.shapes).size → (Pure.showsFrom (res.shapes[0]!).u 0 → Pure.showsFrom (res.shapes[k]!).u 0) ∧ (¬(Pure.showsFrom (res.shapes[0]!).u 0) → Pure.quietFrom (res.shapes[k]!).u 0) : Prop)
+  ensures ensures_4: (¬(Pure.showsFrom (res.shapes[0]!).u 0) : Prop)
+  do
+    let _t231 ← emptyRow
+    let _t230 ← putNote _t231 b
+    let note := _t230
+    return { shapes := #[note], kind := "note" }
+
+method foldRowOf (b : FlowBox) (joint : String) (chosen : Bool) returns (res : FlowShapes)
+  ensures ensures_1: ((res.shapes).size ≥ 1 : Prop)
+  ensures ensures_2: (∀ k : Nat, k < (res.shapes).size → Pure.wellRow res.shapes[k]! ∧ ((res.shapes[k]!).u).size ≥ 1 : Prop)
+  ensures ensures_3: (∀ k : Nat, k < (res.shapes).size → Pure.startsClear res.shapes[k]! : Prop)
+  ensures ensures_4: (∀ k : Nat, k < (res.shapes).size → (Pure.showsFrom (res.shapes[0]!).u 0 → Pure.showsFrom (res.shapes[k]!).u 0) ∧ (¬(Pure.showsFrom (res.shapes[0]!).u 0) → Pure.quietFrom (res.shapes[k]!).u 0) : Prop)
+  ensures ensures_5: (Pure.showsFrom (res.shapes[0]!).u 0 = chosen : Prop)
+  do
+    let _t232 ← foldShapes b joint chosen
+    let mut fold : Array Row2 := _t232
+    return { shapes := fold, kind := "fold" }
+
 method narrowHead (b : FlowBox) (i : Int) (picked : Bool) (joint : String) (foldChosen : Bool) returns (res : Array FlowShapes)
   requires require_1: (Pure.boxFits b i : Prop)
   requires require_2: (¬(picked ∧ foldChosen) : Prop)
@@ -1675,28 +1735,16 @@ method narrowHead (b : FlowBox) (i : Int) (picked : Bool) (joint : String) (fold
   do
     let mut rows : Array FlowShapes := #[]
     if b.stage ≠ "" then
-      let _t224 ← stageTag b (b.stage).length false
-      let tag := _t224
-      let _t225 ← stageTag b (b.stage).length true
-      let narrowTag := _t225
-      rows := Array.push rows { shapes := #[tag, narrowTag], kind := "stage" }
-    let _t227 ← emptyRow
-    let _t226 ← putBox _t227 0 0 b i picked
-    let box := _t226
-    let _t228 ← bareBox b i picked false
-    let bare := _t228
-    let _t229 ← bareBox b i picked true
-    let narrowBox := _t229
-    rows := Array.push rows { shapes := #[box, bare, narrowBox], kind := "box" }
+      let _t233 ← stageRow b
+      rows := Array.push rows _t233
+    let _t234 ← boxRow b i picked
+    rows := Array.push rows _t234
     if b.tries ≠ "" || b.redone > 0 then
-      let _t231 ← emptyRow
-      let _t230 ← putNote _t231 b
-      let note := _t230
-      rows := Array.push rows { shapes := #[note], kind := "note" }
+      let _t235 ← noteRow b
+      rows := Array.push rows _t235
     if b.folded > 0 then
-      let _t232 ← foldShapes b joint foldChosen
-      let mut fold : Array Row2 := _t232
-      rows := Array.push rows { shapes := fold, kind := "fold" }
+      let _t236 ← foldRowOf b joint foldChosen
+      rows := Array.push rows _t236
     return rows
 
 method jumpTally (jumps : Array FlowJump) (i : Int) returns (res : FlowTally)
@@ -1705,8 +1753,8 @@ method jumpTally (jumps : Array FlowJump) (i : Int) returns (res : FlowTally)
   ensures ensures_3: (res.last < jumps.size : Prop)
   do
     let mut count : Int := 0
-    let _t233 ← noPart
-    let mut last : Int := _t233
+    let _t237 ← noPart
+    let mut last : Int := _t237
     let mut j : Nat := 0
     while j < jumps.size
       invariant invariant_1: (j ≤ jumps.size : Prop)
@@ -1731,23 +1779,23 @@ method narrowTail (boxes : Array FlowBox) (i : Int) returns (res : Array FlowSha
     let mut rows : Array FlowShapes := #[]
     let b := boxes[i.toNat]!
     if b.milestone = 6 then
-      let _t234 ← repairShapes b
-      rows := Array.push rows { shapes := _t234, kind := "repair" }
-      let _t235 ← stopShapes b "blocked"
-      rows := Array.push rows { shapes := _t235, kind := "stop" }
-      let _t236 ← stopShapes b "failed"
-      rows := Array.push rows { shapes := _t236, kind := "stop" }
+      let _t238 ← repairShapes b
+      rows := Array.push rows { shapes := _t238, kind := "repair" }
+      let _t239 ← stopShapes b "blocked"
+      rows := Array.push rows { shapes := _t239, kind := "stop" }
+      let _t240 ← stopShapes b "failed"
+      rows := Array.push rows { shapes := _t240, kind := "stop" }
     if i + 1 < boxes.size then
       let travelled := (boxes[(i + 1).toNat]!).status ≠ "to-do"
       let spine := if travelled then "up" else "upDotted"
-      let _t237 ← glyph spine false
-      let spineU := _t237
-      let _t238 ← glyph spine true
-      let spineA := _t238
-      let _t239 ← exitWords b.milestone
-      let words := _t239
-      let _t240 ← leadAndWords spineU spineA words (if travelled then "done" else "muted")
-      let down := _t240
+      let _t241 ← glyph spine false
+      let spineU := _t241
+      let _t242 ← glyph spine true
+      let spineA := _t242
+      let _t243 ← exitWords b.milestone
+      let words := _t243
+      let _t244 ← leadAndWords spineU spineA words (if travelled then "done" else "muted")
+      let down := _t244
       rows := Array.push rows { shapes := #[down], kind := "spine" }
     return rows
 
@@ -1773,14 +1821,14 @@ method narrowSection (boxes : Array FlowBox) (jumps : Array FlowJump) (i : Int) 
   do
     let b := boxes[i.toNat]!
     let last := i + 1 ≥ boxes.size
-    let _t241 ← jumpTally jumps i
-    let tally := _t241
-    let _t242 ← boxPicked pick i
-    let picked := _t242
-    let _t243 ← foldPicked pick i
-    let foldChosen := _t243
-    let _t244 ← narrowHead b i picked (if tally.count = 0 && last then "bottomLeft" else "tee") foldChosen
-    let mut head : Array FlowShapes := _t244
+    let _t245 ← jumpTally jumps i
+    let tally := _t245
+    let _t246 ← boxPicked pick i
+    let picked := _t246
+    let _t247 ← foldPicked pick i
+    let foldChosen := _t247
+    let _t248 ← narrowHead b i picked (if tally.count = 0 && last then "bottomLeft" else "tee") foldChosen
+    let mut head : Array FlowShapes := _t248
     let mut rows : Array FlowShapes := head
     let mut j : Nat := 0
     while j < jumps.size
@@ -1800,14 +1848,14 @@ method narrowSection (boxes : Array FlowBox) (jumps : Array FlowJump) (i : Int) 
       decreasing jumps.size - j
     do
       if (jumps[j]!).box = i then
-        let _t245 ← jumpPicked pick j
-        let jumpChosen := _t245
-        let _t246 ← jumpShapes b.milestone jumps[j]! (if last && j = tally.last then "bottomLeft" else "tee") jumpChosen
-        let mut jump : Array Row2 := _t246
+        let _t249 ← jumpPicked pick j
+        let jumpChosen := _t249
+        let _t250 ← jumpShapes b.milestone jumps[j]! (if last && j = tally.last then "bottomLeft" else "tee") jumpChosen
+        let mut jump : Array Row2 := _t250
         rows := Array.push rows { shapes := jump, kind := "jump" }
       j := j + 1
-    let _t247 ← narrowTail boxes i
-    let mut tail : Array FlowShapes := _t247
+    let _t251 ← narrowTail boxes i
+    let mut tail : Array FlowShapes := _t251
     let mut t : Nat := 0
     while t < tail.size
       invariant invariant_14: (t ≤ tail.size : Prop)
@@ -1841,10 +1889,10 @@ method lengthsOf (shapes : Array Row2) (ascii : Bool) returns (res : Array Int)
       invariant invariant_3: (∀ q : Nat, q < k → out[q]! = (if ascii then Pure.rowEnd (shapes[q]!).a else Pure.rowEnd (shapes[q]!).u) : Prop)
       decreasing shapes.size - k
     do
-      let _t248 ← rowEnd (shapes[k]!).u
-      let endU := _t248
-      let _t249 ← rowEnd (shapes[k]!).a
-      let endA := _t249
+      let _t252 ← rowEnd (shapes[k]!).u
+      let endU := _t252
+      let _t253 ← rowEnd (shapes[k]!).a
+      let endA := _t253
       out := Array.push out (if ascii then endA else endU)
       k := k + 1
     return out
@@ -1853,8 +1901,8 @@ method lengthsOfRows (rows : Array Row2) (ascii : Bool) returns (res : Array Int
   ensures ensures_1: (res.size = rows.size : Prop)
   ensures ensures_2: (∀ k : Nat, k < rows.size → res[k]! = (if ascii then Pure.rowEnd (rows[k]!).a else Pure.rowEnd (rows[k]!).u) : Prop)
   do
-    let _t250 ← lengthsOf rows ascii
-    return _t250
+    let _t254 ← lengthsOf rows ascii
+    return _t254
 
 method showsSelection (row : Array Part) returns (res : Bool)
   ensures ensures_1: (res = Pure.showsFrom row 0 : Prop)
@@ -1893,19 +1941,19 @@ method cutRow (row : Row2) (width : Int) returns (res : Row2)
   ensures ensures_12: (Pure.quietFrom row.u 0 → Pure.quietFrom res.u 0 : Prop)
   ensures ensures_13: (∀ k : Nat, k < (res.u).size → (res.u[k]!).box = Pure.noPart ∨ k = 0 ∧ (res.u[k]!).box = (row.u[0]!).box : Prop)
   do
-    let _t251 ← noPart
-    let noItem := _t251
-    let _t252 ← rowEnd row.u
-    let totalU := _t252
-    let _t253 ← rowEnd row.a
-    let totalA := _t253
+    let _t255 ← noPart
+    let noItem := _t255
+    let _t256 ← rowEnd row.u
+    let totalU := _t256
+    let _t257 ← rowEnd row.a
+    let totalA := _t257
     if totalU ≤ width && totalA ≤ width then
       return row
     let withEllipsis := width > 3
     let roomU := if withEllipsis then width - 1 else width
     let roomA := if withEllipsis then width - 3 else width
-    let _t254 ← emptyRow
-    let mut kept : Row2 := _t254
+    let _t258 ← emptyRow
+    let mut kept : Row2 := _t258
     let mut k : Nat := 0
     let mut more : Bool := true
     while more && k < (row.u).size && k < (row.a).size
@@ -1918,10 +1966,10 @@ method cutRow (row : Row2) (width : Int) returns (res : Row2)
     do
       let pu := row.u[k]!
       let pa := row.a[k]!
-      let _t255 ← rowEnd kept.u
-      let endU := _t255
-      let _t256 ← rowEnd kept.a
-      let endA := _t256
+      let _t259 ← rowEnd kept.u
+      let endU := _t259
+      let _t260 ← rowEnd kept.a
+      let endA := _t260
       if pu.symbol then
         let takeU := if roomU - endU < (pu.text).length then roomU - endU else (pu.text).length
         let takeA := if roomA - endA < (pa.text).length then roomA - endA else (pa.text).length
@@ -1946,8 +1994,8 @@ method cutRow (row : Row2) (width : Int) returns (res : Row2)
       decreasing n
     do
       n := n - 1
-    let _t257 ← emptyRow
-    let mut out : Row2 := _t257
+    let _t261 ← emptyRow
+    let mut out : Row2 := _t261
     let mut q : Nat := 0
     while q < n && q < (kept.u).size && q < (kept.a).size
       invariant invariant_7: (q ≤ n : Prop)
@@ -1959,25 +2007,25 @@ method cutRow (row : Row2) (width : Int) returns (res : Row2)
       let pa := kept.a[q]!
       let mut _branch0 : String := (default : String)
       if q + 1 = n && !(pu.symbol) then
-        let _t258 ← trimmed pu.text
-        _branch0 := _t258
+        let _t262 ← trimmed pu.text
+        _branch0 := _t262
       else
         _branch0 := pu.text
       let textU := _branch0
       let mut _branch1 : String := (default : String)
       if q + 1 = n && !(pu.symbol) then
-        let _t259 ← trimmed pa.text
-        _branch1 := _t259
+        let _t263 ← trimmed pa.text
+        _branch1 := _t263
       else
         _branch1 := pa.text
       let textA := _branch1
       out ← put2 out pu.col pa.col textU textA pu.tone pu.box pu.symbol
       q := q + 1
     let mut «from» : Nat := (out.u).size
-    let _t260 ← showsSelection row.u
-    let wasShown := _t260
-    let _t261 ← showsSelection out.u
-    let isShown := _t261
+    let _t264 ← showsSelection row.u
+    let wasShown := _t264
+    let _t265 ← showsSelection out.u
+    let isShown := _t265
     if wasShown && !(isShown) && (out.u).size > 0 then
       let tone := (out.u[(out.u).size - 1]!).tone
       while «from» > 0 && «from» ≤ (out.u).size && (out.u[«from» - 1]!).tone = tone
@@ -1985,8 +2033,8 @@ method cutRow (row : Row2) (width : Int) returns (res : Row2)
         decreasing «from»
       do
         «from» := «from» - 1
-    let _t262 ← emptyRow
-    let mut shown : Row2 := _t262
+    let _t266 ← emptyRow
+    let mut shown : Row2 := _t266
     q := 0
     while q < (out.u).size && q < (out.a).size
       invariant invariant_11: (q ≤ (out.u).size : Prop)
@@ -2000,18 +2048,18 @@ method cutRow (row : Row2) (width : Int) returns (res : Row2)
       q := q + 1
     if !(withEllipsis) || (shown.u).size = 0 then
       return shown
-    let _t263 ← glyph "ellipsis" false
-    let ellipsisU := _t263
-    let _t264 ← glyph "ellipsis" true
-    let ellipsisA := _t264
-    let _t265 ← symbol2 shown ellipsisU ellipsisA (shown.u[(shown.u).size - 1]!).tone noItem
-    return _t265
+    let _t267 ← glyph "ellipsis" false
+    let ellipsisU := _t267
+    let _t268 ← glyph "ellipsis" true
+    let ellipsisA := _t268
+    let _t269 ← symbol2 shown ellipsisU ellipsisA (shown.u[(shown.u).size - 1]!).tone noItem
+    return _t269
 
 method shapeAt (shapes : Array Row2) (k : Int) returns (res : Row2)
   ensures ensures_1: (k ≥ 0 → k < shapes.size → res = shapes[k.toNat]! : Prop)
   do
-    let _t266 ← emptyRow
-    let mut chosen : Row2 := _t266
+    let _t270 ← emptyRow
+    let mut chosen : Row2 := _t270
     let mut q : Nat := 0
     while q < shapes.size
       invariant invariant_1: (q ≤ shapes.size : Prop)
@@ -2052,8 +2100,8 @@ method wideChart (boxes : Array FlowBox) (jumps : Array FlowJump) (rails : FlowR
     let mut rows : Array Row2 := #[]
     let mut kinds : Array String := #[]
     let mut boxRows : Array Int := #[]
-    let _t267 ← noPart
-    let mut picked : Int := _t267
+    let _t271 ← noPart
+    let mut picked : Int := _t271
     let mut i : Nat := 0
     while i < boxes.size
       invariant invariant_1: (i ≤ boxes.size : Prop)
@@ -2070,10 +2118,10 @@ method wideChart (boxes : Array FlowBox) (jumps : Array FlowJump) (rails : FlowR
       invariant invariant_12: (picked ≥ 0 ↔ (∃ q : Nat, q < i ∧ Pure.pickedIn pick boxes jumps q) : Prop)
       decreasing boxes.size - i
     do
-      let _t268 ← jumpsBefore jumps i
-      let drawn := _t268
-      let _t269 ← wideSection boxes jumps rails i drawn pick atU atA beside
-      let «section» := _t269
+      let _t272 ← jumpsBefore jumps i
+      let drawn := _t272
+      let _t273 ← wideSection boxes jumps rails i drawn pick atU atA beside
+      let «section» := _t273
       let base := rows.size
       boxRows := Array.push boxRows base
       let mut r : Nat := 0
@@ -2123,8 +2171,8 @@ method narrowChart (boxes : Array FlowBox) (jumps : Array FlowJump) (width : Int
     let mut rows : Array Row2 := #[]
     let mut kinds : Array String := #[]
     let mut boxRows : Array Int := #[]
-    let _t270 ← noPart
-    let mut picked : Int := _t270
+    let _t274 ← noPart
+    let mut picked : Int := _t274
     let mut i : Nat := 0
     while i < boxes.size
       invariant invariant_1: (i ≤ boxes.size : Prop)
@@ -2141,8 +2189,8 @@ method narrowChart (boxes : Array FlowBox) (jumps : Array FlowJump) (width : Int
       invariant invariant_12: (picked ≥ 0 ↔ (∃ q : Nat, q < i ∧ Pure.pickedIn pick boxes jumps q) : Prop)
       decreasing boxes.size - i
     do
-      let _t271 ← narrowSection boxes jumps i pick
-      let mut «section» : Array FlowShapes := _t271
+      let _t275 ← narrowSection boxes jumps i pick
+      let mut «section» : Array FlowShapes := _t275
       let base := rows.size
       let «at» := base + (if (boxes[i]!).stage ≠ "" then 1 else 0)
       boxRows := Array.push boxRows «at»
@@ -2168,18 +2216,18 @@ method narrowChart (boxes : Array FlowBox) (jumps : Array FlowJump) (width : Int
         decreasing «section».size - q
       do
         let mut shapes : Array Row2 := («section»[q]!).shapes
-        let _t272 ← lengthsOf shapes false
-        let mut lengthsU : Array Int := _t272
-        let _t273 ← lengthsOf shapes true
-        let mut lengthsA : Array Int := _t273
-        let _t274 ← shapeChoice width lengthsU lengthsA
-        let k := _t274
-        let _t275 ← shapeAt shapes k
-        let shape := _t275
-        let _t276 ← cutRow shape width
-        let row := _t276
-        let _t277 ← showsSelection row.u
-        let shows := _t277
+        let _t276 ← lengthsOf shapes false
+        let mut lengthsU : Array Int := _t276
+        let _t277 ← lengthsOf shapes true
+        let mut lengthsA : Array Int := _t277
+        let _t278 ← shapeChoice width lengthsU lengthsA
+        let k := _t278
+        let _t279 ← shapeAt shapes k
+        let shape := _t279
+        let _t280 ← cutRow shape width
+        let row := _t280
+        let _t281 ← showsSelection row.u
+        let shows := _t281
         if shows then
           picked := rows.size
         rows := Array.push rows row
@@ -2215,10 +2263,10 @@ method cleanBox (box : FlowBox) returns (res : FlowBox)
   ensures ensures_8: (∀ k : Nat, k < (res.tries).length → ¬(Pure.isControl (JSString.slice res.tries k (k + 1))) : Prop)
   ensures ensures_9: (∀ k : Nat, k < (res.stage).length → ¬(Pure.isControl (JSString.slice res.stage k (k + 1))) : Prop)
   do
-    let _t278 ← cleanText box.tries
-    let tries := _t278
-    let _t279 ← cleanText box.stage
-    let stage := _t279
+    let _t282 ← cleanText box.tries
+    let tries := _t282
+    let _t283 ← cleanText box.stage
+    let stage := _t283
     return { milestone := box.milestone, status := box.status, tries := tries, redone := box.redone, repairs := box.repairs, stop := box.stop, stage := stage, stageStatus := box.stageStatus, folded := box.folded }
 
 method cleanJump (jump : FlowJump) returns (res : FlowJump)
@@ -2227,8 +2275,8 @@ method cleanJump (jump : FlowJump) returns (res : FlowJump)
   ensures ensures_3: (res.«to» = jump.«to» : Prop)
   ensures ensures_4: (∀ k : Nat, k < (res.clock).length → ¬(Pure.isControl (JSString.slice res.clock k (k + 1))) : Prop)
   do
-    let _t280 ← cleanText jump.clock
-    let clock := _t280
+    let _t284 ← cleanText jump.clock
+    let clock := _t284
     return { box := jump.box, «from» := jump.«from», «to» := jump.«to», clock := clock }
 
 method flowChart («given» : Array FlowBox) (givenJumps : Array FlowJump) (width : Int) (pick : FlowPick) returns (res : FlowChart)
@@ -2266,8 +2314,8 @@ method flowChart («given» : Array FlowBox) (givenJumps : Array FlowJump) (widt
       invariant invariant_3: (∀ q : Nat, q < i → (boxes[q]!).milestone = («given»[q]!).milestone ∧ (boxes[q]!).status = («given»[q]!).status ∧ (boxes[q]!).redone = («given»[q]!).redone ∧ (boxes[q]!).repairs = («given»[q]!).repairs ∧ (boxes[q]!).stop = («given»[q]!).stop ∧ (boxes[q]!).stageStatus = («given»[q]!).stageStatus ∧ (boxes[q]!).folded = («given»[q]!).folded : Prop)
       decreasing «given».size - i
     do
-      let _t281 ← cleanBox «given»[i]!
-      let box := _t281
+      let _t285 ← cleanBox «given»[i]!
+      let box := _t285
       boxes := Array.push boxes box
       i := i + 1
     let mut jumps : Array FlowJump := #[]
@@ -2278,33 +2326,33 @@ method flowChart («given» : Array FlowBox) (givenJumps : Array FlowJump) (widt
       invariant invariant_6: (∀ q : Nat, q < i → (jumps[q]!).box = (givenJumps[q]!).box ∧ (jumps[q]!).«from» = (givenJumps[q]!).«from» ∧ (jumps[q]!).«to» = (givenJumps[q]!).«to» : Prop)
       decreasing givenJumps.size - i
     do
-      let _t282 ← cleanJump givenJumps[i]!
-      let jump := _t282
+      let _t286 ← cleanJump givenJumps[i]!
+      let jump := _t286
       jumps := Array.push jumps jump
       i := i + 1
-    let _t283 ← railsOf jumps
-    let rails := _t283
-    let _t284 ← geometryOf boxes jumps rails width false
-    let atU := _t284
-    let _t285 ← geometryOf boxes jumps rails width true
-    let atA := _t285
+    let _t287 ← railsOf jumps
+    let rails := _t287
+    let _t288 ← geometryOf boxes jumps rails width false
+    let atU := _t288
+    let _t289 ← geometryOf boxes jumps rails width true
+    let atA := _t289
     let beside := stopsBeside width atU.axis atU.free atU.leftStop atA.axis atA.free atA.leftStop
-    let _t286 ← wideChart boxes jumps rails pick atU atA beside
-    let wide := _t286
-    let _t287 ← styleRows wide.rows false
-    let mut wideU : Array (Array Part) := _t287
-    let _t288 ← styleRows wide.rows true
-    let mut wideA : Array (Array Part) := _t288
-    let _t289 ← lengthsOfRows wide.rows false
-    let mut lengthsU : Array Int := _t289
-    let _t290 ← lengthsOfRows wide.rows true
-    let mut lengthsA : Array Int := _t290
+    let _t290 ← wideChart boxes jumps rails pick atU atA beside
+    let wide := _t290
+    let _t291 ← styleRows wide.rows false
+    let mut wideU : Array (Array Part) := _t291
+    let _t292 ← styleRows wide.rows true
+    let mut wideA : Array (Array Part) := _t292
+    let _t293 ← lengthsOfRows wide.rows false
+    let mut lengthsU : Array Int := _t293
+    let _t294 ← lengthsOfRows wide.rows true
+    let mut lengthsA : Array Int := _t294
     if wideFits width lengthsU lengthsA then
       return { unicode := wideU, ascii := wideA, kinds := wide.kinds, boxRows := wide.boxRows, selectedRow := wide.picked, wide := true, wideU := wideU, wideA := wideA, atU := atU, atA := atA, rails := rails }
-    let _t291 ← narrowChart boxes jumps width pick
-    let narrow := _t291
-    let _t292 ← styleRows narrow.rows false
-    let mut narrowU : Array (Array Part) := _t292
-    let _t293 ← styleRows narrow.rows true
-    let mut narrowA : Array (Array Part) := _t293
+    let _t295 ← narrowChart boxes jumps width pick
+    let narrow := _t295
+    let _t296 ← styleRows narrow.rows false
+    let mut narrowU : Array (Array Part) := _t296
+    let _t297 ← styleRows narrow.rows true
+    let mut narrowA : Array (Array Part) := _t297
     return { unicode := narrowU, ascii := narrowA, kinds := narrow.kinds, boxRows := narrow.boxRows, selectedRow := narrow.picked, wide := false, wideU := wideU, wideA := wideA, atU := atU, atA := atA, rails := rails }

@@ -505,6 +505,18 @@ prove_correct repairShapes by
 prove_correct stopShapes by
   velvet_vcgen [stopShapes] with (expose_names; try finish)
 
+prove_correct stageRow by
+  velvet_vcgen [stageRow] with (expose_names; try finish)
+
+prove_correct boxRow by
+  velvet_vcgen [boxRow] with (expose_names; try finish)
+
+prove_correct noteRow by
+  velvet_vcgen [noteRow] with (expose_names; try finish)
+
+prove_correct foldRowOf by
+  velvet_vcgen [foldRowOf] with (expose_names; try finish)
+
 prove_correct narrowHead by
   velvet_vcgen [narrowHead] with (expose_names; try finish)
 
