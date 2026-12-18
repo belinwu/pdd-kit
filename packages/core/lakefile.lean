@@ -147,6 +147,11 @@ lean_lib FStarScanRules where
   srcDir := "src/backends/fstar-kit"
   roots := #[`«fstar-scan-rules.types», `«fstar-scan-rules.def», `«fstar-scan-rules.proof», `«fstar-scan-rules.test.def»]
 
+-- src/progress/file-link-rules.ts and its tests
+lean_lib FileLinkRules where
+  srcDir := "src/progress"
+  roots := #[`«file-link-rules.types», `«file-link-rules.def», `«file-link-rules.proof», `«file-link-rules.test.types», `«file-link-rules.test.def», `«file-link-rules.test.proof»]
+
 -- src/fstar-lib-rules.ts and its tests
 lean_lib FstarLibRules where
   srcDir := "src"

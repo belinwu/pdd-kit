@@ -4,6 +4,7 @@
  */
 import { posix, win32 } from "node:path";
 
+import { linkKind, readableType } from "./file-link-rules.ts";
 import { headingLines } from "./file-view.ts";
 
 /** The URL that opens the project file `path` (from the project's top, `/` between folders) at `line`, or undefined when it shouldn't be linked. */
@@ -11,12 +12,6 @@ export type FileLink = (path: string, line?: number) => string | undefined;
 
 /** How links open: in the default app for the file's type, in VS Code at the line, or not at all. Set by `PDD_KIT_FILE_LINKS`. */
 export type FileLinkMode = "file" | "vscode" | "off";
-
-/**
- * Types a default app opens to read, on every system. Scripts and programs (`.js`, `.py`, `.sh`, `.cmd`, no extension)
- * are left out, because a click can run them: Windows opens `.js` with its script host, for one.
- */
-const readable = new Set(["md", "markdown", "txt", "json", "jsonc", "yaml", "yml", "toml", "lean", "tla", "cfg", "rs", "c", "h", "cs", "fst", "fsti", "ts", "tsx", "mts", "cts"]);
 
 const controls = /[\u0000-\u001f\u007f-\u009f]/;
 
@@ -32,29 +27,31 @@ const encodedPath = (path: string) => path.split("/").map((part, index) => index
 
 /**
  * Links for the project at `root`, or undefined when none can open here: `PDD_KIT_FILE_LINKS=off`, or the files are on
- * another machine. A path that leaves the project or holds a control character gets no link, and in `file` mode neither
- * does a type a click could run. In WSL, a `file` link goes through `wsl.localhost`, so a Windows terminal can open it.
+ * another machine. Whether a path gets a link, and which kind, is `linkKind`'s proved decision: never for a path that
+ * leaves the project or holds a control character, and in `file` mode never for a type a click could run. In WSL, a
+ * `file` link goes through `wsl.localhost`, so a Windows terminal can open it.
  */
 export function fileLinker(root: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): FileLink | undefined {
   const mode = fileLinkMode(env);
-  if (mode === "off" || elsewhere(env)) return undefined;
+  const remote = elsewhere(env);
+  if (linkKind(mode, remote, true, true, false, true) === "") return undefined;
   const paths = platform === "win32" ? win32 : posix;
   const top = paths.resolve(root);
   const distro = platform === "linux" ? env.WSL_DISTRO_NAME?.trim() || undefined : undefined;
   return (path, line) => {
-    if (path === "" || controls.test(path) || paths.isAbsolute(path)) return undefined;
+    const plain = path !== "" && !controls.test(path) && !paths.isAbsolute(path);
     const folder = path.endsWith("/");
     const absolute = paths.resolve(top, path);
     const inside = paths.relative(top, absolute);
-    if (inside === ".." || inside.startsWith(`..${paths.sep}`) || paths.isAbsolute(inside)) return undefined;
+    const within = inside !== ".." && !inside.startsWith(`..${paths.sep}`) && !paths.isAbsolute(inside);
+    const extension = /\.([^./]+)$/.exec(path)?.[1]?.toLowerCase() ?? "";
+    const kind = linkKind(mode, remote, within, plain, folder, readableType(extension));
+    if (kind === "") return undefined;
     const slashed = (platform === "win32" ? `/${absolute.replaceAll("\\", "/")}` : absolute) + (folder && absolute !== top ? "/" : "");
-    if (mode === "vscode") {
-      if (folder) return undefined;
+    if (kind === "vscode") {
       const at = `:${Math.max(1, Math.trunc(line ?? 1))}`;
       return distro === undefined ? `vscode://file${encodedPath(slashed)}${at}` : `vscode://vscode-remote/wsl+${encodeURIComponent(distro)}${encodedPath(slashed)}${at}`;
     }
-    const extension = /\.([^./]+)$/.exec(path)?.[1]?.toLowerCase();
-    if (!folder && (extension === undefined || !readable.has(extension))) return undefined;
     const viaWindows = distro !== undefined && env.TERM_PROGRAM !== "vscode";
     return viaWindows ? `file://wsl.localhost/${encodeURIComponent(distro)}${encodedPath(slashed)}` : `file://${encodedPath(slashed)}`;
   };
