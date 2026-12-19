@@ -52,14 +52,17 @@ test("with nothing here to open a clicked link, every path stays plain text, in 
   }
 });
 
-test("a TUI that handles the mouse opens links with the system's opener: always on macOS and Windows, with xdg-open on PATH on Linux", async t => {
+test("a TUI that handles the mouse opens links with the system's opener, which macOS and Windows always have", () => {
+  assert.equal(tuiOpensLinks({ PATH: "" }, "darwin"), true);
+  assert.equal(tuiOpensLinks({ PATH: "" }, "win32"), true);
+});
+
+test("on Linux, a TUI that handles the mouse opens links only with xdg-open on PATH", { skip: process.platform === "win32" && "a Linux PATH needs POSIX paths" }, async t => {
   const bin = temporary("pdd-kit-opener-");
   t.after(() => rm(bin, { recursive: true, force: true }));
   assert.equal(tuiOpensLinks({ PATH: bin }, "linux"), false);
   await writeFile(join(bin, "xdg-open"), "#!/bin/sh\n", { mode: 0o755 });
   assert.equal(tuiOpensLinks({ PATH: bin }, "linux"), true);
-  assert.equal(tuiOpensLinks({ PATH: "" }, "darwin"), true);
-  assert.equal(tuiOpensLinks({ PATH: "" }, "win32"), true);
 });
 
 test("files on another machine get no links: over SSH, in a Codespace or a dev container", () => {

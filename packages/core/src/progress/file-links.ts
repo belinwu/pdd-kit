@@ -3,7 +3,9 @@
  * file in the person's default app, or `vscode://` URLs that open it in VS Code at a line.
  */
 import { posix, win32 } from "node:path";
+import { pathToFileURL } from "node:url";
 
+import { leavesFolder } from "../leaves-folder.ts";
 import { resolveProgram } from "../program-launch.ts";
 import { linkKind, readableType } from "./file-link-rules.ts";
 import { headingLines } from "./file-view.ts";
@@ -23,8 +25,6 @@ function fileLinkMode(env: NodeJS.ProcessEnv): FileLinkMode {
 
 /** Whether the files are on another machine than the terminal that shows them: over SSH, in a Codespace or a dev container. */
 const elsewhere = (env: NodeJS.ProcessEnv) => [env.SSH_CONNECTION, env.SSH_TTY, env.CODESPACES, env.REMOTE_CONTAINERS].some(value => value !== undefined && value !== "");
-
-const encodedPath = (path: string) => path.split("/").map((part, index) => index === 1 && /^[A-Za-z]:$/.test(part) ? part : encodeURIComponent(part)).join("/");
 
 /**
  * Whether a TUI that handles the mouse itself can open a clicked link, as Atomic's and Pi's fullscreen modes do with the
@@ -53,17 +53,17 @@ export function fileLinker(root: string, canOpen: boolean, env: NodeJS.ProcessEn
     const folder = path.endsWith("/");
     const absolute = paths.resolve(top, path);
     const inside = paths.relative(top, absolute);
-    const within = inside !== ".." && !inside.startsWith(`..${paths.sep}`) && !paths.isAbsolute(inside);
+    const within = !leavesFolder(inside) && !paths.isAbsolute(inside);
     const extension = /\.([^./]+)$/.exec(path)?.[1]?.toLowerCase() ?? "";
     const kind = linkKind(mode, canOpen, remote, within, plain, folder, readableType(extension));
     if (kind === "") return undefined;
-    const slashed = (platform === "win32" ? `/${absolute.replaceAll("\\", "/")}` : absolute) + (folder && absolute !== top ? "/" : "");
+    const url = pathToFileURL(folder && absolute !== top ? `${absolute}${paths.sep}` : absolute, { windows: platform === "win32" });
     if (kind === "vscode") {
       const at = `:${Math.max(1, Math.trunc(line ?? 1))}`;
-      return distro === undefined ? `vscode://file${encodedPath(slashed)}${at}` : `vscode://vscode-remote/wsl+${encodeURIComponent(distro)}${encodedPath(slashed)}${at}`;
+      return distro === undefined ? `vscode://file${url.pathname}${at}` : `vscode://vscode-remote/wsl+${encodeURIComponent(distro)}${url.pathname}${at}`;
     }
     const viaWindows = distro !== undefined && env.TERM_PROGRAM !== "vscode";
-    return viaWindows ? `file://wsl.localhost/${encodeURIComponent(distro)}${encodedPath(slashed)}` : `file://${encodedPath(slashed)}`;
+    return viaWindows ? `file://wsl.localhost/${encodeURIComponent(distro)}${url.pathname}` : url.href;
   };
 }
 
