@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { join, posix } from "node:path";
 
+import { goInputs } from "../backends/gobra/unit.ts";
+import { pathFrom } from "../workflows/lib/repository-paths.ts";
 import { containedFolder } from "../backends/contained-writes.ts";
 import { Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -176,6 +178,18 @@ export async function inFingerprint(root: string, paths: readonly string[], sign
       await opened.handle.close();
     }
     return true;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return false;
+  }
+}
+
+export async function gobraInFingerprint(root: string, targets: readonly ReceiptTarget[], signal?: AbortSignal): Promise<boolean> {
+  const named = targets.map(target => target.path);
+  if (!named.length || !await inFingerprint(root, named, signal)) return false;
+  try {
+    const { dependencies } = await goInputs(named, root);
+    return await inFingerprint(root, [...dependencies].map(file => pathFrom(root, file)), signal);
   } catch (error) {
     if (signal?.aborted) throw error;
     return false;

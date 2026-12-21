@@ -21,9 +21,11 @@ import { lemmascriptTrust } from "../lemmascript/trust.ts";
 import { resolveProgram, spawnProgramSync } from "../../program-launch.ts";
 import { palTrust, type PalRun } from "../pulse-c/trust.ts";
 import { csharpProjectFiles, palcsTrust } from "../pulse-csharp/trust.ts";
+import { gobraTrust } from "../gobra/trust.ts";
 
 /** How the gate is called for each backend it runs; each also takes --root <dir>, the repository, by default git's top level. */
 export const trustGateUsages = {
+  "gobra": "node .github/pdd-kit/trust-gate.mjs gobra [--root <dir>] <file.go|file.gobra>...",
   "lemmascript": "node .github/pdd-kit/trust-gate.mjs lemmascript [--root <dir>] [--audit <PddKitAudit.lean>] <file.ts>...",
   "pulse-c": "node .github/pdd-kit/trust-gate.mjs pulse-c [--root <dir>] [--whole] --run <out> <file.c>... [--spec <pal_specs.h> [--spec-out <out>]]... [--run <out> ...]...",
   "pulse-csharp": "node .github/pdd-kit/trust-gate.mjs pulse-csharp [--root <dir>] --out <out> --palcs <pal-csharp checkout> [--project <project.csproj>] <file.cs>...",
@@ -82,7 +84,7 @@ function sameText(a: string, b: string): boolean {
 }
 
 /** Runs the gate `args` name, Lean's audit running `auditProgram`, PddKitAudit.lean, which an `--audit` must name, and gives back what to print and the exit code. */
-export async function trustGate(args: readonly string[], auditProgram: string): Promise<{ text: string; exitCode: number }> {
+export async function trustGate(args: readonly string[], auditProgram: string, signal?: AbortSignal): Promise<{ text: string; exitCode: number }> {
   const [backend, ...rest] = args;
   // Help is a call of its own: alone, or right after the backend. A gate's 0 means it checked, so a help word anywhere
   // else, an option's value or a file, makes the call a mistake rather than a pass.
@@ -101,6 +103,26 @@ export async function trustGate(args: readonly string[], auditProgram: string): 
     if (root === undefined) return refused(backend, "--root needs the repository's folder.");
   }
   const top = resolve(root ?? repositoryRoot());
+  if (backend === "gobra") {
+    const unknown = words.find(word => word.startsWith("-"));
+    if (unknown !== undefined) return refused(backend, `trust-gate gobra has no option ${unknown}.`);
+    if (!words.length) return refused(backend, "trust-gate gobra needs the .go or .gobra files to check.");
+    const controller = signal ? undefined : new AbortController();
+    const stop = () => controller?.abort();
+    if (controller) {
+      process.once("SIGINT", stop);
+      process.once("SIGTERM", stop);
+    }
+    try {
+      const result = await gobraTrust({ files: words.map(file => resolve(file)), root: top, signal: signal ?? controller?.signal });
+      return { text: result.text, exitCode: result.ok ? 0 : 1 };
+    } finally {
+      if (controller) {
+        process.off("SIGINT", stop);
+        process.off("SIGTERM", stop);
+      }
+    }
+  }
   if (backend === "lemmascript") {
     const audit = words.indexOf("--audit");
     const program = audit >= 0 ? words[audit + 1] : auditProgram;

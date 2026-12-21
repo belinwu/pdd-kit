@@ -19,7 +19,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { accessSync, closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
+import { accessSync, closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readFileSync, readSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { access, link, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
@@ -2438,6 +2438,197 @@ function spotAgreedCommentLine() {
 return { trigraphChar, newlineLength, blanksLength, backslashLength, spliceWith, spliceLength, splicesFrom, trigraphAt, logicalChar, charLength, logicalNext, isWordChar, isDigitChar, isHexChar, prevAfter, wordBefore, unsettledBefore, unsettledChars, lineEndFrom, blockEndFrom, quoteCloseFrom, numberStep, numberEndFrom, isDelimiterChar, delimiterEndFrom, findFrom, rawQuoteAt, startStops, separatedNumber, stopsAt, plainKind, plainSpan, directiveEndFrom, cSpan, commentsFrom, maskFrom, readComments, readMask, isoC17, gnuC17, isoC23, gnuC23, spotURawPrefix, spotUpperURawPrefix, spotLRawPrefix, spotRawAfterIdentifier, spotSpaceDelimiter, spotAtDelimiterGcc, spotAtDelimiterClang, spotBacktickDelimiterGcc, spotBacktickDelimiterClang, spotTabVtFfSplice, spotTabVtFfBareOnly, spotMidLineHashNotDirective, spotTrigraphDirective, spotNoTrigraphDirective, spotDigitAfterLetter, spotDotDigitNumber, spotExponentSign, spotBlanksToTextEnd, spotNewlineToken, spotSpliceAtTextEnd, spotCrLfOneCharacter, spotCrLfSplice, spotNumberStopsAtQuote, spotTildeDelimiter, spotRawStringHidesComment, spotNoRawStringInIsoC, spotPrefixedRawString, spotSplicedRawPrefix, spotRefusedDelimiter, spotDollarDelimiterGcc, spotDollarDelimiterClang, spotMultiCharConstant, spotDigitSeparator, spotNoDigitSeparator, spotGnu17NoDigitSeparator, spotTrigraphEscape, spotTrigraphSplice, spotSpacedSplice, spotBareSpliceOnly, spotLfCrSpliceClang, spotLfCrSpliceGcc, spotDigraphDirective, spotBlockBeforeHash, spotLoneCarriageReturn, spotMaskedCode, spotMaskedComments, spotDollarBeforeRaw, spotNonAsciiBeforeRaw, spotBraceBeforeRaw, spotUcnBeforeRaw, spotPartUcnBeforeRaw, spotNonAsciiInNumber, spotDollarInNumber, spotUcnInNumber, spotUcnBeforeNumber, spotNoStopInC17, spotStopInDirective, spotDotNumberStops, spotLongUcnBeforeRaw, spotLongUcnInNumber, spotNamedUcnInNumber, spotBackslashBeforeURaw, spotBackslashBeforeUpperURaw, spotStopInDirectiveLiteral, spotNoRawStringInIsoC23, spotUnclosedRawEnd, spotStopToken, blanksRun, spliceAt, splicesRun, nextLogical, blockEnd, quoteClose, numberEnd, findText, lineEnd, rawQuote, stopAt, kindAt, spanPlain, directiveEnd, spanAt, readCText, agreeMask, agreeStarts, readingOf, allBlank, agreeReadings, lineBreaks, commentLines, spotCommentLineAfterCrLf, spotAgreedRawStringHidesComment, spotAgreedComment, spotAgreedCodeBlanksLiteral, spotAgreedUncommentedKeepsLiteral, spotAgreedCommentLine };
 })();
 
+// workflows/lib/go-lex.ts
+const module_workflows_lib_go_lex = (() => {
+function unquoteGoString(lit) {
+    const content = lit.slice(1, -1);
+    if (lit.startsWith("`"))
+        return content.replace(/\r/g, "");
+    return content.replace(/\\(?:[0-7]{3}|x[\da-fA-F]{2}|u[\da-fA-F]{4}|U[\da-fA-F]{8}|.)/g, escape => {
+        if (escape.length === 2)
+            return escape;
+        const value = /[0-7]/.test(escape[1]) ? parseInt(escape.slice(1), 8) : parseInt(escape.slice(2), 16);
+        return value <= 0x10ffff ? String.fromCodePoint(value) : escape;
+    });
+}
+function parseGoImports(tokens) {
+    const imports = [];
+    for (let i = 0; i < tokens.length; i++) {
+        if (tokens[i].text !== "import")
+            continue;
+        const grouped = tokens[i + 1]?.text === "(";
+        if (grouped)
+            i++;
+        while (++i < tokens.length) {
+            const token = tokens[i];
+            if (token.text === ")")
+                break;
+            if (token.text === ";")
+                continue;
+            if (token.text === "importRequires") {
+                while (i + 1 < tokens.length) {
+                    const part = tokens[++i];
+                    if (part.text === ";")
+                        break;
+                    if (tokens[i + 1]?.line !== part.line && (part.kind !== "punct" || /[\d)\]}]/.test(part.text)))
+                        break;
+                }
+                continue;
+            }
+            const path = token.kind === "ident" || token.text === "." ? tokens[++i] : token;
+            if (path?.kind !== "string")
+                break;
+            imports.push({ path: unquoteGoString(path.text), line: path.line });
+            if (!grouped)
+                break;
+        }
+    }
+    return imports;
+}
+function scanGoSource(text) {
+    const codeChars = [];
+    const plainChars = [];
+    const comments = [];
+    const tokens = [];
+    let line = 1;
+    let i = 0;
+    const blank = (slice) => slice.replace(/[^\r\n]/g, " ");
+    const identifier = /[\p{L}_][\p{L}\p{Nd}_]*/uy;
+    while (i < text.length) {
+        const ch = text[i];
+        const next = text[i + 1];
+        if (ch === "/" && (next === "/" || next === "*")) {
+            const start = i;
+            const startLine = line;
+            const kind = next === "/" ? "line" : "block";
+            i += 2;
+            if (kind === "line") {
+                while (i < text.length && text[i] !== "\n" && !text.startsWith("\r\n", i))
+                    i++;
+            }
+            else {
+                while (i < text.length && !text.startsWith("*/", i)) {
+                    if (text[i] === "\n")
+                        line++;
+                    i++;
+                }
+                if (i < text.length)
+                    i += 2;
+            }
+            const raw = text.slice(start, i);
+            const masked = blank(raw);
+            codeChars.push(masked);
+            plainChars.push(masked);
+            const open = /^\/[/*][ \t\v\f\r\n]?@/.exec(raw);
+            const close = kind === "line" ? i : start + (/@[ \t\v\f\r\n]?\*\/$/.exec(raw)?.index ?? 0);
+            const bodyStart = start + (open?.[0].length ?? 0);
+            const annotation = open !== null && bodyStart <= close;
+            comments.push({ start, end: i, line: startLine, kind, raw, annotation, bodyStart, body: annotation ? text.slice(bodyStart, close) : "" });
+            continue;
+        }
+        if (ch === "`") {
+            const start = i;
+            const startLine = line;
+            i++;
+            while (i < text.length && text[i] !== "`") {
+                if (text[i] === "\n")
+                    line++;
+                i++;
+            }
+            if (i < text.length)
+                i++;
+            const lit = text.slice(start, i);
+            codeChars.push(blank(lit));
+            plainChars.push(lit);
+            tokens.push({ kind: "string", text: lit, line: startLine, start });
+            continue;
+        }
+        if (ch === '"' || ch === "'") {
+            const quote = ch;
+            const start = i;
+            const startLine = line;
+            i++;
+            while (i < text.length && text[i] !== quote && text[i] !== "\n") {
+                if (text[i] === "\\" && i + 1 < text.length && text[i + 1] !== "\n")
+                    i += 2;
+                else
+                    i++;
+            }
+            if (i < text.length && text[i] === quote)
+                i++;
+            const lit = text.slice(start, i);
+            codeChars.push(blank(lit));
+            plainChars.push(lit);
+            tokens.push({ kind: quote === '"' ? "string" : "rune", text: lit, line: startLine, start });
+            continue;
+        }
+        if (ch === "\n") {
+            line++;
+            codeChars.push(ch);
+            plainChars.push(ch);
+            i++;
+            continue;
+        }
+        if (ch === " " || ch === "\t" || ch === "\r") {
+            codeChars.push(ch);
+            plainChars.push(ch);
+            i++;
+            continue;
+        }
+        identifier.lastIndex = i;
+        const word = identifier.exec(text)?.[0];
+        if (word) {
+            i += word.length;
+            codeChars.push(word);
+            plainChars.push(word);
+            tokens.push({ kind: "ident", text: word, line, start: i - word.length });
+            continue;
+        }
+        codeChars.push(ch);
+        plainChars.push(ch);
+        tokens.push({ kind: "punct", text: ch, line, start: i });
+        i++;
+    }
+    return {
+        code: codeChars.join(""),
+        uncommented: plainChars.join(""),
+        comments,
+        tokens,
+        imports: parseGoImports(tokens),
+    };
+}
+function gobraSource(file, scanned) {
+    if (!file.endsWith(".go"))
+        return scanned;
+    const parts = [];
+    let from = 0;
+    for (const comment of scanned.comments) {
+        if (!comment.annotation)
+            continue;
+        parts.push(scanned.uncommented.slice(from, comment.bodyStart), comment.body);
+        from = comment.bodyStart + comment.body.length;
+    }
+    if (!parts.length)
+        return scanned;
+    parts.push(scanned.uncommented.slice(from));
+    return scanGoSource(parts.join(""));
+}
+function gobraCode(file, scanned) {
+    return gobraSource(file, scanned).code;
+}
+function maskGoSource(text) {
+    const scanned = scanGoSource(text);
+    return {
+        code: scanned.code,
+        uncommented: scanned.uncommented,
+        comments: scanned.comments
+            .filter(comment => comment.kind === "line")
+            .map(comment => ({ line: comment.line, text: comment.raw })),
+    };
+}
+return { scanGoSource, gobraSource, gobraCode, maskGoSource };
+})();
+
 // backends/trust-kit/trust-mask-rules.ts
 const module_backends_trust_kit_trust_mask_rules = (() => {
 /**
@@ -3674,6 +3865,7 @@ const module_backends_trust_kit_sites = (() => {
  */
 const { shownPath } = module_workflows_lib_repository_paths;
 const { agreeReadings, commentLines } = module_backends_trust_kit_c_rules;
+const { maskGoSource } = module_workflows_lib_go_lex;
 const { attributeLineFlags, maskText } = module_backends_trust_kit_trust_mask_rules;
 const { anchorIndex, blockStart, commentOnlyLine, isTrustedText, siteOrder, siteStanding, strayComments, strayInSource } = module_backends_trust_kit_site_rules;
 /** The text of `source` as it is written: each line with the line end it is written with, byte for byte. */
@@ -3685,6 +3877,8 @@ function maskSource(text, language) {
         const lines = commentLines(text, agreed.starts);
         return { code: agreed.code, uncommented: agreed.uncommented, comments: agreed.starts.map((start, index) => ({ line: lines[index], text: text.slice(start, agreed.ends[index]) })) };
     }
+    if (language === "go")
+        return maskGoSource(text);
     const masked = maskText(text, language !== "typescript", language === "csharp");
     const comments = masked.starts.map((start, index) => ({ line: masked.lines[index], text: text.slice(start, masked.ends[index]) }));
     return { code: masked.code, uncommented: masked.uncommented, comments };
@@ -22738,6 +22932,2237 @@ async function csharpProjectFiles(csproj, cwd) {
 return { trustedAttributes, palcsIrFile, palcsBin, releaseBuild, boundMarkers, irInlinePulses, palcsObligations, palcsTrust, csharpProjectFiles };
 })();
 
+// readers/gobra.ts
+const module_readers_gobra = (() => {
+function readGobraOutput(stdout, stderr, commit) {
+    const diagnostics = [];
+    const unread = [];
+    let errors;
+    let pinned = false;
+    for (const stream of [stdout, stderr]) {
+        const lines = stream.split(/\r?\n/);
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (!line)
+                continue;
+            const build = /^Gobra \S+ \(([a-f0-9]{40})@[^()]+\)$/.exec(line);
+            if (build && build[1] === commit && !pinned) {
+                pinned = true;
+                continue;
+            }
+            if (/^\(c\) Copyright ETH Zurich \d+ - \d+$/.test(line))
+                continue;
+            const log = /^(?:.*\s)?(INFO|ERROR) viper\.gobra\.\S+ - (.*)$/.exec(line);
+            const message = log?.[2] ?? line;
+            if (log?.[1] === "INFO" && /^(?:Verifying package|Writing report to) .+/.test(message))
+                continue;
+            const summary = /^Gobra found (\d+) errors?\.$/.exec(message);
+            if (summary && errors === undefined && (summary[1] !== "0" || log?.[1] !== "ERROR")) {
+                errors = Number(summary[1]);
+                continue;
+            }
+            const error = /^Error at: <(.+):(\d+):\d+> (Postcondition might not hold|Assert might fail)\.$/.exec(message);
+            if (error && /^Assertion .+ might not hold\.\s*$/.test(lines[i + 1] ?? "")) {
+                diagnostics.push({ file: error[1], line: Number(error[2]), kind: error[3] === "Assert might fail" ? "assert" : "ensures" });
+                i++;
+                continue;
+            }
+            unread.push(line);
+        }
+    }
+    if (!pinned)
+        unread.push("missing pinned Gobra revision");
+    if (errors === undefined)
+        unread.push("missing Gobra completion summary");
+    return { errors, diagnostics, unread };
+}
+return { readGobraOutput };
+})();
+
+// readers/go-list.ts
+const module_readers_go_list = (() => {
+const names = (value) => value === undefined || (Array.isArray(value) && value.every(item => typeof item === "string" && item.length > 0));
+function isGoListPackage(value) {
+    const pkg = value;
+    return typeof pkg?.Name === "string" && pkg.Name.length > 0 && typeof pkg.Dir === "string" && isAbsolute(pkg.Dir)
+        && names(pkg.GoFiles) && names(pkg.TestGoFiles) && names(pkg.IgnoredGoFiles) && names(pkg.InvalidGoFiles)
+        && names(pkg.CgoFiles) && names(pkg.Imports) && names(pkg.TestImports)
+        && (pkg.Incomplete === undefined || typeof pkg.Incomplete === "boolean")
+        && (pkg.Error === undefined || typeof pkg.Error?.Err === "string");
+}
+function readGoArchitecture(text) {
+    if (!/^[a-z0-9]+(?:\r?\n)?$/.test(text))
+        return { records: [], unread: [text || "empty GOARCH"] };
+    return { records: [text.trim()], unread: [] };
+}
+function readGoList(text) {
+    let value;
+    try {
+        value = JSON.parse(text);
+    }
+    catch (error) {
+        return { records: [], unread: [`go list -json output isn't JSON: ${error instanceof Error ? error.message : String(error)}`] };
+    }
+    if (!isGoListPackage(value))
+        return { records: [], unread: ["go list -json did not return one valid package object"] };
+    return { records: [value], unread: [] };
+}
+return { readGoArchitecture, readGoList };
+})();
+
+// backends/java-kit/pin-data.ts
+const module_backends_java_kit_pin_data = (() => {
+const temurinRelease = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2";
+/**
+ * The shared Java runtime for JVM-based verifiers (TLC, Apalache, and Gobra): Eclipse Temurin's JRE 21.0.13.1+2.
+ * `archives` is the release's JRE archive for each platform it ships one for, with the SHA-256 the GitHub release
+ * lists for it; the release has no JRE for Windows on Arm. `sources` is the release's source archive, published beside
+ * the JRE pdd-kit builds from these. `commit` is the adoptium/jdk21u commit of the `jdk-21.0.13.1+2_adopt` tag, the
+ * one each JRE's `release` file names as its SOURCE.
+ */
+const javaRuntimePin = {
+    tool: "temurin-jre",
+    version: "21.0.13.1+2",
+    commit: "8799347eca78943c35c07c3b1842df37f0467f11",
+    archives: {
+        "linux-x64": { url: `${temurinRelease}/OpenJDK21U-jre_x64_linux_hotspot_21.0.13.1_2.tar.gz`, sha256: "18f44fab9065217f3ba61d0eef8a7b5f3c3713aa7293001b0d4ac10ede3850f0" },
+        "linux-arm64": { url: `${temurinRelease}/OpenJDK21U-jre_aarch64_linux_hotspot_21.0.13.1_2.tar.gz`, sha256: "52bc58323d9266538a6361a3cf8365fc1186dd9510d7f33f623681c4aabb7e72" },
+        "darwin-arm64": { url: `${temurinRelease}/OpenJDK21U-jre_aarch64_mac_hotspot_21.0.13.1_2.tar.gz`, sha256: "848feb1906c7de79de4f8391636042193fbd46eff86e26299506c4656f62c260" },
+        "darwin-x64": { url: `${temurinRelease}/OpenJDK21U-jre_x64_mac_hotspot_21.0.13.1_2.tar.gz`, sha256: "10cee6ba4cd83fd4613a3f0bb3ef9dddd68c68d5f3ccfcc7e456707c9e1eafe0" },
+        "win32-x64": { url: `${temurinRelease}/OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip`, sha256: "e15ee1e54a5a3b38027a09cedfa87bc3348d7dd3ce50866dd3d9671d7fffc6c1" },
+    },
+    sources: { url: `${temurinRelease}/OpenJDK21U-jdk-sources_21.0.13.1_2.tar.gz`, sha256: "427e3eaec042f61c93258b5a42c86f3ddbad45a2ba95132dd4a3e3c07414bc8c" },
+};
+return { javaRuntimePin };
+})();
+
+// backends/gobra-kit/pin-data.ts
+const module_backends_gobra_kit_pin_data = (() => {
+const { javaRuntimePin } = module_backends_java_kit_pin_data;
+/**
+ * The Gobra commit pinned for Go verification, built into a platform-independent fat jar (`gobra.jar`) with `sbt
+ * assembly` and run on the shared Temurin JRE 21 (`java-kit/pins.ts`). `scripts/tools/gobra/build.sh` checks ANTLR,
+ * sbt and Silicon's direct Z3 Java dependency by SHA-256 before assembling `gobra.jar`.
+ */
+const gobraPin = {
+    tool: "gobra",
+    version: "baa53cceb32035d0edf36bad9f132a92a16d8d06",
+    commit: "baa53cceb32035d0edf36bad9f132a92a16d8d06",
+    repository: "https://github.com/viperproject/gobra.git",
+    javaRelease: 21,
+    antlr: {
+        version: "4.13.1",
+        url: "https://www.antlr.org/download/antlr-4.13.1-complete.jar",
+        sha256: "bc13a9c57a8dd7d5196888211e5ede657cb64a3ce968608697e4f668251a8487",
+    },
+    sbt: {
+        version: "1.13.0",
+        url: "https://github.com/sbt/sbt/releases/download/v1.13.0/sbt-1.13.0.tgz",
+        sha256: "06806805ffd26232727326216766ed4793b549f8c1e6ffeef2e610db7245b698",
+    },
+    z3Java: {
+        url: "https://www.sosy-lab.org/ivy/org.sosy_lab/javasmt-solver-z3/com.microsoft.z3-4.16.0.jar",
+        sha256: "7bcef5a0efa7ea465b48c4812d7cd48f45c43889f1a06757319ae19fb7f6f7df",
+    },
+};
+const z3Release = "https://github.com/Z3Prover/z3/releases/download/z3-4.16.0";
+/**
+ * The Z3 release Gobra's Silicon backend is tested against (4.16.0, commit `ddb49568d3520e99799e364fb22f35fc67d887b1`).
+ * Each platform archive is checked by its GitHub Release SHA-256 before staging `bin/z3`.
+ */
+const gobraZ3Pin = {
+    tool: "gobra-z3",
+    version: "4.16.0",
+    commit: "ddb49568d3520e99799e364fb22f35fc67d887b1",
+    archives: {
+        "linux-x64": { url: `${z3Release}/z3-4.16.0-x64-glibc-2.39.zip`, sha256: "7288c49a5bd6dbafd7b0b0d1f65956b91672da24b08f09242919af159be3418e" },
+        "linux-arm64": { url: `${z3Release}/z3-4.16.0-arm64-glibc-2.38.zip`, sha256: "87fcd963d3eecb0f12cf1c3ef0ad74e84a3a7bd3caed5d94445645ef94ae6274" },
+        "darwin-arm64": { url: `${z3Release}/z3-4.16.0-arm64-osx-15.7.3.zip`, sha256: "41828fa07d5cb77bfaee326e8e6dac074f26329c09c633f9e66012bb917cf8ae" },
+        "darwin-x64": { url: `${z3Release}/z3-4.16.0-x64-osx-15.7.3.zip`, sha256: "d95519c4f3ed9393bb5f996e514c8f177bb148989bdfc32e95587f0307c4e7b0" },
+        "win32-x64": { url: `${z3Release}/z3-4.16.0-x64-win.zip`, sha256: "de4d813e47202394a093547dbdb5699ee076529aa853463e007539775cd7e836" },
+    },
+};
+return { gobraPin, gobraZ3Pin, gobraJavaPin: javaRuntimePin };
+})();
+
+// backends/gobra/declarations.ts
+const module_backends_gobra_declarations = (() => {
+function goPackageName(lines) {
+    return /^\s*package\s+([\p{L}_][\p{L}\p{Nd}_]*)/mu.exec(lines.join("\n"))?.[1] ?? "";
+}
+function scanGoTopLevelFuncs(codeLines) {
+    const pkg = goPackageName(codeLines);
+    const tokens = codeLines.flatMap((code, index) => (code.match(/[\p{L}_][\p{L}\p{Nd}_]*|\S/gu) ?? []).map(word => ({ word, line: index + 1 })));
+    const funcs = [];
+    const word = (index) => tokens[index]?.word;
+    const afterGroup = (index, close) => {
+        const open = word(index);
+        let depth = 1;
+        while (++index < tokens.length) {
+            if (word(index) === open)
+                depth++;
+            if (word(index) === close && --depth === 0)
+                return index + 1;
+        }
+        return index;
+    };
+    let spec = {};
+    for (let i = 0; i < tokens.length; i++) {
+        const { word: token, line } = tokens[i];
+        if (token === "trusted")
+            spec.trustedLine = line;
+        if (token === "pure")
+            spec.pure = true;
+        if (token === "requires" || token === "ensures" || token === "preserves")
+            spec.contractLine ??= line;
+        if (token === "requires" || token === "preserves")
+            spec.precondition = true;
+        if (token === "ensures")
+            spec.checked = true;
+        if (token === "var" || token === "const" || token === "type" || token === "spec")
+            spec = {};
+        if (token === "{" || token === "(" || token === "[") {
+            i = afterGroup(i, token === "{" ? "}" : token === "(" ? ")" : "]") - 1;
+            continue;
+        }
+        if (token !== "func" && token !== "pred")
+            continue;
+        const previous = tokens[i - 1];
+        if (previous?.line === line && ![";", "pure", "ghost", "atomic"].includes(previous.word))
+            continue;
+        let next = i + 1;
+        let receiver = "";
+        if (word(next) === "(") {
+            const end = afterGroup(next, ")");
+            const parts = tokens.slice(next + 1, end - 1).map(part => part.word);
+            if (parts.length > 1 && parts[0] !== "*")
+                parts.shift();
+            receiver = parts.join("");
+            next = end;
+        }
+        const name = word(next);
+        if (!name || !/^[\p{L}_]/u.test(name))
+            continue;
+        next++;
+        if (word(next) === "[")
+            next = afterGroup(next, "]");
+        if (word(next) !== "(")
+            continue;
+        next = afterGroup(next, ")");
+        while (next < tokens.length && tokens[next].line === tokens[next - 1].line && word(next) !== ";") {
+            if (word(next) === "{") {
+                if (word(next - 1) !== "struct" && word(next - 1) !== "interface")
+                    break;
+                next = afterGroup(next, "}");
+            }
+            else if (word(next) === "(")
+                next = afterGroup(next, ")");
+            else if (word(next) === "[")
+                next = afterGroup(next, "]");
+            else
+                next++;
+        }
+        const bodyless = word(next) !== "{" || tokens[next].line !== tokens[next - 1].line;
+        if (!bodyless) {
+            const end = afterGroup(next, "}");
+            if (tokens.slice(next, end).some(part => part.word === "assert"))
+                spec.checked = true;
+            next = end;
+        }
+        funcs.push({ pkg, receiver, name, line, bodyless, ...spec, ...token === "pred" ? { predicate: true } : {} });
+        spec = {};
+        i = next - 1;
+    }
+    return funcs;
+}
+return { goPackageName, scanGoTopLevelFuncs };
+})();
+
+// backends/gobra/soundness.ts
+const module_backends_gobra_soundness = (() => {
+const { printedPath } = module_workflows_lib_printed_path;
+const { gobraSource, scanGoSource } = module_workflows_lib_go_lex;
+const problems = {
+    directive: "contains a Gobra in-file CLI directive ##(...), which can inject flags such as --noVerify and skip verification",
+    annotation: "contains a misplaced Gobra annotation delimiter that can change the Go code or literals seen by the verifier",
+    executable: "mixes executable Go and a Gobra annotation; keep Go statements outside comments and ghost declarations entirely inside them",
+    "line-ending": "contains a lone carriage return, which Gobra reads as a line break and Go does not",
+    "named-integer": "defines a named integer type or alias whose bounds Gobra can omit from overflow checks",
+    "interface": "uses interface values whose equality Gobra can misrepresent, for example a boxed NaN",
+    "complement": "uses ^, which Gobra can translate without the operand's integer width",
+    outline: "uses Gobra outline(...), whose body bypasses --overflow checking in the pinned Gobra",
+    "loop-condition": "uses arithmetic or an integer conversion in a loop condition; Gobra checks it for overflow only before the first iteration. Compute it inside the loop and test it with if instead",
+    float: "uses float32/float64, which the pinned Gobra encodes as Int (so NaN == NaN proves true)",
+    "backend-annotation": "uses Gobra #backend[...] annotation, which passes unchecked pragmas to Viper",
+    cgo: 'imports "C" (cgo), which Gobra does not verify',
+    import: "uses an import; Gobra's imported types and constants may differ from the ones Go builds",
+    unsafe: 'imports "unsafe", which breaks Gobra\'s memory model',
+    assume: "uses Gobra assume, which introduces an unproven assumption",
+    termination: "uses decreases _, which assumes termination without proving it",
+    shadow: "declares a name absent from the production build that shadows a predeclared Go identifier",
+    "assignment-index": "uses a computed assignment index, which Gobra does not check for overflow. Compute it before the assignment instead",
+    parallel: "uses a parallel assignment or multiple return expressions, which Gobra can evaluate after updating an earlier destination",
+    inhale: "uses Gobra inhale, which introduces unproven permissions or facts",
+};
+function annotationMismatch(text, go, gobra) {
+    const delimiters = new Set();
+    for (const comment of go.comments) {
+        if (!comment.annotation)
+            continue;
+        delimiters.add(comment.start);
+        if (comment.kind === "block")
+            delimiters.add(comment.bodyStart + comment.body.length);
+    }
+    let start = 0;
+    let end = -1;
+    for (const match of text.matchAll(/\/\/[ \t\v\f\r\n]?@[ \t\v\f\r\n]*|\/\*[ \t\v\f\r\n]?@[\t\r\f]*|@[ \t\v\f\r\n]?\*\//g)) {
+        if (!delimiters.has(match.index))
+            return match.index;
+        if (match.index !== end)
+            start = match.index;
+        end = match.index + match[0].length;
+        if (match[0].startsWith("@")) {
+            while (start > 0 && /[\t\r\f]/.test(text[start - 1]))
+                start--;
+        }
+        const left = text.slice(Math.max(0, start - 2), start);
+        const right = text.slice(end, end + 2);
+        if (left.endsWith("/") && /^[/*]/.test(right))
+            return start;
+        if (/[#\p{L}\p{Nd}_]$/u.test(left) && /^[\p{L}\p{Nd}_]/u.test(right))
+            return start;
+    }
+    if (go !== gobra) {
+        for (let i = 0; i < text.length; i++) {
+            if (go.code[i] !== gobra.code[i] && /\S/.test(go.code[i]))
+                return i;
+        }
+    }
+    return undefined;
+}
+const proofClause = /^(?:requires|ensures|preserves|invariant|decreases|assert)\b/;
+const goStatement = /^(?:return|if|else|for|switch|select|case|default|break|continue|goto|fallthrough|defer|go|var|const|func)\b/;
+const goCallOrLabel = /^[\p{L}_][\p{L}\p{Nd}_]*\s*[.([:]/u;
+const goAssignment = /(?:\+\+|--|<-|(?<![=<>!])=(?!=|>))/;
+function inlineEdit(before, body) {
+    if (!before || /[;{}]$/.test(before) || proofClause.test(body))
+        return false;
+    if (/^(?:@$|as\s+|unfolding\b|(?:addressable|with):)/.test(body))
+        return false;
+    return !/\bfunc$/.test(before) || !/^[\p{L}_][\p{L}\p{Nd}_]*$/u.test(body);
+}
+function executableAnnotation(go, gobra) {
+    const annotations = go.comments.filter(c => c.annotation);
+    for (let i = 0; i < annotations.length; i++) {
+        const first = annotations[i];
+        let end = first.end;
+        while (i + 1 < annotations.length && !go.uncommented.slice(end, annotations[i + 1].start).trim()) {
+            end = annotations[++i].end;
+        }
+        const code = gobra.code.slice(first.start, end);
+        const before = go.uncommented.slice(go.uncommented.lastIndexOf("\n", first.start) + 1, first.start).trimEnd();
+        if (inlineEdit(before, code.trim()))
+            return first.start;
+        let depth = 0;
+        let from = 0;
+        let ghost;
+        for (const token of code.matchAll(/[(){}[\];\n]|$/g)) {
+            if (/[({\[]/.test(token[0])) {
+                depth++;
+                continue;
+            }
+            if (/[)}\]]/.test(token[0])) {
+                if (--depth < 0)
+                    return first.start + token.index;
+                continue;
+            }
+            if (depth)
+                continue;
+            const raw = gobra.uncommented.slice(first.start + from, first.start + token.index).trim();
+            if (token[0] === "\n" && (/^(?:requires|ensures|preserves|invariant|assert|#backend)$/.test(raw)
+                || (/[+*/%&|^=<>!.,?:-]$/.test(raw) && !/(?:\+\+|--)$/.test(raw))))
+                continue;
+            const part = code.slice(from, token.index);
+            const statement = part.trim();
+            const offset = first.start + from + part.search(/\S/);
+            from = token.index + 1;
+            if (!statement)
+                continue;
+            if (/^ghost\b/.test(statement)) {
+                const rest = statement.slice(5).trimStart();
+                if (!rest || proofClause.test(rest) || /^(?:pure|trusted|opaque|atomic|mayInit|opensInvariants)$/.test(rest))
+                    ghost = offset;
+                continue;
+            }
+            if (proofClause.test(statement) || /^(?:defer\s+)?(?:fold|unfold)\b/.test(statement))
+                continue;
+            if (/^(?:with|addressable):/.test(statement))
+                continue;
+            if (ghost !== undefined && /^(?:(?:pure\s+)?func|var|type|const)\b/.test(statement)) {
+                ghost = undefined;
+                continue;
+            }
+            if (goStatement.test(statement) || goCallOrLabel.test(statement) || goAssignment.test(statement))
+                return offset;
+            if (/^[+*/%&|^=<>!.,?:{}(\[\d-]/.test(statement))
+                return offset;
+        }
+        if (depth || ghost !== undefined)
+            return ghost ?? first.start;
+    }
+    return undefined;
+}
+const endsOperand = (token) => token !== undefined && (token.kind !== "punct" || /[\d)\]}]/.test(token.text));
+const integers = new Set(["int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64", "uintptr", "byte", "rune"]);
+const predeclared = new Set([
+    ...integers, "any", "bool", "comparable", "complex64", "complex128", "error", "float32", "float64", "string",
+    "true", "false", "iota", "nil", "append", "cap", "clear", "close", "complex", "copy", "delete", "imag", "len",
+    "make", "max", "min", "new", "panic", "print", "println", "real", "recover",
+]);
+function* declarations(tokens) {
+    for (const [i, token] of tokens.entries()) {
+        if (!/^(?:func|pred|spec|type|const|var)$/.test(token.text))
+            continue;
+        const grouped = /^(?:type|const|var)$/.test(token.text) && tokens[i + 1]?.text === "(";
+        let depth = 0;
+        let name = true;
+        for (let j = i + (grouped ? 2 : 1); j < tokens.length; j++) {
+            const part = tokens[j];
+            const prev = tokens[j - 1];
+            if (!depth && grouped && (prev.text === ";" || (part.line > prev.line && endsOperand(prev))))
+                name = true;
+            if (name && part.kind === "ident") {
+                yield { kind: token.text, index: j, name: part };
+                if (tokens[j + 1]?.text === ",") {
+                    j++;
+                    continue;
+                }
+                name = false;
+            }
+            if (!grouped || (!depth && part.text === ")"))
+                break;
+            if (part.kind !== "punct")
+                continue;
+            if (/[({\[]/.test(part.text))
+                depth++;
+            if (/[)}\]]/.test(part.text))
+                depth--;
+        }
+    }
+}
+function loopCondition(tokens, start) {
+    let depth = 0;
+    let initializer = true;
+    for (let i = start; i < tokens.length; i++) {
+        const token = tokens[i];
+        const prev = tokens[i - 1];
+        if (!depth) {
+            if (token.text === "range")
+                return [];
+            if (token.text === "{")
+                return tokens.slice(start, i);
+            const implicit = i > start && prev.line < token.line && endsOperand(prev);
+            if (token.text === ";" || implicit) {
+                if (!initializer)
+                    return tokens.slice(start, i);
+                initializer = false;
+                start = token.text === ";" ? i + 1 : i;
+            }
+        }
+        if (token.kind !== "punct")
+            continue;
+        if (/[({\[]/.test(token.text))
+            depth++;
+        if (/[)}\]]/.test(token.text))
+            depth--;
+    }
+    return [];
+}
+function risksOverflow(expression, conversions) {
+    return expression.some(({ text }, index) => {
+        const next = expression[index + 1]?.text;
+        if (conversions.has(text))
+            return next === "(";
+        if (text === "<")
+            return next === "<";
+        if (text === "/")
+            return true;
+        if (text !== "-" && text !== "+" && text !== "*")
+            return false;
+        if (endsOperand(expression[index - 1]))
+            return true;
+        return text === "-" && !/^\d$/.test(next ?? "");
+    });
+}
+function assignmentTarget(tokens, index) {
+    let start = index;
+    while (start > 0) {
+        const prev = tokens[start - 1];
+        if (/^[;{}=]$/.test(prev.text) || (prev.line < tokens[start].line && endsOperand(prev)))
+            break;
+        start--;
+    }
+    return tokens.slice(start, index);
+}
+function multipleExpressions(tokens, start) {
+    let depth = 0;
+    for (let i = start; i < tokens.length; i++) {
+        const token = tokens[i];
+        const previous = tokens[i - 1];
+        if (!depth && previous && token.line > previous.line && endsOperand(previous))
+            break;
+        if (token.kind !== "punct")
+            continue;
+        if (!depth && token.text === ";")
+            break;
+        if (!depth && token.text === ",")
+            return true;
+        if (/[({\[]/.test(token.text))
+            depth++;
+        if (/[)}\]]/.test(token.text) && --depth < 0)
+            break;
+    }
+    return false;
+}
+function gobraSoundnessProblems(file, text, scanned = scanGoSource(text)) {
+    const shown = printedPath(file);
+    const found = [];
+    const refuse = (line, kind, detail = "") => {
+        found.push({ file, line, kind, message: `${shown}:${line}: ${problems[kind]}${detail}` });
+    };
+    const gobra = gobraSource(file, scanned);
+    if (file.endsWith(".go")) {
+        const mismatch = annotationMismatch(text, scanned, gobra);
+        if (mismatch !== undefined)
+            refuse(text.slice(0, mismatch).split("\n").length, "annotation");
+        const executable = executableAnnotation(scanned, gobra);
+        if (executable !== undefined)
+            refuse(text.slice(0, executable).split("\n").length, "executable");
+    }
+    const rawLines = text.split(/\r?\n/);
+    const code = gobra.code.split("\n");
+    for (const [index, raw] of rawLines.entries()) {
+        const line = index + 1;
+        if (/##\([^\r\n\u0085\u2028\u2029]*\)/.test(raw))
+            refuse(line, "directive");
+        if (raw.includes("\r"))
+            refuse(line, "line-ending");
+        for (const token of code[index].match(/#backend|[\p{L}_][\p{L}\p{Nd}_]*/gu) ?? []) {
+            if (token === "outline" || token === "assume" || token === "inhale")
+                refuse(line, token);
+            if (token === "#backend")
+                refuse(line, "backend-annotation");
+            if (token === "float32" || token === "float64")
+                refuse(line, "float");
+        }
+    }
+    const supplemental = /(?:\.gobra|_test\.go|_refute_[^/\\]*\.go)$/.test(file);
+    const conversions = new Set(integers);
+    for (const { name, kind, index } of declarations(gobra.tokens)) {
+        if (kind === "type") {
+            conversions.add(name.text);
+            let base = index + 1;
+            if (gobra.tokens[base]?.text === "=")
+                base++;
+            while (gobra.tokens[base]?.text === "(")
+                base++;
+            if (integers.has(gobra.tokens[base]?.text ?? ""))
+                refuse(name.line, "named-integer");
+        }
+        if ((supplemental || scanned.code[name.start] === " ") && predeclared.has(name.text))
+            refuse(name.line, "shadow", ` ${name.text}`);
+    }
+    for (const [index, token] of gobra.tokens.entries()) {
+        if (token.text === "interface" || token.text === "any")
+            refuse(token.line, "interface");
+        if (token.text === "^")
+            refuse(token.line, "complement");
+        if (token.text === "for" && risksOverflow(loopCondition(gobra.tokens, index + 1), conversions))
+            refuse(token.line, "loop-condition");
+        if (token.text === "return" && multipleExpressions(gobra.tokens, index + 1))
+            refuse(token.line, "parallel");
+        if (token.text === "=" && gobra.tokens[index + 1]?.text !== "=" && !/^[=!<>]$/.test(gobra.tokens[index - 1]?.text ?? "")) {
+            const lhs = assignmentTarget(gobra.tokens, index);
+            const discarded = lhs.every(t => t.text === "_" || t.text === ",");
+            if (!discarded && gobra.tokens[index + 1]?.text !== "range" && multipleExpressions(lhs, 0))
+                refuse(token.line, "parallel");
+            const target = lhs.map(part => part.text);
+            const firstIndex = target.indexOf("[");
+            const lastIndex = target.lastIndexOf("]");
+            if (firstIndex >= 0 && risksOverflow(lhs.slice(firstIndex + 1, lastIndex), conversions))
+                refuse(token.line, "assignment-index");
+        }
+        if (token.text === "decreases") {
+            let next = index + 1;
+            while (gobra.tokens[next]?.text === "(")
+                next++;
+            if (gobra.tokens[next]?.text === "_")
+                refuse(token.line, "termination");
+        }
+    }
+    for (const imp of gobra.imports) {
+        if (imp.path === "C")
+            refuse(imp.line, "cgo");
+        else if (imp.path === "unsafe")
+            refuse(imp.line, "unsafe");
+        else
+            refuse(imp.line, "import");
+    }
+    if (!gobra.imports.length) {
+        const declaration = gobra.tokens.find(token => token.text === "import");
+        if (declaration)
+            refuse(declaration.line, "import");
+    }
+    return found;
+}
+return { gobraSoundnessProblems };
+})();
+
+// backends/gobra/evidence-rules.ts
+const module_backends_gobra_evidence_rules = (() => {
+function gobraBodyEvidence(trusted, isAbstract, fromImport, sameTask, hasBody, verified, success, refutation) {
+    // Only a checked local body from this task can count, and a failure counts only for a refutation
+    //@ ensures \result <==> (!trusted && !isAbstract && !fromImport && sameTask && hasBody && verified && (refutation ? !success : success))
+    if (trusted || isAbstract || fromImport || !sameTask)
+        return false;
+    return hasBody && verified && success !== refutation;
+}
+return { gobraBodyEvidence };
+})();
+
+// backends/gobra/stats.ts
+const module_backends_gobra_stats = (() => {
+const { printedTail } = module_workflows_lib_printed_path;
+const { gobraBodyEvidence } = module_backends_gobra_evidence_rules;
+function gobraErrorLines(output) {
+    const lines = output.replace(/\r\n?/g, "\n").split("\n");
+    const errors = [];
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (line.includes("Error at:") || line.includes("ERROR viper.gobra.") || line.includes("Exception:") || line.includes("LogicException")) {
+            errors.push(printedTail(line.trim()));
+            const next = lines[i + 1]?.trim();
+            if (line.includes("Error at:") && next && !next.startsWith("0") && !next.startsWith("1") && !next.startsWith("2")) {
+                errors.push(printedTail(next));
+            }
+        }
+    }
+    return errors;
+}
+function hasGobraEvidence(member, vm, refutation) {
+    if ((member.nodeType === "FunctionDeclaration" || member.nodeType === "MethodDeclaration") && vm.nodeType !== "Method" && vm.nodeType !== "Function")
+        return false;
+    return gobraBodyEvidence(member.trusted, member.abstract, vm.fromImport, vm.taskName === member.pkgId, vm.hasBody, vm.verified, vm.success, refutation);
+}
+function gobraMemberStatus(member) {
+    const vms = member.viperMembers;
+    if (vms.some(vm => !vm.success))
+        return "FAILED";
+    if (vms.some(vm => vm.fromImport))
+        return "IMPORTED";
+    if (!vms.length || vms.some(vm => vm.taskName !== member.pkgId || (vm.hasBody && !vm.verified)))
+        return "UNVERIFIED";
+    if (member.trusted)
+        return "TRUSTED";
+    if (member.abstract)
+        return "ABSTRACT";
+    if (vms.some(vm => hasGobraEvidence(member, vm, false)))
+        return "VERIFIED";
+    if (member.nodeType === "MethodSignature" || member.nodeType === "MethodPredicateSignature")
+        return "SIGNATURE";
+    return "UNVERIFIED";
+}
+const gobraNodes = new Set([
+    "MethodDeclaration", "FunctionDeclaration", "MethodSignature", "FunctionPredicateDeclaration", "MethodPredicateDeclaration",
+    "MethodImplementationProof", "MethodPredicateSignature", "PredicateConstructor", "Package", "Program",
+]);
+const viperNodes = new Set(["Function", "Predicate", "Method", "Domain"]);
+function isViperMember(value) {
+    const vm = value;
+    return typeof vm?.name === "string" && vm.name.length > 0
+        && typeof vm.taskName === "string" && vm.taskName.length > 0
+        && typeof vm.nodeType === "string" && viperNodes.has(vm.nodeType)
+        && typeof vm.time === "number" && Number.isFinite(vm.time)
+        && typeof vm.success === "boolean" && typeof vm.verified === "boolean"
+        && typeof vm.fromImport === "boolean" && typeof vm.hasBody === "boolean" && typeof vm.cached === "boolean";
+}
+function isGobraMember(value) {
+    const member = value;
+    return typeof member?.pkg === "string" && member.pkg.length > 0
+        && typeof member.pkgId === "string" && member.pkgId.endsWith(` - ${member.pkg}`)
+        && typeof member.name === "string" && member.name.startsWith(`${member.pkg}.`)
+        && typeof member.args === "string" && member.id === member.pkgId + member.name.slice(member.pkg.length) + member.args
+        && typeof member.nodeType === "string" && gobraNodes.has(member.nodeType)
+        && typeof member.trusted === "boolean" && typeof member.abstract === "boolean"
+        && Array.isArray(member.viperMembers) && member.viperMembers.every(isViperMember)
+        && Array.isArray(member.dependencies) && member.dependencies.every(id => typeof id === "string");
+}
+function parseGobraStats(text) {
+    const parsed = JSON.parse(text);
+    if (!Array.isArray(parsed))
+        throw new Error("Gobra stats.json is not a JSON array");
+    const ids = new Set();
+    const viperIds = new Set();
+    const members = [];
+    for (const member of parsed) {
+        if (!isGobraMember(member) || ids.has(member.id))
+            throw new Error(`Gobra stats.json: invalid or duplicate member at index ${members.length}`);
+        ids.add(member.id);
+        for (const vm of member.viperMembers) {
+            const id = `${vm.taskName}-${vm.name}`;
+            if (viperIds.has(id))
+                throw new Error(`Gobra stats.json: duplicate Viper member at index ${members.length}`);
+            viperIds.add(id);
+        }
+        members.push(member);
+    }
+    for (const member of members) {
+        if (member.dependencies.some(id => !ids.has(id)))
+            throw new Error("Gobra stats.json: dependency with no matching member");
+    }
+    return members;
+}
+return { gobraErrorLines, hasGobraEvidence, gobraMemberStatus, parseGobraStats };
+})();
+
+// backends/contained.ts
+const module_backends_contained = (() => {
+const { printedPath } = module_workflows_lib_printed_path;
+/**
+ * The repository `path` is in, found from the path as written, never through a link the repository commits. Going up,
+ * the first folder with a .git is the top: one that isn't a symbolic link, or, when none is below it, the user's own
+ * link to their checkout. A symbolic link crossed above the top that a further folder with a .git holds (by its real
+ * path or through the user's own link) makes that folder the top instead, since the inner checkout is reached through
+ * the outer repository's link, which the walk down then refuses. With none, there is no top.
+ */
+async function repositoryTop(path) {
+    return (await repositoryTopFound(path))?.path;
+}
+/** The identity of the folder at `path` as found now, following a link at it, as binding it does. */
+async function identityOf(path) {
+    const found = await stat(path, { bigint: true });
+    return `${found.dev}:${found.ino}`;
+}
+/**
+ * The identity of `path` as `found`, its `lstat`, saw it: its own, or for a link, which binding follows, where the link
+ * leads now. Undefined for a link that leads nowhere.
+ */
+async function observedIdentity(path, found) {
+    if (!found.isSymbolicLink())
+        return `${found.dev}:${found.ino}`;
+    // Only a link that leads nowhere is no folder; a link that can't be followed for another reason, such as a folder it
+    // may not read, stops the caller.
+    return await identityOf(path).catch((error) => {
+        if (error.code === "ENOENT")
+            return undefined;
+        throw error;
+    });
+}
+/**
+ * {@link repositoryTop}, with which folder each candidate was when the walk took it, read at that moment: binding the top
+ * later can then check that it binds that folder and not one put at its path since. A candidate is read again after its
+ * .git is checked, and must be the same folder: one swapped while the walk looked is refused, never taken as the top.
+ */
+async function repositoryTopFound(path) {
+    let top;
+    let linked;
+    let linkAbove = false;
+    for (let at = resolve(path);; at = dirname(at)) {
+        const found = await lstat(at, { bigint: true }).catch(() => undefined);
+        const link = found?.isSymbolicLink() === true;
+        const identity = found === undefined ? undefined : await observedIdentity(at, found);
+        if (identity !== undefined && await stat(join(at, ".git")).then(() => true, () => false)) {
+            const again = await lstat(at, { bigint: true }).then(seen => observedIdentity(at, seen), () => undefined);
+            if (again !== identity)
+                throw new Error(`${printedPath(at)} changed while its repository was found, so nothing was read or written below it.`);
+            if (top === undefined && !link)
+                top = { path: at, identity };
+            else if (top !== undefined && linkAbove) {
+                top = { path: at, identity };
+                linkAbove = false;
+            }
+            else if (top === undefined)
+                linked = { path: at, identity };
+        }
+        // A link strictly above the top: the top's own link, the user's way into their checkout, isn't one.
+        if (link && top !== undefined && top.path !== at)
+            linkAbove = true;
+        if (dirname(at) === at)
+            return top ?? linked;
+    }
+}
+/**
+ * The first symbolic link on the way to `path`, which pdd-kit writes for a folder the user named, `start`: from the
+ * repository's top down, or with no repository from `start` itself down, every folder and `path` itself. A repository's
+ * committed files are untrusted, and a link it commits can point anywhere, so nothing pdd-kit writes into a repository
+ * is read or written through one. It reads the folders as they are when it runs; pdd-kit's own writes go through
+ * directory handles instead (contained-writes.ts), which a later swap of a folder for a link can't redirect.
+ */
+async function linkOnTheWay(start, path) {
+    const from = await repositoryTop(start) ?? dirname(resolve(start));
+    const parts = relative(from, resolve(path)).split(sep).filter(Boolean);
+    let at = from;
+    for (const [index, part] of parts.entries()) {
+        at = join(at, part);
+        const found = await lstat(at).catch(() => undefined);
+        if (found === undefined)
+            return undefined;
+        if (found.isSymbolicLink())
+            return { link: at, folder: index < parts.length - 1 };
+    }
+    return undefined;
+}
+return { repositoryTop, identityOf, observedIdentity, repositoryTopFound, linkOnTheWay };
+})();
+
+// backends/gobra/unit.ts
+const module_backends_gobra_unit = (() => {
+const { leavesFolder } = module_leaves_folder;
+const { printedPath } = module_workflows_lib_printed_path;
+const { pathFrom, repositoryPath } = module_workflows_lib_repository_paths;
+const { repositoryTop } = module_backends_contained;
+const isGoFile = (path) => path.endsWith(".go") || path.endsWith(".gobra");
+const isGoSpotFile = (path) => path.endsWith("_spots_test.go");
+const isGoRefuteFile = (path) => /_refute_[^/\\]*\.go$/.test(path);
+function gobraUnitFiles(unit) {
+    return [...new Set([unit.source.split("::")[0], ...unit.files, ...unit.spots ?? []].filter(isGoFile))];
+}
+async function goPackages(files, cwd, dependencies) {
+    const top = await repositoryTop(cwd) ?? resolve(cwd);
+    const requested = new Map();
+    for (const file of files) {
+        if (!isGoFile(file))
+            throw new Error(`Expected a .go or .gobra file, got ${printedPath(file)}`);
+        let dir = dirname(resolve(cwd, file));
+        if (isAbsolute(pathFrom(top, dir))) {
+            let alias = dir;
+            while (dirname(alias) !== alias && repositoryPath(top, alias) !== ".")
+                alias = dirname(alias);
+            if (repositoryPath(top, alias) === ".")
+                dir = resolve(top, relative(alias, dir));
+        }
+        const names = requested.get(dir) ?? new Set();
+        names.add(basename(file));
+        requested.set(dir, names);
+    }
+    const packages = [];
+    for (const [dir, names] of requested) {
+        const lexical = pathFrom(top, dir);
+        if (repositoryPath(top, dir) !== lexical) {
+            throw new Error(`${printedPath(dir)} is outside the project, missing or reached through a link`);
+        }
+        const inputs = [];
+        for (const entry of await readdir(dir, { withFileTypes: true })) {
+            const name = entry.name;
+            if (/\.(?:s|S|syso|c|cc|cpp|cxx|m|f|F|for|f90|swig|swigcxx)$/.test(name)) {
+                throw new Error(`${printedPath(join(dir, name))} is not a Go source that Gobra can verify`);
+            }
+            if (!isGoFile(name))
+                continue;
+            const file = join(dir, name);
+            if (!entry.isFile())
+                throw new Error(`${printedPath(file)} is not a regular Go or Gobra file`);
+            dependencies?.add(file);
+            const explicit = names.delete(name);
+            if (!explicit && (isGoRefuteFile(name) || (name.endsWith("_test.go") && !isGoSpotFile(name))))
+                continue;
+            inputs.push(file);
+        }
+        for (const missing of names)
+            throw new Error(`${printedPath(join(dir, missing))} was not found`);
+        packages.push(inputs.sort());
+    }
+    return packages;
+}
+function goModuleRoot(file, stop) {
+    const top = resolve(stop);
+    let dir = dirname(resolve(top, file));
+    while (!leavesFolder(relative(top, dir))) {
+        const manifest = join(dir, "go.mod");
+        const entry = lstatSync(manifest, { throwIfNoEntry: false });
+        if (entry && !entry.isFile())
+            throw new Error(`${printedPath(manifest)} is not a regular file`);
+        if (entry)
+            return dir;
+        const parent = dirname(dir);
+        if (parent === dir)
+            break;
+        dir = parent;
+    }
+    return top;
+}
+async function goInputs(files, root) {
+    const dependencies = new Set();
+    const packages = await goPackages(files, root, dependencies);
+    for (const group of packages) {
+        const module = goModuleRoot(group[0], root);
+        for (const name of ["go.mod", "go.sum"]) {
+            const path = join(module, name);
+            const entry = lstatSync(path, { throwIfNoEntry: false });
+            if (entry && !entry.isFile())
+                throw new Error(`${printedPath(path)} is not a regular file`);
+            if (entry)
+                dependencies.add(path);
+        }
+    }
+    return { packages, dependencies };
+}
+function goModuleName(moduleRoot) {
+    try {
+        const text = readFileSync(join(moduleRoot, "go.mod"), "utf8");
+        const match = /^[ \t]*module[ \t]+(?:"([^"\r\n]+)"|([^\s"]+))/m.exec(text);
+        return match?.[1] ?? match?.[2] ?? "";
+    }
+    catch (error) {
+        if (error.code === "ENOENT")
+            return "";
+        throw error;
+    }
+}
+function gobraArgv(tools, files, moduleRoot, options = {}) {
+    const module = goModuleName(moduleRoot);
+    return [
+        tools.java, "-Xss128m", "-Dfile.encoding=UTF-8", "-jar", tools.jar,
+        "--backend", "SILICON", "--z3Exe", tools.z3, "--overflow", "--noassumeInjectivityOnInhale",
+        "--include", moduleRoot,
+        ...module ? ["--module", module] : [],
+        ...options.noVerify ? ["--noVerify"] : [],
+        ...options.checkConsistency ? ["--checkConsistency"] : [],
+        ...options.statsDir ? ["--gobraDirectory", options.statsDir] : [],
+        "-i", ...files,
+    ];
+}
+const gobraOverrides = ["JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS", "Z3_EXE", "BOOGIE_EXE"];
+function cleanGobraEnv(env = process.env) {
+    const clean = { ...env, LC_ALL: "C.UTF-8" };
+    for (const name of gobraOverrides)
+        delete clean[name];
+    return clean;
+}
+return { isGoFile, isGoSpotFile, isGoRefuteFile, gobraUnitFiles, goPackages, goModuleRoot, goInputs, goModuleName, gobraArgv, gobraOverrides, cleanGobraEnv };
+})();
+
+// process-group-rules.ts
+const module_process_group_rules = (() => {
+/**
+ * Whether the integer `pid` is safe to pass negated to `process.kill(-pid, signal)`: from 2 to 2147483647 (the largest
+ * signed 32-bit `pid_t`), not this process (`ownPid`), and not this process's group (`ownGroup`, `undefined` when this
+ * process can't read it). The proof covers integers only; the bounds are written so `NaN` is refused too, and the
+ * caller refuses every other non-integer before it asks.
+ */
+function isSafeGroupId(pid, ownPid, ownGroup) {
+    // The process group rule accepts a PID only from 2 to 2147483647, never pdd-kit's own PID, and never its own process group when that group is known
+    //@ ensures \result ==> (2 <= pid && pid <= 2147483647 && pid !== ownPid && (ownGroup === undefined || pid !== ownGroup))
+    //@ ensures (2 <= pid && pid <= 2147483647 && pid !== ownPid && (ownGroup === undefined || pid !== ownGroup)) ==> \result
+    if (!(2 <= pid && pid <= 2147483647))
+        return false;
+    if (pid === ownPid)
+        return false;
+    if (ownGroup !== undefined && pid === ownGroup)
+        return false;
+    return true;
+}
+return { isSafeGroupId };
+})();
+
+// process-stat-rules.ts
+const module_process_stat_rules = (() => {
+/**
+ * How pdd-kit finds its own process group in the text of Linux's `/proc/self/stat`, kept apart from reading the file so
+ * that it is proved with LemmaScript.
+ *
+ * The text reads `pid (comm) state ppid pgrp …`. `comm`, the program's name, can hold spaces and parentheses, so the
+ * fields are counted after the last `)`: the group is the third run of characters other than white space after it. The
+ * pure functions below are the specification, and run only in this file's proofs and tests; `statGroupId` is the reader
+ * pdd-kit runs, a set of loops.
+ *
+ * The proof covers the whole answer `statGroupId` gives for a text, not the fields it skips: it doesn't check that the
+ * state or the parent is well formed. It counts Unicode characters where Node counts UTF-16 code units, so an index
+ * means something else in each and only the answer carries over. A text with an unpaired surrogate has no value in the
+ * proof, and is checked in Node only, by `test/process-stat-rules-domain.test.ts`.
+ */
+/** Whether `c` is one of the 25 characters JavaScript's `\s` and `trimStart` count as white space. */
+//@ pure
+function isStatSpace(c) {
+    // Note: a call is the function itself, which the scans' proofs rely on.
+    //@ ensures \result === isStatSpace(c)
+    return (c === " " ||
+        c === "\t" ||
+        c === "\n" ||
+        c === "\u000b" ||
+        c === "\u000c" ||
+        c === "\r" ||
+        c === "\u00a0" ||
+        c === "\u1680" ||
+        c === "\u2000" ||
+        c === "\u2001" ||
+        c === "\u2002" ||
+        c === "\u2003" ||
+        c === "\u2004" ||
+        c === "\u2005" ||
+        c === "\u2006" ||
+        c === "\u2007" ||
+        c === "\u2008" ||
+        c === "\u2009" ||
+        c === "\u200a" ||
+        c === "\u2028" ||
+        c === "\u2029" ||
+        c === "\u202f" ||
+        c === "\u205f" ||
+        c === "\u3000" ||
+        c === "\ufeff");
+}
+/** One past the index of the last `)` among the first `n` characters of `stat`, or 0 when they hold none. */
+//@ pure
+function parenEnd(stat, n) {
+    //@ type \result nat
+    //@ type n nat
+    //@ decreases n
+    if (n === 0)
+        return 0;
+    if (stat.slice(n - 1, n) === ")")
+        return n;
+    return parenEnd(stat, n - 1);
+}
+/** The first index from `i` whose character isn't white space, or the length of `text` when there is none. */
+//@ pure
+function spaceEnd(text, i) {
+    //@ type \result nat
+    //@ type i nat
+    //@ decreases text.length - i
+    if (i >= text.length)
+        return i;
+    if (isStatSpace(text.slice(i, i + 1)))
+        return spaceEnd(text, i + 1);
+    return i;
+}
+/** The first index from `i` whose character is white space, or the length of `text` when there is none. */
+//@ pure
+function wordEnd(text, i) {
+    //@ type \result nat
+    //@ type i nat
+    //@ decreases text.length - i
+    if (i >= text.length)
+        return i;
+    if (isStatSpace(text.slice(i, i + 1)))
+        return i;
+    return wordEnd(text, i + 1);
+}
+/** Whether every character of `text` from index `i` up to `j` is an ASCII digit. */
+//@ pure
+function allDigits(text, i, j) {
+    //@ type i nat
+    //@ type j nat
+    //@ decreases j
+    if (j <= i)
+        return true;
+    if ("0123456789".indexOf(text.slice(j - 1, j)) < 0)
+        return false;
+    return allDigits(text, i, j - 1);
+}
+/** The number the ASCII digits of `text` from index `i` up to `j` spell. */
+//@ pure
+function digitsValue(text, i, j) {
+    //@ type i nat
+    //@ type j nat
+    //@ decreases j
+    if (j <= i)
+        return 0;
+    return digitsValue(text, i, j - 1) * 10 + "0123456789".indexOf(text.slice(j - 1, j));
+}
+/**
+ * The process group `stat` names: the third run of characters other than white space after the last `)`, when the
+ * text goes on after the run before it, the run is ASCII digits, and they spell a number from 1 to 2147483647, the
+ * largest signed 32-bit PID. 0 when there is none.
+ */
+//@ pure
+function statGroupOf(stat) {
+    const close = parenEnd(stat, stat.length);
+    if (close === 0)
+        return 0;
+    const stateEnd = wordEnd(stat, spaceEnd(stat, close));
+    if (stateEnd >= stat.length)
+        return 0;
+    const parentEnd = wordEnd(stat, spaceEnd(stat, stateEnd));
+    if (parentEnd >= stat.length)
+        return 0;
+    const groupStart = spaceEnd(stat, parentEnd);
+    const groupEnd = wordEnd(stat, groupStart);
+    if (groupStart >= groupEnd || !allDigits(stat, groupStart, groupEnd))
+        return 0;
+    const value = digitsValue(stat, groupStart, groupEnd);
+    if (value < 1 || value > 2147483647)
+        return 0;
+    return value;
+}
+/** One past the index of the last `)` in `stat`, or 0 when it holds none. */
+function lastParenEnd(stat) {
+    //@ type \result nat
+    //@ type n nat
+    //@ ensures \result === parenEnd(stat, stat.length)
+    let n = stat.length;
+    while (n > 0 && stat.slice(n - 1, n) !== ")") {
+        //@ invariant n <= stat.length
+        //@ invariant parenEnd(stat, n) === parenEnd(stat, stat.length)
+        //@ decreases n
+        n = n - 1;
+    }
+    return n;
+}
+/** The first index from `i` whose character isn't white space, or the length of `text`. */
+function skipSpace(text, i) {
+    //@ type \result nat
+    //@ type i nat
+    //@ type k nat
+    //@ requires i <= text.length
+    //@ ensures \result === spaceEnd(text, i)
+    let k = i;
+    let more = k < text.length && isStatSpace(text.slice(k, k + 1));
+    while (more) {
+        //@ invariant i <= k && k <= text.length
+        //@ invariant spaceEnd(text, k) === spaceEnd(text, i)
+        //@ invariant more === (k < text.length && isStatSpace(text.slice(k, k + 1)))
+        //@ decreases text.length - k
+        k = k + 1;
+        more = k < text.length && isStatSpace(text.slice(k, k + 1));
+    }
+    return k;
+}
+/** The first index from `i` whose character is white space, or the length of `text`. */
+function skipWord(text, i) {
+    //@ type \result nat
+    //@ type i nat
+    //@ type k nat
+    //@ requires i <= text.length
+    //@ ensures \result === wordEnd(text, i)
+    let k = i;
+    let more = k < text.length && !isStatSpace(text.slice(k, k + 1));
+    while (more) {
+        //@ invariant i <= k && k <= text.length
+        //@ invariant wordEnd(text, k) === wordEnd(text, i)
+        //@ invariant more === (k < text.length && !isStatSpace(text.slice(k, k + 1)))
+        //@ decreases text.length - k
+        k = k + 1;
+        more = k < text.length && !isStatSpace(text.slice(k, k + 1));
+    }
+    return k;
+}
+/**
+ * The number the characters of `text` from `i` up to `j` spell, when they are ASCII digits and spell a number from 1
+ * to 2147483647, and 0 otherwise. The running value stops growing once it passes 2147483647, so it stays a safe integer.
+ */
+function groupFromDigits(text, i, j) {
+    //@ type i nat
+    //@ type j nat
+    //@ type k nat
+    //@ requires i < j && j <= text.length
+    //@ ensures (allDigits(text, i, j) && 1 <= digitsValue(text, i, j) && digitsValue(text, i, j) <= 2147483647) ==> \result === digitsValue(text, i, j)
+    //@ ensures !(allDigits(text, i, j) && 1 <= digitsValue(text, i, j) && digitsValue(text, i, j) <= 2147483647) ==> \result === 0
+    let value = 0;
+    let k = i;
+    while (k < j && "0123456789".indexOf(text.slice(k, k + 1)) >= 0) {
+        //@ invariant i <= k && k <= j
+        //@ invariant allDigits(text, i, k)
+        //@ invariant digitsValue(text, i, k) <= 2147483647 ==> value === digitsValue(text, i, k)
+        //@ invariant digitsValue(text, i, k) > 2147483647 ==> value > 2147483647
+        //@ invariant 0 <= value && value <= 21474836479
+        //@ decreases j - k
+        const digit = "0123456789".indexOf(text.slice(k, k + 1));
+        if (value <= 2147483647)
+            value = value * 10 + digit;
+        k = k + 1;
+    }
+    if (k < j || value > 2147483647)
+        return 0;
+    return value;
+}
+/** The process group the text of `/proc/self/stat` names, from 1 to 2147483647, or 0 when it names none. */
+function statGroupId(stat) {
+    // The stat reader takes the third field after the last closing parenthesis and returns 0 unless it is ASCII digits that spell a number from 1 to 2147483647
+    //@ ensures \result === statGroupOf(stat)
+    const close = lastParenEnd(stat);
+    if (close === 0)
+        return 0;
+    const stateEnd = skipWord(stat, skipSpace(stat, close));
+    if (stateEnd >= stat.length)
+        return 0;
+    const parentEnd = skipWord(stat, skipSpace(stat, stateEnd));
+    if (parentEnd >= stat.length)
+        return 0;
+    const groupStart = skipSpace(stat, parentEnd);
+    const groupEnd = skipWord(stat, groupStart);
+    if (groupStart >= groupEnd)
+        return 0;
+    return groupFromDigits(stat, groupStart, groupEnd);
+}
+// The spot functions: exact answers, each proved from the contracts above alone, and each run by
+// process-stat-rules.test.ts. They sit here, beside the helper statGroupId's contract names: lsc 0.6.6 writes an
+// imported function's contract into another module with that helper unqualified and without its module, so a spot in
+// process-stat-rules.test.ts can't build.
+// pdd_spot: the group is the fifth field of an ordinary stat line.
+//@ ensures \result === 5
+function spotPlainLine() {
+    return statGroupId("7 (sh) S 1 5 5 0");
+}
+// pdd_spot: a program name holding a space and a closing parenthesis doesn't shift the fields.
+//@ ensures \result === 99
+function spotNameWithParenthesis() {
+    return statGroupId("42 (a) b) S 10 99 99 0");
+}
+// pdd_spot: a tab separates fields as a space does.
+//@ ensures \result === 6
+function spotTabSeparator() {
+    return statGroupId("4 (x)\tS\t1\t6\t0");
+}
+// pdd_spot: leading zeros spell the same number.
+//@ ensures \result === 7
+function spotLeadingZeros() {
+    return statGroupId("4 (x) S 1 007 0");
+}
+// pdd_spot: a group field that starts with digits but holds a letter names no group.
+//@ ensures \result === 0
+function spotDigitsThenLetter() {
+    return statGroupId("4 (x) S 1 5x 0");
+}
+// pdd_spot: 2147483647, the largest signed 32-bit PID, is a group.
+//@ ensures \result === 2147483647
+function spotLargestGroup() {
+    return statGroupId("4 (x) S 1 2147483647 0");
+}
+// pdd_spot: 2147483648, which wraps to a negative pid_t, names no group.
+//@ ensures \result === 0
+function spotWrappingGroup() {
+    return statGroupId("4 (x) S 1 2147483648 0");
+}
+// pdd_spot: group 0 names no group.
+//@ ensures \result === 0
+function spotZeroGroup() {
+    return statGroupId("4 (x) S 1 0 0");
+}
+// pdd_spot: a signed group names no group.
+//@ ensures \result === 0
+function spotSignedGroup() {
+    return statGroupId("4 (x) S 1 -5 0");
+}
+// pdd_spot: a line that ends before the group names no group.
+//@ ensures \result === 0
+function spotShortLine() {
+    return statGroupId("4 (x) S 1");
+}
+// pdd_spot: a line that ends in white space after the parent names no group.
+//@ ensures \result === 0
+function spotEmptyGroup() {
+    return statGroupId("4 (x) S 1 ");
+}
+// pdd_spot: a line with no closing parenthesis names no group.
+//@ ensures \result === 0
+function spotNoParenthesis() {
+    return statGroupId("4 x S 1 5 5");
+}
+return { isStatSpace, parenEnd, spaceEnd, wordEnd, allDigits, digitsValue, statGroupOf, statGroupId, spotPlainLine, spotNameWithParenthesis, spotTabSeparator, spotLeadingZeros, spotDigitsThenLetter, spotLargestGroup, spotWrappingGroup, spotZeroGroup, spotSignedGroup, spotShortLine, spotEmptyGroup, spotNoParenthesis };
+})();
+
+// readers/process-list.ts
+const module_readers_process_list = (() => {
+const { printedText } = module_workflows_lib_printed_path;
+/** Each process the list names, in its order, and each line of it that can't be read. */
+function readProcessList(output) {
+    if (output === "")
+        return { records: [], unread: [] };
+    const lines = output.split("\n");
+    const last = lines.pop();
+    const unread = [];
+    if (last !== "")
+        unread.push(`"${printedText(last)}" ends the list without a line break, so it may be cut short`);
+    const records = [];
+    for (const line of lines) {
+        const fields = /^[ \t]*(\d{1,10})[ \t]+(\d{1,10})[ \t]*$/.exec(line);
+        const pid = Number(fields?.[1]);
+        const parent = Number(fields?.[2]);
+        if (fields === null || pid > 0x7fff_ffff || parent > 0x7fff_ffff)
+            unread.push(`"${printedText(line)}" isn't a process's id and its parent's`);
+        else
+            records.push({ pid, parent });
+    }
+    return { records, unread };
+}
+return { readProcessList };
+})();
+
+// process-group.ts
+const module_process_group = (() => {
+const { isSafeGroupId } = module_process_group_rules;
+const { statGroupId } = module_process_stat_rules;
+const { programAt, spawnProgramSync } = module_program_launch;
+const { readProcessList } = module_readers_process_list;
+/**
+ * Maximum signed 32-bit POSIX `pid_t`. Node.js passes PIDs through V8 `ToInt32` to libuv `uv_kill(int, int)`, so
+ * larger JS integers wrap: `-(2 ** 32)` becomes `0` (own process group) and `-(2 ** 32 + 1)` becomes `-1` (every
+ * process this user can signal).
+ */
+const maxPosixPid = 0x7fff_ffff;
+/**
+ * Parses the POSIX process group ID (`pgrp`, field 5 — the third token after the closing `)` of `comm`) from the
+ * contents of Linux `/proc/self/stat`, or returns `undefined` when that token is missing or isn't ASCII digits that
+ * spell a number from 1 to `0x7fffffff`.
+ */
+function parseLinuxStatPgrp(stat) {
+    const pgrp = statGroupId(stat);
+    return pgrp === 0 ? undefined : pgrp;
+}
+/**
+ * This process's current POSIX process group ID on Linux, read from `/proc/self/stat`, or `undefined` when unavailable.
+ * When `/proc/self/stat` is unreadable or on non-Linux hosts, {@link isSafeProcessGroupId} still rejects `process.pid`.
+ */
+function currentProcessGroupId() {
+    if (process.platform !== "linux")
+        return undefined;
+    try {
+        return parseLinuxStatPgrp(readFileSync("/proc/self/stat", "utf8"));
+    }
+    catch {
+        return undefined;
+    }
+}
+/** Whether `pid` is a valid positive signed 32-bit PID (`[1, 0x7fffffff]`), safe for single-process liveness probes. */
+function isValidPositivePid(pid) {
+    return typeof pid === "number" && Number.isInteger(pid) && pid >= 1 && pid <= maxPosixPid;
+}
+/**
+ * Whether `pid` is safe to pass negated to `process.kill(-pid, signal)`: a signed 32-bit integer in `[2, 0x7fffffff]`
+ * that is neither this process nor its own process group. Rejects `0`, `-0`, `1`, negatives, floats, `NaN`,
+ * `±Infinity`, `undefined`, non-numbers, values that wrap in 32-bit `pid_t`, `process.pid`, and the caller's own
+ * process group ID.
+ */
+function isSafeProcessGroupId(pid) {
+    // A safe integer, the numbers isSafeGroupId's proof holds for; any other integer is past its 32-bit bound anyway.
+    if (typeof pid !== "number" || !Number.isSafeInteger(pid))
+        return false;
+    if (!isSafeGroupId(pid, process.pid, undefined))
+        return false;
+    return isSafeGroupId(pid, process.pid, currentProcessGroupId());
+}
+/**
+ * Sends `signal` to POSIX process group `-pid`, refusing any `pid` that fails {@link isSafeProcessGroupId}. Throws
+ * `RangeError` on a refused `pid` without calling `process.kill`. Propagates OS errors (such as `ESRCH` or `EPERM`)
+ * from `process.kill` unchanged.
+ */
+function signalProcessGroup(pid, signal) {
+    if (!isSafeProcessGroupId(pid)) {
+        throw new RangeError(`Refusing to signal process group for unsafe pid: ${String(pid)}`);
+    }
+    process.kill(-pid, signal);
+}
+/**
+ * Stops `child` via its POSIX process group when `ownGroup` is true, or directly otherwise. Snapshots `child.pid` once
+ * and refuses any numeric invalid PID without calling `process.kill` or `child.kill`. On POSIX, falls back to
+ * `child.kill(signal)` only when `process.kill` throws a non-`RangeError` OS error for a validated PID.
+ */
+function stopChildProcessGroup(child, signal, ownGroup) {
+    const pid = child.pid;
+    if (ownGroup) {
+        if (!isSafeProcessGroupId(pid))
+            return;
+        try {
+            signalProcessGroup(pid, signal);
+        }
+        catch (error) {
+            if (!(error instanceof RangeError))
+                child.kill(signal);
+        }
+        return;
+    }
+    if (pid !== undefined && !isSafeProcessGroupId(pid))
+        return;
+    child.kill(signal);
+}
+/** Whether `pid` is one process it's safe to signal alone: a valid PID other than init's and this process's own. */
+const isSafeProcessId = (pid) => isValidPositivePid(pid) && pid >= 2 && pid !== process.pid;
+/**
+ * Each live process's parent, by its id, as the system lists them now: from /proc on Linux and from `ps` elsewhere;
+ * undefined when they can't be listed whole.
+ */
+function processParents() {
+    const parents = new Map();
+    if (process.platform === "linux") {
+        let entries;
+        try {
+            entries = readdirSync("/proc");
+        }
+        catch {
+            return undefined;
+        }
+        for (const entry of entries) {
+            if (!/^\d+$/.test(entry))
+                continue;
+            let stat;
+            try {
+                stat = readFileSync(`/proc/${entry}/stat`, "utf8");
+            }
+            catch {
+                // It ended since the folder was read.
+                continue;
+            }
+            // pid (comm) state ppid pgrp …: the parent is the second field after the name's closing parenthesis.
+            const parent = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]);
+            if (Number.isInteger(parent))
+                parents.set(Number(entry), parent);
+        }
+        return parents;
+    }
+    // spawnSync reports a failure to start in its result, never by throwing.
+    const listed = spawnProgramSync(programAt("/bin/ps"), ["-A", "-o", "pid=", "-o", "ppid="], { encoding: "utf8", timeout: 5_000, windowsHide: true, env: { ...process.env, LC_ALL: "C" } });
+    if (listed.error !== undefined || listed.status !== 0)
+        return undefined;
+    const { records, unread } = readProcessList(listed.stdout);
+    if (unread.length > 0)
+        return undefined;
+    for (const { pid, parent } of records)
+        parents.set(pid, parent);
+    return parents;
+}
+/** The descendants of process `root`, by the parent links in `parents`, nearest first. */
+function descendantsOf(root, parents) {
+    const children = new Map();
+    for (const [pid, parent] of parents) {
+        if (pid === parent)
+            continue;
+        const siblings = children.get(parent);
+        if (siblings === undefined)
+            children.set(parent, [pid]);
+        else
+            siblings.push(pid);
+    }
+    const found = [];
+    const seen = new Set([root]);
+    for (let next = [root]; next.length > 0;) {
+        const after = [];
+        for (const pid of next) {
+            for (const child of children.get(pid) ?? []) {
+                if (seen.has(child))
+                    continue;
+                seen.add(child);
+                found.push(child);
+                after.push(child);
+            }
+        }
+        next = after;
+    }
+    return found;
+}
+/** How many times {@link killProcessTree} looks again for processes the tree started before it kills them. */
+const treeLooks = 16;
+/**
+ * Kills `child`'s POSIX process group and every process its members started, wherever that runs now: a tool that runs
+ * its commands in process groups of their own, as pdd-kit's own commands do, starts them outside the group, and only
+ * their parent links find them, and a SIGKILL to the group alone would leave them running, reparented away. Each is
+ * stopped first (SIGSTOP), and the processes are listed again until a look finds none it hadn't, so none of them starts
+ * another unseen; then the group and each of them are killed (SIGKILL). Where the processes can't be listed, the group
+ * alone is. Refuses, as {@link stopChildProcessGroup} does, a group it isn't safe to signal, and never signals init or
+ * this process.
+ */
+function killProcessTree(child) {
+    const pid = child.pid;
+    if (!isSafeProcessGroupId(pid))
+        return;
+    const send = (target, signal) => {
+        if (!isSafeProcessId(target))
+            return;
+        try {
+            process.kill(target, signal);
+        }
+        catch {
+            // It ended since it was listed.
+        }
+    };
+    try {
+        signalProcessGroup(pid, "SIGSTOP");
+    }
+    catch {
+        // Its leader has ended; what it started is still listed by its links.
+    }
+    const found = [];
+    const seen = new Set();
+    for (let look = 0; look < treeLooks; look++) {
+        const parents = processParents();
+        if (parents === undefined)
+            break;
+        const fresh = descendantsOf(pid, parents).filter(descendant => !seen.has(descendant));
+        if (fresh.length === 0)
+            break;
+        for (const descendant of fresh) {
+            seen.add(descendant);
+            found.push(descendant);
+            send(descendant, "SIGSTOP");
+        }
+    }
+    stopChildProcessGroup(child, "SIGKILL", true);
+    for (const descendant of found)
+        send(descendant, "SIGKILL");
+}
+return { maxPosixPid, parseLinuxStatPgrp, currentProcessGroupId, isValidPositivePid, isSafeProcessGroupId, signalProcessGroup, stopChildProcessGroup, killProcessTree };
+})();
+
+// backends/gobra/runner.ts
+const module_backends_gobra_runner = (() => {
+const { killProcessTree } = module_process_group;
+const { commandProgram, notOnPath, programAt, spawnProgram, spawnProgramSync } = module_program_launch;
+const { windowsFolder } = module_backends_windows_folder;
+const defaultMaxBytes = 64 * 1024 * 1024;
+async function readGobraBytes(file, signal, maxBytes = defaultMaxBytes, label = "Go input") {
+    signal?.throwIfAborted();
+    const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    try {
+        const found = await handle.stat();
+        signal?.throwIfAborted();
+        if (!found.isFile())
+            throw new Error(`${label} is not a regular file`);
+        if (found.size > maxBytes)
+            throw new Error(`${label} exceeds ${maxBytes} bytes`);
+        const buffer = Buffer.alloc(found.size + 1);
+        let length = 0;
+        while (length < buffer.length) {
+            signal?.throwIfAborted();
+            const { bytesRead } = await handle.read(buffer, length, Math.min(64 * 1024, buffer.length - length), null);
+            if (bytesRead === 0)
+                break;
+            length += bytesRead;
+        }
+        signal?.throwIfAborted();
+        if (length !== found.size)
+            throw new Error(`${label} changed size while reading it`);
+        return buffer.subarray(0, length);
+    }
+    finally {
+        await handle.close();
+        signal?.throwIfAborted();
+    }
+}
+async function readGobraStatsFile(file, signal, maxBytes) {
+    const bytes = await readGobraBytes(file, signal, maxBytes, "Gobra stats.json");
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+function gobraRunner(signal, options = {}) {
+    const { idleMs = 15 * 60_000, deadlineMs = 60 * 60_000, maxBytes = defaultMaxBytes, onReady } = options;
+    const ownGroup = process.platform !== "win32";
+    return (argv, cwd, env = process.env) => new Promise(done => {
+        const failedStart = (incomplete) => done({ code: null, stdout: "", stderr: incomplete, incomplete });
+        if (signal?.aborted)
+            return failedStart("command aborted");
+        const file = commandProgram(argv[0] ?? "", cwd, env);
+        if (file === undefined)
+            return failedStart(notOnPath(argv[0] ?? ""));
+        let child;
+        try {
+            child = spawnProgram(file, argv.slice(1), { cwd, env, stdio: ["pipe", "pipe", "pipe"], detached: ownGroup, windowsHide: true });
+        }
+        catch (error) {
+            return failedStart(error instanceof Error ? error.message : String(error));
+        }
+        const pid = child.pid;
+        if (pid === undefined) {
+            child.on("error", error => failedStart(error.message));
+            return;
+        }
+        const stdout = [];
+        const stderr = [];
+        let bytes = 0;
+        const operation = new AbortController();
+        let acknowledged = false;
+        let incomplete;
+        let grace;
+        const stop = (why) => {
+            if (incomplete)
+                return;
+            incomplete = why;
+            operation.abort(new Error(why));
+            child.stdin.destroy();
+            child.stdout.destroy();
+            child.stderr.destroy();
+            if (child.exitCode !== null || child.signalCode !== null)
+                return;
+            grace = setTimeout(() => {
+                child.unref();
+                incomplete = `${why}; command did not exit after being stopped`;
+                finish(null, null);
+            }, 1_000);
+            if (ownGroup)
+                return killProcessTree(child);
+            const system = windowsFolder(process.env);
+            if (system)
+                spawnProgramSync(programAt(join(system, "taskkill.exe")), ["/PID", String(pid), "/T", "/F"], { stdio: "ignore", timeout: 5_000, windowsHide: true });
+            child.kill("SIGKILL");
+        };
+        const abort = () => stop("command aborted");
+        signal?.addEventListener("abort", abort, { once: true });
+        const deadline = setTimeout(() => stop(`command exceeded its ${deadlineMs} ms deadline`), deadlineMs);
+        const idle = setTimeout(() => stop(`no output for ${idleMs} ms`), idleMs);
+        let callback;
+        child.stdin.on("error", error => stop(`input pipe failed: ${error.message}`));
+        if (!onReady)
+            child.stdin.end();
+        for (const [stream, chunks] of [[child.stdout, stdout], [child.stderr, stderr]]) {
+            stream.on("data", (chunk) => {
+                if (incomplete)
+                    return;
+                idle.refresh();
+                bytes += chunk.length;
+                if (bytes > maxBytes)
+                    return stop(`combined output exceeds ${maxBytes} bytes`);
+                if (onReady && stream === child.stdout) {
+                    if (callback || chunk.length !== 1 || chunk[0] !== 1)
+                        return stop("unexpected snapshot response");
+                    clearTimeout(idle);
+                    callback = onReady(operation.signal).then(() => {
+                        if (incomplete)
+                            return;
+                        acknowledged = true;
+                        idle.refresh();
+                        child.stdin.end(Buffer.from([1]));
+                    }, error => stop(error instanceof Error ? error.message : String(error)));
+                    return;
+                }
+                chunks.push(chunk);
+            });
+            stream.on("error", error => stop(`output pipe failed: ${error.message}`));
+        }
+        child.on("error", error => stop(error.message));
+        child.on("exit", () => {
+            if (callback && !acknowledged)
+                stop("snapshot helper exited during verification");
+            clearTimeout(idle);
+            if (!incomplete)
+                grace = setTimeout(() => stop("output pipe still open after command exited"), 1_000);
+        });
+        const finish = (code, killedBy) => {
+            clearTimeout(idle);
+            clearTimeout(grace);
+            if (callback && !acknowledged)
+                stop("snapshot helper closed during verification");
+            clearTimeout(deadline);
+            signal?.removeEventListener("abort", abort);
+            if (killedBy)
+                incomplete ??= `command terminated by ${killedBy}`;
+            if (!child.stdout.readableEnded || !child.stderr.readableEnded)
+                incomplete ??= "output pipe closed before EOF";
+            if (onReady && code === 0 && !callback)
+                incomplete ??= "snapshot did not start";
+            const result = () => incomplete
+                ? done({ code: null, stdout: "", stderr: "", incomplete })
+                : done({ code, stdout: Buffer.concat(stdout).toString("utf8"), stderr: Buffer.concat(stderr).toString("utf8") });
+            if (callback)
+                void callback.then(result);
+            else
+                result();
+        };
+        child.once("close", finish);
+    });
+}
+return { readGobraBytes, readGobraStatsFile, gobraRunner };
+})();
+
+// backends/gobra/snapshot.ts
+const module_backends_gobra_snapshot = (() => {
+const { printedPath, printedTail } = module_workflows_lib_printed_path;
+const { pathFrom, realPathAsStored, repositoryPath } = module_workflows_lib_repository_paths;
+const { gobraRunner } = module_backends_gobra_runner;
+const { cleanGobraEnv, goInputs } = module_backends_gobra_unit;
+const snapshotProgram = "package main\n\n" + String.raw `import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func must[T any](value T, err error) T {
+	if err != nil {
+		fail("%v", err)
+	}
+	return value
+}
+
+func fail(format string, args ...any) {
+	fmt.Fprintf(os.Stderr, format+"\n", args...)
+	os.Exit(1)
+}
+
+func read(root *os.Root, name string) []byte {
+	if !filepath.IsLocal(name) || name != filepath.Clean(name) {
+		fail("invalid Go input %q", name)
+	}
+	parts := strings.Split(name, string(filepath.Separator))
+	for _, part := range parts[:len(parts)-1] {
+		before := must(root.Lstat(part))
+		if !before.IsDir() {
+			fail("not a regular directory on the way to %q", name)
+		}
+		child := must(root.OpenRoot(part))
+		defer child.Close()
+		if !os.SameFile(before, must(child.Stat("."))) {
+			fail("folder changed on the way to %q", name)
+		}
+		root = child
+	}
+	leaf := parts[len(parts)-1]
+	before := must(root.Lstat(leaf))
+	if !before.Mode().IsRegular() {
+		fail("not a regular file: %q", name)
+	}
+	file := must(root.Open(leaf))
+	defer file.Close()
+	info := must(file.Stat())
+	const limit = 64 << 20
+	if !os.SameFile(before, info) || !info.Mode().IsRegular() || info.Size() > limit {
+		fail("changed or oversized Go input: %q", name)
+	}
+	data := must(io.ReadAll(io.LimitReader(file, limit+1)))
+	if int64(len(data)) != info.Size() {
+		fail("size changed while reading %q", name)
+	}
+	return data
+}
+
+func main() {
+	source := must(os.OpenRoot(os.Args[1]))
+	defer source.Close()
+	original := must(source.Stat("."))
+	var names []string
+	if err := json.Unmarshal(must(os.ReadFile("inputs.json")), &names); err != nil {
+		fail("%v", err)
+	}
+	digests := make(map[string][32]byte)
+	for _, entry := range names {
+		name := filepath.FromSlash(entry)
+		data := read(source, name)
+		digests[name] = sha256.Sum256(data)
+		dest := filepath.Join("copy", name)
+		if err := os.MkdirAll(filepath.Dir(dest), 0700); err != nil {
+			fail("%v", err)
+		}
+		file := must(os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600))
+		must(file.Write(data))
+		if err := file.Close(); err != nil {
+			fail("%v", err)
+		}
+	}
+	staged := must(os.OpenRoot("copy"))
+	defer staged.Close()
+	must(os.Stdout.Write([]byte{1}))
+	var ack [1]byte
+	must(io.ReadFull(os.Stdin, ack[:]))
+	if ack[0] != 1 {
+		fail("incomplete verification")
+	}
+	for name, digest := range digests {
+		if sha256.Sum256(read(source, name)) != digest || sha256.Sum256(read(staged, name)) != digest {
+			fail("%s changed during verification. Run the check again.", name)
+		}
+	}
+	if !os.SameFile(original, must(os.Stat(os.Args[1]))) {
+		fail("repository changed during verification")
+	}
+}
+`;
+async function withGoSnapshot(root, files, signal, check) {
+    signal?.throwIfAborted();
+    const original = await goInputs(files, root);
+    const scratch = await mkdtemp(join(tmpdir(), "pdd-kit-gobra-source-"));
+    try {
+        const copy = join(realPathAsStored(scratch), "copy");
+        const names = new Map();
+        for (const file of original.dependencies) {
+            const name = pathFrom(root, file);
+            if (repositoryPath(root, file) !== name)
+                throw new Error(`Go input is outside the project or reached through a link: ${printedPath(name)}`);
+            names.set(file, name);
+        }
+        const target = (file) => join(copy, names.get(file));
+        await mkdir(join(scratch, "copy"));
+        await writeFile(join(scratch, "snapshot.go"), snapshotProgram, { flag: "wx", signal });
+        await writeFile(join(scratch, "inputs.json"), JSON.stringify([...names.values()]), { flag: "wx", signal });
+        const env = { ...cleanGobraEnv(), GOENV: "off", GOFLAGS: "", GO111MODULE: "off", GOWORK: "off", GOTOOLCHAIN: "local", GOPROXY: "off", CGO_ENABLED: "0" };
+        delete env.GOOS;
+        delete env.GOARCH;
+        const run = gobraRunner(signal, {
+            async onReady(operation) {
+                await check({ root: copy, packages: original.packages.map(group => group.map(target)), dependencies: new Set([...names.keys()].map(target)) }, operation);
+            },
+        });
+        const result = await run(["go", "run", "snapshot.go", root], scratch, env);
+        if (result.code !== 0)
+            throw new Error(result.incomplete ?? printedTail(result.stderr.trim()));
+        signal?.throwIfAborted();
+        const current = await goInputs(files, root);
+        if (current.dependencies.size !== names.size || [...current.dependencies].some(file => !names.has(file))) {
+            throw new Error("The Go package file list changed during verification. Run the check again.");
+        }
+    }
+    finally {
+        await rm(scratch, { recursive: true, force: true, maxRetries: 5 });
+    }
+}
+return { withGoSnapshot };
+})();
+
+// backends/gobra/trust.ts
+const module_backends_gobra_trust = (() => {
+const { readGobraOutput } = module_readers_gobra;
+const { readGoArchitecture, readGoList } = module_readers_go_list;
+const { TrustLedger } = module_trust_ledger;
+const { printedTail, printedText } = module_workflows_lib_printed_path;
+const { pathFrom, shownPath } = module_workflows_lib_repository_paths;
+const { gobraJavaPin, gobraPin, gobraZ3Pin } = module_backends_gobra_kit_pin_data;
+const { gobraCode, scanGoSource } = module_workflows_lib_go_lex;
+const { matchTrusted, readSourceText } = module_backends_trust_kit_sites;
+const { goPackageName, scanGoTopLevelFuncs } = module_backends_gobra_declarations;
+const { gobraSoundnessProblems } = module_backends_gobra_soundness;
+const { gobraMemberStatus, hasGobraEvidence, parseGobraStats } = module_backends_gobra_stats;
+const { cleanGobraEnv, gobraArgv, goModuleRoot, isGoRefuteFile, isGoSpotFile } = module_backends_gobra_unit;
+const { gobraRunner, readGobraBytes, readGobraStatsFile } = module_backends_gobra_runner;
+const { withGoSnapshot } = module_backends_gobra_snapshot;
+function resolvePinnedGobraTools(env = process.env) {
+    const toolsHome = resolve(env.PDD_KIT_TOOLS_HOME?.trim() || join(homedir(), ".pdd-kit", "tools"));
+    const jreDir = join(toolsHome, gobraJavaPin.tool, gobraJavaPin.version);
+    const java = existsSync(join(jreDir, "bin", "java"))
+        ? join(jreDir, "bin", "java")
+        : existsSync(join(jreDir, "bin", "java.exe"))
+            ? join(jreDir, "bin", "java.exe")
+            : undefined;
+    if (!java)
+        return `pinned Temurin JRE ${gobraJavaPin.version} is missing in ${jreDir}: run the Gobra backend's install command first`;
+    const jar = join(toolsHome, gobraPin.tool, gobraPin.version, "gobra.jar");
+    if (!existsSync(jar))
+        return `pinned gobra.jar (${gobraPin.version}) is missing at ${jar}: run the Gobra backend's install command first`;
+    const z3Dir = join(toolsHome, gobraZ3Pin.tool, gobraZ3Pin.version, "bin");
+    const z3 = existsSync(join(z3Dir, "z3"))
+        ? join(z3Dir, "z3")
+        : existsSync(join(z3Dir, "z3.exe"))
+            ? join(z3Dir, "z3.exe")
+            : undefined;
+    if (!z3)
+        return `pinned gobra-z3 ${gobraZ3Pin.version} is missing in ${z3Dir}: run the Gobra backend's install command first`;
+    return { java, jar, z3 };
+}
+function nextCodeLine(source, fromLine) {
+    for (let line = fromLine; line <= source.code.length; line++) {
+        const code = source.code[line - 1] ?? "";
+        if (code.trim().length > 0)
+            return line;
+        if (!source.inBlock[line - 1])
+            return undefined;
+    }
+    return undefined;
+}
+function declarationKey(fn) {
+    return `${fn.pkg}.${fn.receiver ? `${fn.receiver}.` : ""}${fn.name}`;
+}
+function declarationType(fn) {
+    return `${fn.receiver ? "Method" : "Function"}${fn.predicate ? "Predicate" : ""}Declaration`;
+}
+function sameDeclaration(go, gobra) {
+    return go.line === gobra.line && go.bodyless === gobra.bodyless && go.receiver === gobra.receiver
+        && go.name === gobra.name && go.pkg === gobra.pkg && go.predicate === gobra.predicate;
+}
+function trustSites(source, code, funcs) {
+    const sites = [];
+    for (const [i, line] of code.entries()) {
+        for (const token of line.match(/[\p{L}_][\p{L}\p{Nd}_]*/gu) ?? []) {
+            if (token === "trusted") {
+                const fn = funcs.find(fn => fn.trustedLine === i + 1);
+                sites.push({ label: "Gobra trusted modifier", source, anchors: fn ? [fn.line, i + 1] : [i + 1] });
+            }
+            if (token === "axiom")
+                sites.push({ label: "Gobra domain axiom", source, anchors: [i + 1] });
+        }
+    }
+    for (const fn of funcs) {
+        if (fn.bodyless && !fn.trustedLine)
+            sites.push({ label: `bodyless declaration ${fn.name}`, source, anchors: [fn.line] });
+    }
+    return sites;
+}
+function gobraObligations(ledger, inputs, lines) {
+    const obligations = new Map();
+    for (const { shown, funcs, spots } of inputs) {
+        const packageError = ledger.obligation(shown, "package-init", shown, shown);
+        if (packageError)
+            lines.push(packageError);
+        for (const fn of funcs) {
+            if (fn.name === "init" && !fn.receiver && !fn.predicate && !fn.trustedLine && !fn.bodyless && !spots.has(fn))
+                continue;
+            const name = declarationKey(fn);
+            const where = `${shown}:${fn.line}`;
+            const key = `${where}:${name}`;
+            const error = ledger.obligation(shown, "gobra-member", key, where);
+            if (error)
+                lines.push(error);
+            if (obligations.has(name))
+                lines.push(ledger.refusal(`AMBIGUOUS  ${where}  duplicate declaration ${name}`));
+            obligations.set(name, { fn, key, where, spot: spots.has(fn) });
+            if (spots.has(fn)) {
+                const spotError = ledger.obligation(shown, "positive-spot", key, where);
+                if (spotError)
+                    lines.push(spotError);
+            }
+        }
+    }
+    return obligations;
+}
+function gobraRefuteObligations(ledger, refuteShown) {
+    return ledger.obligation(refuteShown, "refuted-spot", refuteShown, refuteShown);
+}
+function packageVerified(stats, pkg, count) {
+    const packages = stats.filter(member => member.nodeType === "Package");
+    const init = packages[0];
+    if (!init || packages.length !== 1 || init.id !== `.. - ${pkg}... - ${pkg}_package_init` || gobraMemberStatus(init) !== "VERIFIED")
+        return false;
+    const methods = init.viperMembers.filter(vm => vm.name.startsWith("$INIT_"));
+    return methods.length === count && methods.every(vm => vm.nodeType === "Method" && hasGobraEvidence(init, vm, false));
+}
+function accountMembers(ledger, lines, pkg, obligations, stats) {
+    const seen = new Set();
+    for (const member of stats) {
+        const status = gobraMemberStatus(member);
+        const description = `${printedText(member.id)}  (${member.nodeType})`;
+        if (status === "FAILED" || status === "IMPORTED" || status === "UNVERIFIED") {
+            lines.push(ledger.refusal(`${status.padEnd(10)} ${description}`));
+            continue;
+        }
+        if (member.pkgId !== `.. - ${pkg}`) {
+            lines.push(ledger.refusal(`MISMATCH   ${description} is not from package ${printedText(pkg)}`));
+            continue;
+        }
+        const name = member.name;
+        const obligation = obligations.get(name);
+        if (!obligation || declarationType(obligation.fn) !== member.nodeType) {
+            if (member.trusted || member.abstract || member.nodeType.endsWith("Declaration")) {
+                lines.push(ledger.refusal(`MISSING    ${description} has no matching declaration in this package`));
+            }
+            else {
+                lines.push(`${status.toLowerCase().padEnd(10)} ${description}`);
+            }
+            continue;
+        }
+        const { fn, key, where, spot } = obligation;
+        if (seen.has(name) || member.trusted !== Boolean(fn.trustedLine) || (!member.trusted && member.abstract !== fn.bodyless)) {
+            lines.push(ledger.refusal(`MISMATCH   ${where}  ${description} does not match a unique declaration and its trust sites`));
+            continue;
+        }
+        seen.add(name);
+        lines.push(`${status.toLowerCase().padEnd(10)} ${description}`);
+        ledger.evidence("gobra-member", key, `${where} (${status})`);
+        if (spot && status === "VERIFIED") {
+            lines.push(`spot       ${where}  ${fn.name} verified`);
+            ledger.evidence("positive-spot", key, where);
+        }
+    }
+}
+async function verify(run, tools, files, root, ledger, lines, subject, signal) {
+    const statsDir = await mkdtemp(join(tmpdir(), "pdd-kit-gobra-trust-"));
+    try {
+        let moduleRoot;
+        let argv;
+        try {
+            moduleRoot = goModuleRoot(files[0], root);
+            argv = gobraArgv(tools, files, moduleRoot, { checkConsistency: true, statsDir });
+        }
+        catch (error) {
+            lines.push(ledger.incomplete(`${subject}  ${printedText(error instanceof Error ? error.message : String(error))}`));
+            return;
+        }
+        const result = await run(argv, moduleRoot, { ...cleanGobraEnv(), LC_ALL: "C.UTF-8" });
+        const report = ledger.readWhole(readGobraOutput(result.stdout, result.stderr, gobraPin.commit), subject, lines);
+        const output = `${result.stdout}\n${result.stderr}`;
+        const raw = await readGobraStatsFile(join(statsDir, "stats.json"), signal).catch(error => {
+            lines.push(ledger.incomplete(`${subject}  ${printedText(error instanceof Error ? error.message : String(error))}`));
+            return undefined;
+        });
+        let stats;
+        if (raw !== undefined) {
+            try {
+                stats = parseGobraStats(raw);
+            }
+            catch (error) {
+                lines.push(ledger.unread(`UNREAD     ${subject} stats.json: ${printedText(error instanceof Error ? error.message : String(error))}`));
+            }
+        }
+        return { code: result.code, output, stats, moduleRoot, ...report };
+    }
+    finally {
+        await rm(statsDir, { recursive: true, force: true });
+    }
+}
+async function checkGoBuild(run, files, pkg, show, ledger, lines) {
+    const dir = dirname(files[0]);
+    const shown = show(dir);
+    const go = async (args) => {
+        const result = await run(["go", ...args], dir, { ...cleanGobraEnv(), LC_ALL: "C", GOENV: "off", GOFLAGS: "", GOTOOLCHAIN: "local", GOWORK: "off" });
+        if (result.code === 0)
+            return result;
+        const detail = printedTail((result.stderr || result.stdout).trim().slice(0, 400));
+        lines.push(ledger.refusal(`DRIFT      go ${args[0]} failed in ${shown}: ${detail || `exit ${result.code}`}`));
+        return undefined;
+    };
+    const arch = await go(["env", "GOARCH"]);
+    if (!arch)
+        return;
+    const [target] = ledger.records(readGoArchitecture(arch.stdout), `go env GOARCH in ${shown}`, lines);
+    if (!target)
+        return;
+    if (!/^(?:amd64|arm64|loong64|mips64(?:le)?|ppc64(?:le)?|riscv64|s390x|wasm)$/.test(target)) {
+        lines.push(ledger.refusal(`DRIFT      ${shown} needs a 64-bit Go target to match Gobra (GOARCH=${target})`));
+        return;
+    }
+    const listed = await go(["list", "-json", "."]);
+    if (!listed)
+        return;
+    const [stock] = ledger.records(readGoList(listed.stdout), `go list -json in ${shown}`, lines);
+    if (!stock)
+        return;
+    if (stock.Name !== pkg || show(stock.Dir) !== shown || stock.Incomplete || stock.Error || stock.InvalidGoFiles?.length) {
+        lines.push(ledger.refusal(`DRIFT      go list did not resolve ${shown} as package ${pkg}: ${printedText(stock.Error?.Err ?? stock.Name)}`));
+        return;
+    }
+    if (stock.CgoFiles?.length || stock.Imports?.includes("unsafe") || stock.TestImports?.includes("unsafe")) {
+        lines.push(ledger.refusal(`UNSOUND    ${shown} compiles CgoFiles or imports "unsafe"`));
+        return;
+    }
+    const expected = new Set(files.filter(file => file.endsWith(".go")).map(file => basename(file)));
+    const production = new Set(stock.GoFiles);
+    const spots = new Set(stock.TestGoFiles?.filter(isGoSpotFile));
+    for (const name of expected) {
+        const isSpot = isGoSpotFile(name);
+        if (!(isSpot ? spots : production).delete(name)) {
+            lines.push(ledger.refusal(`DRIFT      ${show(join(dir, name))} is not in go list ${isSpot ? "TestGoFiles" : "GoFiles"} for ${shown}`));
+            return;
+        }
+    }
+    if (production.size || spots.size) {
+        lines.push(ledger.refusal(`DRIFT      ${shown} compiles files absent from Gobra's inputs: ${printedText([...production, ...spots].join(", "))}`));
+        return;
+    }
+    const out = await mkdtemp(join(tmpdir(), "pdd-kit-go-build-"));
+    try {
+        if (!await go(["build", "-o", join(out, "package"), "."]))
+            return;
+        if (files.some(isGoSpotFile) && !await go(["test", "-c", "-o", join(out, "spots.test"), "."]))
+            return;
+    }
+    finally {
+        await rm(out, { recursive: true, force: true });
+    }
+    lines.push(`built      ${shown}  go list and go build match the verified Go files`);
+    return stock;
+}
+function refutationDiagnostic(result, file, code, fn) {
+    const [error] = result.diagnostics;
+    if (!result.complete || result.errors !== 1 || result.diagnostics.length !== 1 || !error || resolve(result.moduleRoot, error.file) !== file)
+        return false;
+    const line = code[error.line - 1];
+    if (!line)
+        return false;
+    if (error.kind === "assert")
+        return error.line >= fn.line && /\bassert\b/.test(line);
+    return fn.contractLine !== undefined && error.line >= fn.contractLine && error.line <= fn.line;
+}
+function refutationStats(stats, main, fn) {
+    const other = new Map(main.map(member => [member.id, gobraMemberStatus(member)]));
+    const targets = stats.filter(member => member.name === declarationKey(fn));
+    const target = targets[0];
+    if (!target || targets.length !== 1 || target.nodeType !== declarationType(fn) || target.pkgId !== `.. - ${fn.pkg}`)
+        return false;
+    for (const member of stats) {
+        if (member === target)
+            continue;
+        if (gobraMemberStatus(member) !== other.get(member.id))
+            return false;
+        other.delete(member.id);
+    }
+    const failures = target.viperMembers.filter(vm => !vm.success);
+    return other.size === 0 && failures.length === 1 && hasGobraEvidence(target, failures[0], true)
+        && target.viperMembers.every(vm => !vm.fromImport && vm.taskName === target.pkgId && (!vm.hasBody || vm.verified));
+}
+async function gobraTrust(options) {
+    const ledger = new TrustLedger();
+    const lines = [];
+    try {
+        await withGoSnapshot(resolve(options.root), options.files, options.signal, async (snapshot, operation) => {
+            const launch = options.run ?? gobraRunner(operation);
+            const run = async (argv, cwd, env) => {
+                operation.throwIfAborted();
+                const result = await launch(argv, cwd, env);
+                operation.throwIfAborted();
+                if (result.incomplete)
+                    throw new Error(result.incomplete);
+                return result;
+            };
+            await verifyPackages(snapshot, options.tools ?? resolvePinnedGobraTools(), run, ledger, lines, operation);
+        });
+        options.signal?.throwIfAborted();
+    }
+    catch (error) {
+        lines.push(ledger.incomplete(`PROBLEM    ${printedText(error instanceof Error ? error.message : String(error))}`));
+    }
+    const verdict = ledger.verdict();
+    lines.push(...verdict.lines);
+    return { text: lines.join("\n"), ok: verdict.justified };
+}
+async function verifyPackages({ root, packages, dependencies }, tools, run, ledger, lines, signal) {
+    const show = (file) => shownPath(root, file);
+    const fail = (line) => { lines.push(ledger.refusal(line)); };
+    let checkedSolver = false;
+    for (const files of packages) {
+        const dir = dirname(files[0]);
+        const inputs = [];
+        const sites = [];
+        let invalid = false;
+        for (const file of files) {
+            const shown = show(file);
+            ledger.source(shown);
+            if (isGoRefuteFile(file) || (file.endsWith("_test.go") && !isGoSpotFile(file))) {
+                fail(`PROBLEM    ${shown} is not a main proof input; name the package source instead`);
+                invalid = true;
+                continue;
+            }
+            const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await readGobraBytes(file, signal));
+            const scanned = scanGoSource(text);
+            for (const problem of gobraSoundnessProblems(pathFrom(root, file), text, scanned)) {
+                fail(`UNSOUND    ${problem.message}`);
+                invalid = true;
+            }
+            const source = readSourceText(file, text, "go");
+            const code = gobraCode(file, scanned).split("\n");
+            const funcs = scanGoTopLevelFuncs(code);
+            const goFuncs = file.endsWith(".go") ? scanGoTopLevelFuncs(source.code) : [];
+            for (const go of goFuncs) {
+                if (!funcs.some(fn => sameDeclaration(go, fn))) {
+                    fail(`DRIFT      ${shown}:${go.line}  Gobra does not see the Go declaration ${go.name}`);
+                    invalid = true;
+                }
+            }
+            sites.push(...trustSites(source, code, funcs));
+            const spots = new Set();
+            const markers = source.comments.filter(comment => /^\/\/\s*pdd_spot\b/.test(comment.text));
+            if (isGoSpotFile(file) && !markers.length)
+                fail(`SPOT       ${shown} has no // pdd_spot marker`);
+            for (const comment of markers) {
+                const line = nextCodeLine(source, comment.line + 1);
+                const matches = funcs.filter(fn => fn.line === line);
+                const fn = matches[0];
+                if (!isGoSpotFile(file) || !source.inBlock[comment.line - 1] || matches.length !== 1 || !fn || fn.trustedLine
+                    || fn.bodyless || fn.precondition || !fn.checked || spots.has(fn) || !goFuncs.some(go => sameDeclaration(go, fn))) {
+                    fail(`SPOT       ${shown}:${comment.line}  // pdd_spot must mark one concrete checked Go function without preconditions in *_spots_test.go`);
+                }
+                else {
+                    spots.add(fn);
+                }
+            }
+            inputs.push({ shown, source, funcs, spots });
+        }
+        const trust = matchTrusted(sites, inputs.map(input => input.source), () => true, root);
+        for (const line of trust.lines) {
+            if (/^(?:MISSING|STRAY) /.test(line))
+                fail(line);
+            else
+                lines.push(line);
+        }
+        const obligations = gobraObligations(ledger, inputs, lines);
+        if (invalid || trust.problems)
+            continue;
+        const pkg = goPackageName(inputs[0].source.code);
+        if (!pkg || inputs.some(input => goPackageName(input.source.code) !== pkg)) {
+            fail(`MISMATCH   ${show(dir)} does not have one Go package name`);
+            continue;
+        }
+        if (typeof tools === "string") {
+            lines.push(ledger.incomplete(`GOBRA      ${tools}`));
+            continue;
+        }
+        if (!files.some(file => file.endsWith(".go") && !file.endsWith("_test.go"))) {
+            fail(`DRIFT      ${show(dir)} has no production .go files for stock Go to compile`);
+            continue;
+        }
+        if (!checkedSolver) {
+            const version = await run([tools.z3, "--version"], root, { ...cleanGobraEnv(), LC_ALL: "C" });
+            if (version.code !== 0 || version.stdout.trim() !== `Z3 version ${gobraZ3Pin.version} - 64 bit`) {
+                fail(`GOBRA      expected Z3 ${gobraZ3Pin.version} at ${printedText(tools.z3)}`);
+                break;
+            }
+            checkedSolver = true;
+        }
+        const result = await verify(run, tools, files, root, ledger, lines, `GOBRA      ${show(dir)}`, signal);
+        if (!result)
+            continue;
+        if (result.code !== 0 || !result.complete || result.errors !== 0 || result.diagnostics.length) {
+            fail(`GOBRA      ${show(dir)}  no clean verification (exit ${result.code}): ${printedTail(result.output.trim().slice(-400))}`);
+            continue;
+        }
+        if (!result.stats)
+            continue;
+        if (!packageVerified(result.stats, pkg, files.length)) {
+            fail(`UNVERIFIED ${show(dir)}  expected a verified package initialization for each of the ${files.length} inputs`);
+            continue;
+        }
+        for (const { shown } of inputs)
+            ledger.evidence("package-init", shown, `Gobra initialization of ${pkg}`);
+        accountMembers(ledger, lines, pkg, obligations, result.stats);
+        const listedPackage = await checkGoBuild(run, files, pkg, show, ledger, lines);
+        if (!listedPackage)
+            continue;
+        const refutes = [...dependencies].filter(file => dirname(file) === dir && isGoRefuteFile(file)).sort();
+        for (const refuteFile of refutes) {
+            const name = basename(refuteFile);
+            const refuteShown = show(refuteFile);
+            ledger.source(refuteShown);
+            const error = gobraRefuteObligations(ledger, refuteShown);
+            if (error)
+                lines.push(error);
+            const refuteText = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await readGobraBytes(refuteFile, signal));
+            const refuteScanned = scanGoSource(refuteText);
+            const problems = gobraSoundnessProblems(pathFrom(root, refuteFile), refuteText, refuteScanned);
+            for (const problem of problems)
+                fail(`REFUTE     ${problem.message}`);
+            if (problems.length)
+                continue;
+            const tag = /^.+_refute_([A-Za-z0-9_]+)\.go$/.exec(name)?.[1];
+            const tags = refuteScanned.comments.filter(comment => /^\/\/go:build\b/.test(comment.raw));
+            if (!tag || tags.length !== 1 || tags[0].raw.trimEnd() !== `//go:build pdd_refute_${tag}`
+                || refuteScanned.code.slice(0, tags[0].start).trim() || !listedPackage.IgnoredGoFiles?.includes(name)) {
+                fail(`REFUTE     ${refuteShown} must be excluded by its own //go:build pdd_refute_<name> tag`);
+                continue;
+            }
+            const source = readSourceText(refuteFile, refuteText, "go");
+            const code = gobraCode(refuteFile, refuteScanned).split("\n");
+            const goFuncs = scanGoTopLevelFuncs(source.code);
+            const funcs = scanGoTopLevelFuncs(code);
+            const fn = funcs[0];
+            if (funcs.length !== 1 || !fn || fn.bodyless || fn.precondition || !fn.checked || fn.pkg !== pkg || obligations.has(declarationKey(fn))
+                || goFuncs.length !== 1 || !sameDeclaration(goFuncs[0], fn)
+                || trustSites(source, code, funcs).length || source.comments.some(comment => /^\/\/\s*(?:pdd_spot\b|TRUSTED:)/.test(comment.text))) {
+                fail(`REFUTE     ${refuteShown} must declare one distinct concrete checked Go function with no trust sites`);
+                continue;
+            }
+            const rejected = await verify(run, tools, [...files, refuteFile], root, ledger, lines, `REFUTE     ${refuteShown}`, signal);
+            if (!rejected)
+                continue;
+            if (rejected.code !== 1 || !rejected.stats || !packageVerified(rejected.stats, pkg, files.length + 1)
+                || !refutationStats(rejected.stats, result.stats, fn)
+                || !refutationDiagnostic(rejected, refuteFile, code, fn)) {
+                fail(`REFUTE     ${refuteShown} did not produce an isolated failed assertion or postcondition for ${fn.name} (exit ${rejected.code}): ${printedTail(rejected.output.trim().slice(-400))}`);
+            }
+            else {
+                lines.push(`refuted    ${refuteShown}  Gobra rejected it during verification as required`);
+                ledger.evidence("refuted-spot", refuteShown, "rejected by Gobra verification");
+            }
+        }
+    }
+}
+return { resolvePinnedGobraTools, gobraObligations, gobraRefuteObligations, gobraTrust };
+})();
+
 // backends/trust-kit/main.ts
 const module_backends_trust_kit_main = (() => {
 /**
@@ -22760,8 +25185,10 @@ const { lemmascriptTrust } = module_backends_lemmascript_trust;
 const { resolveProgram, spawnProgramSync } = module_program_launch;
 const { palTrust } = module_backends_pulse_c_trust;
 const { csharpProjectFiles, palcsTrust } = module_backends_pulse_csharp_trust;
+const { gobraTrust } = module_backends_gobra_trust;
 /** How the gate is called for each backend it runs; each also takes --root <dir>, the repository, by default git's top level. */
 const trustGateUsages = {
+    "gobra": "node .github/pdd-kit/trust-gate.mjs gobra [--root <dir>] <file.go|file.gobra>...",
     "lemmascript": "node .github/pdd-kit/trust-gate.mjs lemmascript [--root <dir>] [--audit <PddKitAudit.lean>] <file.ts>...",
     "pulse-c": "node .github/pdd-kit/trust-gate.mjs pulse-c [--root <dir>] [--whole] --run <out> <file.c>... [--spec <pal_specs.h> [--spec-out <out>]]... [--run <out> ...]...",
     "pulse-csharp": "node .github/pdd-kit/trust-gate.mjs pulse-csharp [--root <dir>] --out <out> --palcs <pal-csharp checkout> [--project <project.csproj>] <file.cs>...",
@@ -22818,7 +25245,7 @@ function sameText(a, b) {
     }
 }
 /** Runs the gate `args` name, Lean's audit running `auditProgram`, PddKitAudit.lean, which an `--audit` must name, and gives back what to print and the exit code. */
-async function trustGate(args, auditProgram) {
+async function trustGate(args, auditProgram, signal) {
     const [backend, ...rest] = args;
     // Help is a call of its own: alone, or right after the backend. A gate's 0 means it checked, so a help word anywhere
     // else, an option's value or a file, makes the call a mistake rather than a pass.
@@ -22841,6 +25268,29 @@ async function trustGate(args, auditProgram) {
             return refused(backend, "--root needs the repository's folder.");
     }
     const top = resolve(root ?? repositoryRoot());
+    if (backend === "gobra") {
+        const unknown = words.find(word => word.startsWith("-"));
+        if (unknown !== undefined)
+            return refused(backend, `trust-gate gobra has no option ${unknown}.`);
+        if (!words.length)
+            return refused(backend, "trust-gate gobra needs the .go or .gobra files to check.");
+        const controller = signal ? undefined : new AbortController();
+        const stop = () => controller?.abort();
+        if (controller) {
+            process.once("SIGINT", stop);
+            process.once("SIGTERM", stop);
+        }
+        try {
+            const result = await gobraTrust({ files: words.map(file => resolve(file)), root: top, signal: signal ?? controller?.signal });
+            return { text: result.text, exitCode: result.ok ? 0 : 1 };
+        }
+        finally {
+            if (controller) {
+                process.off("SIGINT", stop);
+                process.off("SIGTERM", stop);
+            }
+        }
+    }
     if (backend === "lemmascript") {
         const audit = words.indexOf("--audit");
         const program = audit >= 0 ? words[audit + 1] : auditProgram;
@@ -36633,7 +39083,7 @@ else if (served.includes(backend) || (backend === "pulse-csharp-files" && served
   else console.log(gateResult.text);
   process.exitCode = gateResult.exitCode;
 } else {
-  const add = ["lemmascript","pulse-c","pulse-csharp","verus"].includes(backend) ? ` Add it with \`pdd-kit tool ${backend} trust-gate\` and commit the file it writes.` : "";
+  const add = ["gobra","lemmascript","pulse-c","pulse-csharp","verus"].includes(backend) ? ` Add it with \`pdd-kit tool ${backend} trust-gate\` and commit the file it writes.` : "";
   console.error(`${backend === undefined ? "trust-gate.mjs needs the backend to check first." : `trust-gate.mjs serves ${served.join(", ")}, not ${backend}.${add}`}\nusage: ${usage.replaceAll("\n", "\n       ")}`);
   process.exitCode = 2;
 }
