@@ -4,7 +4,8 @@
  * Lake package of its own, with the pinned toolchain's own `lake` by absolute path, never with a project's lakefile or
  * its plugins, and takes the folder only when each program's SHA-256 is the one `leanHelperPin` pins for the platform.
  */
-import { lstat, readFile, readdir, rm } from "node:fs/promises";
+import { constants } from "node:fs";
+import { lstat, open, readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -66,6 +67,22 @@ export function leanHelperTool(lean: { lake: string; env: NodeJS.ProcessEnv }, s
   };
 }
 
+/** The text of the mark file `path`, read through one handle that refused a link and holds a regular file; or nothing. */
+async function markText(path: string): Promise<string | undefined> {
+  const handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)).catch(() => undefined);
+  if (handle === undefined) return undefined;
+  try {
+    // Windows opens through a link: the name must hold the file itself.
+    const [opened, named] = [await handle.stat({ bigint: true }), await lstat(path, { bigint: true }).catch(() => undefined)];
+    if (!opened.isFile() || named === undefined || !named.isFile() || named.dev !== opened.dev || named.ino !== opened.ino) return undefined;
+    return await handle.readFile("latin1");
+  } catch {
+    return undefined;
+  } finally {
+    await handle.close();
+  }
+}
+
 /**
  * Removes the native programs an earlier install made for another toolchain or source: each folder beside the current
  * one under `<tools>/lean-helpers` that holds PDD Kit's mark for it, as a regular file, never through a link. Anything
@@ -75,8 +92,7 @@ export async function removeOtherLeanHelperBuilds(): Promise<void> {
   const home = join(toolsHome(), "lean-helpers");
   for (const entry of await readdir(home, { withFileTypes: true }).catch(() => [])) {
     if (!entry.isDirectory() || entry.name === leanHelperVersion || !/^[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{16}$/.test(entry.name)) continue;
-    const markFile = join(home, entry.name, ".pdd-kit-tool.json");
-    const mark = (await lstat(markFile).catch(() => undefined))?.isFile() ? await readFile(markFile, "latin1").catch(() => undefined) : undefined;
+    const mark = await markText(join(home, entry.name, ".pdd-kit-tool.json"));
     if (mark !== undefined && isMarkFor(mark, "lean-helpers", entry.name)) await rm(join(home, entry.name), { recursive: true, force: true }).catch(() => undefined);
   }
 }
