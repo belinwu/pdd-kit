@@ -65,7 +65,11 @@ if (mode === "install") {
       await build(staging, sources);
       const left = await unpinned(staging, sources);
       if (left.length) throw new Error(left.join("\n"));
-      await rename(staging, folder);
+      // A folder already there that holds no pinned build is renamed aside whole first; one another install published
+      // meanwhile with the pinned build is kept.
+      const aside = `${staging}.replaced`;
+      if (await rename(folder, aside).then(() => true, (error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return false; throw error; })) await rm(aside, { recursive: true, force: true });
+      await rename(staging, folder).catch(async error => { if ((await unpinned(folder, sources)).length) throw error; });
     } catch (error) {
       console.error(printedTail((error as Error).message));
       process.exitCode = 1;
