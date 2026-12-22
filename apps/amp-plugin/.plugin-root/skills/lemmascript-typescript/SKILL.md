@@ -157,6 +157,7 @@ Everything sits in the user's own package; nothing goes in a folder of its own.
 | prove | the same, with a `lake build` that also fails on `declaration uses sorry`, which a plain build only warns about, then the trust gate (see the paragraph after this table). Before you reach for `lake build --wfail` instead, build a clean package with it: if LemmaScript's own modules log warnings, it fails on them |
 | what lsc and the Lean leave | `pdd-kit tool lemmascript report foo.ts [bar.ts ...]`, naming every file of the unit, as `trust` takes them |
 | what each theorem depends on | `pdd-kit tool lemmascript report foo.ts [bar.ts ...] --axioms` |
+| the trust gate, then that report from the same run, as an attack reads them | `pdd-kit tool lemmascript trust --report foo.ts [bar.ts ...]` |
 
 The commands build modules by name in the file's own package, the nearest folder above it with a `package.json`
 (`lake build +«distance.def» +«distance.proof»`), so a module the lakefile doesn't list fails as `unknown module`: add
@@ -336,8 +337,8 @@ reports its own `prove_correct`. Fix a failing goal by reading which clause or i
 `decreases` leaves unsolved goals, and a counterexample means the code or the contract is wrong.
 
 **Attack**, as a verifier or an adversary:
-1. Run `check` and `prove` yourself. `lake build` passing is not enough: read the modules it built and that a `prove_correct` exists for each function.
-2. Run `pdd-kit tool lemmascript report <the unit's files> --axioms`. Read every `WARNING`, `NO PROOF`, `DEFAULT`, `CLOSURE`, `SCOPE`, `MODULE STATE`, `ACCESSOR`, `UNFAITHFUL`, `ASSUMES`, `MUTATION`, `UNION`, `DIFFERS` and marker line, and the axioms.
+1. Run `check`, then prove's trust gate with its report: `pdd-kit tool lemmascript trust --report <the unit's files>`. It builds the unit's modules and prints the trust account, then what `report --axioms` prints of the same files, with Lean's audits from that run. `lake build` passing is not enough: read the modules it built and that a `prove_correct` exists for each function.
+2. Read every `WARNING`, `NO PROOF`, `DEFAULT`, `CLOSURE`, `SCOPE`, `MODULE STATE`, `ACCESSOR`, `UNFAITHFUL`, `ASSUMES`, `MUTATION`, `UNION`, `DIFFERS` and marker line of that report, and the axioms. A `No report:` line means a file changed while it ran: run it again once nothing else edits the project.
 3. Run the TypeScript in `node` on the inputs the proof treats as impossible or special: an empty array, an index past the end, a negative index, `-7n / 2n`, `2**53`, an astral character, `NaN`. A proof that disagrees with `node` is a mistranslation.
 4. Compare each `//@` clause and SPOT with the plan's accepted commit (`git show <commit>:<the user's file>`), never with the worktree's copy.
 5. Write your own SPOTs, each with the exact answer. Negate the goal, install a violating input as a `requires` and try to prove it: a proof is the counterexample.

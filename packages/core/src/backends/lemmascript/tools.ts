@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
-import { basename, resolve } from "node:path";
+import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 
 import { runProcess, tail } from "../../workflows/lib/processes.ts";
-import { runLeanAudits, type LeanAudit } from "../lean-kit/audit.ts";
+import { leanAuditsFrom, runLeanAudits, type LeanAudit } from "../lean-kit/audit.ts";
 import { auditGroups } from "../lean-kit/audit-batch.ts";
 import { describeAxioms } from "../lean-kit/axioms.ts";
 import { pinnedLeanEnvironment, pinnedLeanInstalled } from "../lean-kit/elan.ts";
@@ -10,7 +10,7 @@ import { leanMarkers } from "../lean-kit/markers.ts";
 import { leanBase, leanFile, leanModule } from "./lean-modules.ts";
 import { programOnPath } from "../path-program.ts";
 import { UsageError, type ToolHelp } from "../tool-help.ts";
-import type { BackendGate, BackendTool } from "../types.ts";
+import type { BackendGate, BackendTool, GateResult } from "../types.ts";
 import { justifiedLine } from "../../trust/ledger.ts";
 import { trustGateTool, trustTool } from "../trust-kit/tools.ts";
 import { accessorProblemsIn, plainDataAssumption } from "./accessors.ts";
@@ -24,8 +24,12 @@ import { driftOf, generateLean, lscExtract, lscPin, pinnedLsc, runLsc, type LscR
 import type { LscRunner } from "./lsc-gen.ts";
 import { hasProveCorrect } from "./prove-correct-rules.ts";
 import { tsMarkers } from "./markers.ts";
-import { lakePackage } from "./trust.ts";
+import { lakePackage, type GateAudit } from "./trust.ts";
+import { gateReportAudit, gateReportShown } from "./gate-report-rules.ts";
+import { fromRelative } from "../../path-rules.ts";
+import { inFingerprint, worktreeState } from "../../progress/receipts.ts";
 import { printedPath, printedTail } from "../../workflows/lib/printed-path.ts";
+import { realPathAsStored } from "../../workflows/lib/repository-paths.ts";
 
 const read = (path: string) => readFile(path, "utf8").catch(() => undefined);
 
@@ -64,7 +68,12 @@ const report: BackendTool = {
   run: (args, signal) => withSharedLscPrograms(() => reportUnit(args, signal)),
 };
 
-async function reportUnit(args: readonly string[], signal: AbortSignal): Promise<string> {
+/**
+ * The report on the files `args` name, with Lean's axiom audits when `--axioms` is among them or `gate` is given: then
+ * `gate` holds Lean's audit of each file the trust gate audited in this process, by the file as the gate read it, which
+ * the report reads in place of its own audit of a file where gate-report-rules.ts says it may.
+ */
+async function reportUnit(args: readonly string[], signal: AbortSignal, gate?: ReadonlyMap<string, GateAudit>): Promise<string> {
   const cwd = process.cwd();
   const names = args.filter(argument => !argument.startsWith("--"));
   if (!names.length) throw new UsageError("Name the TypeScript files of one unit: pdd-kit tool lemmascript report [--axioms] <file.ts>...");
@@ -95,8 +104,8 @@ async function reportUnit(args: readonly string[], signal: AbortSignal): Promise
     translated.set(file, "problem" in extracted ? [] : extracted.report.functions);
   }
   const lsc = typedInfoOnce(cwd, signal);
-  const axioms = args.includes("--axioms");
-  const audits = axioms ? await auditsTogether(named, cwd, signal) : new Map<string, LeanAudit>();
+  const axioms = gate !== undefined || args.includes("--axioms");
+  const audits = axioms ? await auditsTogether(named, cwd, signal, gate) : new Map<string, LeanAudit>();
   for (const [index, shown] of names.entries()) {
     if (names.length > 1) lines.push(`== ${shown}`);
     lines.push(...await reportFile(named[index]!, shown, unit, translated, extractOf, lsc, axioms, audits, cwd, signal));
@@ -132,15 +141,41 @@ async function leanModulesPresent(file: string): Promise<string[]> {
   return (await Promise.all((["types", "def", "spec", "proof"] as const).map(async part => await read(leanFile(base, part)) === undefined ? undefined : leanModule(base, part)))).filter((module): module is string => module !== undefined);
 }
 
+/** Which file `path` names: its real path, or the path itself where that can't be read. */
+const identity = (path: string) => {
+  try {
+    return realPathAsStored(path);
+  } catch {
+    return resolve(path);
+  }
+};
+
 /**
  * Lean's audit of each of `files` whose Lake package holds another of them, by file: the files of one package audited in
- * one run, each in an environment of its own, as each would be alone (runLeanAudits).
+ * one run, each in an environment of its own, as each would be alone (runLeanAudits). With `gate`, the audits the trust
+ * gate ran in this process, a file's audit is the gate's where gate-report-rules.ts says so: the gate credited it, in the
+ * package the report finds for the file, of exactly the modules the report would audit. Every other file is audited
+ * as without `gate`.
  */
-async function auditsTogether(files: readonly string[], cwd: string, signal: AbortSignal): Promise<Map<string, LeanAudit>> {
+async function auditsTogether(files: readonly string[], cwd: string, signal: AbortSignal, gate?: ReadonlyMap<string, GateAudit>): Promise<Map<string, LeanAudit>> {
   const root = await projectRoot(cwd, signal);
   const found = await Promise.all(files.map(async file => ({ file, pkg: await lakePackage(file, root) ?? "", modules: await leanModulesPresent(file) })));
   const audits = new Map<string, LeanAudit>();
-  for (const group of auditGroups(found, entry => entry.pkg, entry => entry.modules)) {
+  const gateAudits = new Map([...gate ?? []].map(([file, audit]) => [identity(file), audit]));
+  const fromGate = new Map<string, { file: string; modules: string[]; stdout: string }[]>();
+  const own: typeof found = [];
+  for (const entry of found) {
+    const audit = gateAudits.get(identity(entry.file));
+    const sameModules = audit !== undefined && audit.modules.length === entry.modules.length && audit.modules.every((module, at) => module === entry.modules[at]);
+    if (gateReportAudit(audit?.credited === true, audit?.pkg === entry.pkg, sameModules) !== "gate") own.push(entry);
+    else fromGate.set(entry.pkg, [...fromGate.get(entry.pkg) ?? [], { file: entry.file, modules: entry.modules, stdout: audit!.stdout }]);
+  }
+  for (const [pkg, entries] of fromGate) {
+    const read = await leanAuditsFrom(pkg, entries);
+    if (read === undefined) own.push(...entries.map(entry => ({ file: entry.file, pkg, modules: entry.modules })));
+    else for (const [at, entry] of entries.entries()) audits.set(entry.file, read[at]!);
+  }
+  for (const group of auditGroups(own, entry => entry.pkg, entry => entry.modules)) {
     if (group.length < 2) continue;
     const run = await runLeanAudits(group[0]!.pkg, { signal, requests: group.map(entry => entry.modules) });
     for (const [at, entry] of group.entries()) audits.set(entry.file, run[at]!);
@@ -230,6 +265,7 @@ const trustHelp: ToolHelp = {
   options: [
     { term: "--audit <file>", description: "Path to PddKitAudit.lean run under Lake. Default: the bundled PddKitAudit.lean." },
     { term: "--root <dir>", description: "Repository root used to resolve relative paths. Default: Git top level, else the current directory." },
+    { term: "--report", description: "If set, prints after the account, once the run is recorded, the report `pdd-kit tool lemmascript report --axioms` prints of the same files, reading Lean's audits the gate credited instead of running them again. The gate's account, exit code and receipt are the same as without it. When the project's files change while the gate or the report reads them, it prints a line saying so instead." },
   ],
   exitCodes: [
     { term: "0", description: "Trust gate passed (`trust account: justified`)." },
@@ -240,7 +276,63 @@ const trustHelp: ToolHelp = {
   expectedOutput: `assumptions: 0\n${justifiedLine}`,
 };
 
-const trust = trustTool("lemmascript", trustHelp);
+/** The trust gate as `pdd-kit tool lemmascript trust` runs it, without `--report`. */
+const trustAlone = trustTool("lemmascript", trustHelp);
+
+/**
+ * `pdd-kit tool lemmascript trust`: the trust gate. With `--report`, the gate runs on the other words exactly as without
+ * it, its account, exit code and receipt the same; once its run is recorded, it prints the report `report --axioms`
+ * prints of the files it was given (gateReport).
+ */
+const trust: BackendGate = {
+  ...trustAlone,
+  run: async (args, signal, context) => {
+    if (!args.includes("--report")) return trustAlone.run(args, signal, context);
+    const words = args.filter(word => word !== "--report");
+    // The project's files as they are before the gate reads any of them, which the report must find them still to be.
+    const cwd = process.cwd();
+    const root = await projectRoot(cwd, signal);
+    const before = await worktreeState(root, signal) ?? "";
+    const result = await trustAlone.run(words, signal, context) as GateResult & { audits?: Map<string, GateAudit> };
+    const audits = result.audits ?? new Map<string, GateAudit>();
+    return { text: result.text, exitCode: result.exitCode, after: async signal => gateReport(fileWords(words), cwd, root, before, audits, signal) };
+  },
+};
+
+/** The files a call of the trust gate names: its words but its options and their values. */
+function fileWords(words: readonly string[]): string[] {
+  const valued = new Set(["--audit", "--root"]);
+  return words.filter((word, at) => !word.startsWith("--") && !valued.has(words[at - 1] ?? ""));
+}
+
+/**
+ * What `pdd-kit tool lemmascript trust --report` prints after the gate's account: the report `report --axioms` prints of
+ * `names`, the files the gate was given, read from `cwd`, with Lean's audit of each file the gate credited read from
+ * `audits`, the gate's own run in this process, where gate-report-rules.ts says it may be, and every other file audited
+ * again as the standalone report audits it. The report is printed only when the files of the project at `root` read the
+ * same as `before`, read before the gate began, both once the gate has ended and once the report is written, and each
+ * file named is one that reading covers (gate-report-rules.ts); otherwise a line says why there is none.
+ */
+async function gateReport(names: readonly string[], cwd: string, root: string, before: string, audits: ReadonlyMap<string, GateAudit>, signal: AbortSignal): Promise<string> {
+  const standalone = `pdd-kit tool lemmascript report --axioms ${names.join(" ")}`;
+  const paths = names.map(name => {
+    const from = relative(root, resolve(cwd, name));
+    return fromRelative(from, isAbsolute(from), sep);
+  });
+  const covered = paths.every(path => path !== undefined && path !== ".") && await inFingerprint(root, paths as string[], signal);
+  const refusal = (after: string) => {
+    const why = before === "" || after === "" ? "the project's files' fingerprint, which reads git's index and the files it lists as changed, can't be read, so whether they changed while the gate and the report read them can't be told"
+      : !covered ? `the project's files' fingerprint doesn't read ${names.length === 1 ? "the file named" : "every file named"} (one outside the project at ${printedPath(root)}, one git doesn't list, or one reached through a link), so whether it changed while the gate and the report read it can't be told`
+      : "the project's files changed while the gate and the report read them, so its lines could describe files the gate didn't audit";
+    return `No report: ${why}. ${standalone} reports on the files as they are now.`;
+  };
+  const ended = await worktreeState(root, signal) ?? "";
+  if (!gateReportShown(before, ended, covered)) return refusal(ended);
+  const text = await withSharedLscPrograms(() => reportUnit(names, signal, audits));
+  const after = await worktreeState(root, signal) ?? "";
+  if (!gateReportShown(before, after, covered)) return refusal(after);
+  return `The report of these files, as ${standalone} prints it, read from the files the gate read and the audits it credited; it decides nothing:\n${text}`;
+}
 
 /** Optional commands for the LemmaScript backend: each prints what it finds, never a verdict, except trust and trust-gate, the prove command's gate and the writer of CI's. */
 

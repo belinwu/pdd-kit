@@ -9,7 +9,7 @@ it, and the table attacks the running code where the proof stops.
 This extends the shared catalogue (classes 1 to 6). Each entry gives an example and how to find it with `lsc`'s, Lean's and node's own tools.
 An entry says what an `lsc` translation can get wrong, not what the installed one does: run its example through the
 installed `lsc` and node, and report what they did.
-`report` is `pdd-kit tool lemmascript report`, and `axioms` is `pdd-kit tool lemmascript report --axioms`.
+`report` is `pdd-kit tool lemmascript report`, and `axioms` is `pdd-kit tool lemmascript report --axioms`; `pdd-kit tool lemmascript trust --report` prints both after its account.
 
 **1. Meaning versus text**
 - **A shadowed `Math`.** `const Math = { floor(v: number): number { return v - 1; } };` then `//@ ensures \result === x` on `return Math.floor(x)` proves where `lsc` lowers `Math.floor` to Lean's floor whatever the file defines. Detect: `report` marks a name that shadows a built-in; run the function in node.

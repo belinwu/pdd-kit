@@ -194,6 +194,11 @@ lean_lib GateFileRules where
   srcDir := "src/backends/trust-kit"
   roots := #[`«gate-file-rules.types», `«gate-file-rules.def», `«gate-file-rules.proof», `«gate-file-rules.test.def»]
 
+-- src/backends/lemmascript/gate-report-rules.ts and its tests
+lean_lib GateReportRules where
+  srcDir := "src/backends/lemmascript"
+  roots := #[`«gate-report-rules.types», `«gate-report-rules.def», `«gate-report-rules.proof», `«gate-report-rules.test.types», `«gate-report-rules.test.def», `«gate-report-rules.test.proof»]
+
 -- src/readers/git-list-entries.ts and its tests
 lean_lib GitListEntries where
   srcDir := "src/readers"
