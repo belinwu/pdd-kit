@@ -249,7 +249,7 @@ test("the native audit and command reader print and exit exactly as lean --run o
       return { code: result.exit_code, stdout: result.stdout, stderr: result.stderr };
     };
     const alone = await Promise.all(requests.map(modules => audit(modules)));
-    assert.deepEqual(await auditRequests(requests, audit), alone, shown);
+    assert.deepEqual(await auditRequests(requests, audit, stdout => ({ code: 0, stdout, stderr: "" })), alone, shown);
   }
 
   // One byte of the installed build changed: it is no longer the program pdd-kit built, and the audit runs interpreted.

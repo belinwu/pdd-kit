@@ -5,6 +5,7 @@
  */
 import { fileURLToPath } from "node:url";
 
+import { auditRequests, type AuditRun } from "./audit-batch.ts";
 import { parseLeanAudit, type AuditedConstant } from "./audit-records.ts";
 import { pinnedLeanEnvironment } from "./elan.ts";
 import { leanHelpers } from "./helpers.ts";
@@ -62,27 +63,51 @@ export type LeanAudit = LeanRun & {
  * `.lake/build`.
  */
 export async function runLeanAudit(dir: string, options: LeanRunOptions & { modules: readonly string[]; buildRoots?: readonly string[]; allPackages?: boolean }): Promise<LeanAudit> {
+  return (await runLeanAudits(dir, { ...options, requests: [options.modules] }))[0]!;
+}
+
+/** A run of the audit as audit-batch.ts reads it: `code` is 0 only when it exited 0 with all its output kept. */
+type AuditProcess = ProcessResult & AuditRun;
+
+/**
+ * Runs the audit program on each of `requests`, the modules of one file each, of the Lake project at `dir`, as
+ * runLeanAudit runs it on each alone, and gives back what each found: one run audits them all, each in an environment
+ * of its own, and when its frames aren't credited, each is audited alone (audit-batch.ts). Each audit names the
+ * command that audits its modules alone.
+ */
+export async function runLeanAudits(dir: string, options: LeanRunOptions & { requests: readonly (readonly string[])[]; buildRoots?: readonly string[]; allPackages?: boolean }): Promise<LeanAudit[]> {
   const scope = options.allPackages ? ["--all-packages"] : (options.buildRoots ?? []).flatMap(root => ["--build-root", root]);
   const lean = await pinnedLeanEnvironment(dir, options.env ?? process.env);
   if ("problem" in lean) {
-    const command = ["lake", "env", "lean", "--run", leanAuditProgram, ...scope, ...options.modules];
-    return { command: command.join(" "), exit_code: null, output: lean.problem, timed_out: false, modules: [...options.modules], constants: [], problems: [lean.problem], ok: false };
+    return options.requests.map(modules => {
+      const command = ["lake", "env", "lean", "--run", leanAuditProgram, ...scope, ...modules];
+      return { command: command.join(" "), exit_code: null, output: lean.problem, timed_out: false, modules: [...modules], constants: [], problems: [lean.problem], ok: false };
+    });
   }
   // The pinned toolchain's own lake, and its lean or the native build of the audit (helpers.ts), by absolute path, never
   // ones PATH names: `lake env` puts the workspace's own bin folders first on the PATH it runs its command with (see
   // pinnedLeanInstalled).
-  const { argv: command } = await leanHelpers(options.env ?? process.env).command("PddKitAudit", lean, leanAuditProgram, [...scope, ...options.modules]);
-  const result = await runProcess(command, { cwd: dir, timeoutMs: options.timeoutMs, signal: options.signal, env: lean.env });
-  const problem = processFailure(result, options.timeoutMs);
-  const parsed = parseLeanAudit(result.stdout, options.modules);
-  const problems = problem ? [`the audit ${problem}`, ...parsed.problems] : parsed.problems;
-  return {
-    command: command.join(" "),
-    exit_code: result.exit_code,
-    ...runOutput(result, problem ? "" : `${parsed.constants.length} constants in ${parsed.modules.join(", ")}`),
-    timed_out: result.timed_out,
-    ...parsed,
-    problems,
-    ok: !problems.length,
+  const helpers = leanHelpers(options.env ?? process.env);
+  const audit = async (args: readonly string[]): Promise<AuditProcess> => {
+    const { argv } = await helpers.command("PddKitAudit", lean, leanAuditProgram, [...scope, ...args]);
+    const result = await runProcess(argv, { cwd: dir, timeoutMs: options.timeoutMs, signal: options.signal, env: lean.env });
+    return { ...result, code: processFailure(result, options.timeoutMs) === undefined ? 0 : result.exit_code === 0 ? -1 : result.exit_code };
   };
+  const runs = await auditRequests(options.requests, audit, stdout => ({ exit_code: 0, stdout, stderr: "", timed_out: false, code: 0 }));
+  return Promise.all(options.requests.map(async (modules, at) => {
+    const { argv: command } = await helpers.command("PddKitAudit", lean, leanAuditProgram, [...scope, ...modules]);
+    const result = runs[at]!;
+    const problem = processFailure(result, options.timeoutMs);
+    const parsed = parseLeanAudit(result.stdout, modules);
+    const problems = problem ? [`the audit ${problem}`, ...parsed.problems] : parsed.problems;
+    return {
+      command: command.join(" "),
+      exit_code: result.exit_code,
+      ...runOutput(result, problem ? "" : `${parsed.constants.length} constants in ${parsed.modules.join(", ")}`),
+      timed_out: result.timed_out,
+      ...parsed,
+      problems,
+      ok: !problems.length,
+    };
+  }));
 }

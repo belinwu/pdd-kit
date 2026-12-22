@@ -1,4 +1,4 @@
-import { runLeanAudit } from "./audit.ts";
+import { runLeanAudit, type LeanAudit } from "./audit.ts";
 import { isNativeAxiom, isStandardAxiom, isUnmarked } from "./audit-rules.ts";
 
 /**
@@ -7,10 +7,11 @@ import { isNativeAxiom, isStandardAxiom, isUnmarked } from "./audit-rules.ts";
  * kernel, and lists each constant's axioms (`collectAxioms`, `sorryAx` included). Build the project first. This prints
  * what it finds and decides nothing: a `sorry`, a declared axiom, an `opaque`, an `@[extern]`, an `@[implemented_by]`
  * or a `native_decide` is a thing to read about, and the reader says what it means for the claim. With `list`, every
- * other declared constant is listed too, which shows a declaration a macro wrote that no source line spells.
+ * other declared constant is listed too, which shows a declaration a macro wrote that no source line spells. With
+ * `audit`, the audit runLeanAudits already ran on those modules (audit.ts), that one is read, and no other runs.
  */
-export async function describeAxioms(dir: string, modules: readonly string[], signal: AbortSignal, options: { allPackages?: boolean; list?: boolean } = {}): Promise<string[]> {
-  const audit = await runLeanAudit(dir, { signal, modules, allPackages: options.allPackages });
+export async function describeAxioms(dir: string, modules: readonly string[], signal: AbortSignal, options: { allPackages?: boolean; list?: boolean; audit?: LeanAudit } = {}): Promise<string[]> {
+  const audit = options.audit ?? await runLeanAudit(dir, { signal, modules, allPackages: options.allPackages });
   const lines = [`$ ${audit.command}`, `exit ${audit.exit_code ?? "none"}${audit.timed_out ? ", timed out" : ""}`];
   for (const problem of audit.problems) lines.push(`PROBLEM ${problem}`);
   if (audit.problems.length) lines.push("The audit's output can't be read whole, so what follows may be partial.");

@@ -62,17 +62,17 @@ test("auditRequests audits two requests or more in one run, and each request it 
     calls.push([...args]);
     return answer(args);
   };
-  assert.deepEqual(await auditRequests(requests, audit(args => args[0] === "--request" ? ran(batch) : alone(args))), [ran(probe), ran(empty)]);
+  assert.deepEqual(await auditRequests(requests, audit(args => args[0] === "--request" ? ran(batch) : alone(args)), ran), [ran(probe), ran(empty)]);
   assert.deepEqual(calls, [["--request", "Probe", "--request", "Empty"]], "one run for both");
   calls.length = 0;
   // The kernel rejects the second: each is audited alone, which gives its own answer, the refusal included.
   const late = [open(0), probe.trimEnd(), replayed(0), open(1), empty.trimEnd()].join("\n");
   const rejected = ran(empty, 3, "Lean's kernel rejects a project declaration");
-  assert.deepEqual(await auditRequests(requests, audit(args => args[0] === "--request" ? ran(late, 3, rejected.stderr) : args[0] === "Empty" ? rejected : alone(args))), [ran(probe), rejected]);
+  assert.deepEqual(await auditRequests(requests, audit(args => args[0] === "--request" ? ran(late, 3, rejected.stderr) : args[0] === "Empty" ? rejected : alone(args)), ran), [ran(probe), rejected]);
   assert.deepEqual(calls, [["--request", "Probe", "--request", "Empty"], ["Probe"], ["Empty"]]);
   calls.length = 0;
   // One request is audited alone, as before.
-  assert.deepEqual(await auditRequests([["Probe"]], audit(alone)), [ran(probe)]);
+  assert.deepEqual(await auditRequests([["Probe"]], audit(alone), ran), [ran(probe)]);
   assert.deepEqual(calls, [["Probe"]]);
 });
 

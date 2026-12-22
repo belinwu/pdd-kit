@@ -1220,7 +1220,7 @@ export async function lemmascriptTrust(options: LemmascriptTrustOptions): Promis
   const audits = new Map<string, RunResult>();
   for (const group of auditGroups(built, entry => entry.proof.pkg, entry => entry.proof.modules)) {
     const { pkg, lean } = group[0]!.proof;
-    const runs = await auditRequests(group.map(entry => entry.proof.modules), async args => run((await helpers.command("PddKitAudit", lean, options.auditProgram, args)).argv, pkg, lean.env));
+    const runs = await auditRequests(group.map(entry => entry.proof.modules), async args => run((await helpers.command("PddKitAudit", lean, options.auditProgram, args)).argv, pkg, lean.env), stdout => ({ code: 0, stdout, stderr: "" }));
     for (const [at, entry] of group.entries()) audits.set(entry.file, runs[at]!);
   }
   const accounts = await eachAtMost(files, options.jobs ?? 1, async file => {

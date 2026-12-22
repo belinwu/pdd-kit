@@ -53,16 +53,17 @@ export function creditedFrames(run: AuditRun, requests: readonly (readonly strin
 
 /**
  * Each request's audit, as a run of the audit on its modules alone gives it, in the requests' order. `audit(args)` runs
- * PddKitAudit.lean on `args` in the Lake package every request reads. With two requests or more, one run audits them
- * all; when its frames aren't credited, as when it failed, each request is audited alone after it, so its account is
- * the one it always had, refusal and error included.
+ * PddKitAudit.lean on `args` in the Lake package every request reads, and `credited(stdout)` is a run of it that printed
+ * `stdout` alone and exited 0. With two requests or more, one run audits them all; when its frames aren't credited, as
+ * when it failed, each request is audited alone after it, so its account is the one it always had, refusal and error
+ * included.
  */
-export async function auditRequests(requests: readonly (readonly string[])[], audit: (args: readonly string[]) => Promise<AuditRun>): Promise<AuditRun[]> {
-  const credited = requests.length >= 2 ? creditedFrames(await audit(requests.flatMap(modules => ["--request", ...modules])), requests) : requests.map(() => undefined);
-  const runs: AuditRun[] = [];
+export async function auditRequests<R extends AuditRun>(requests: readonly (readonly string[])[], audit: (args: readonly string[]) => Promise<R>, credited: (stdout: string) => R): Promise<R[]> {
+  const frames = requests.length >= 2 ? creditedFrames(await audit(requests.flatMap(modules => ["--request", ...modules])), requests) : requests.map(() => undefined);
+  const runs: R[] = [];
   for (const [request, modules] of requests.entries()) {
-    const stdout = credited[request];
-    runs.push(stdout === undefined ? await audit(modules) : { code: 0, stdout, stderr: "" });
+    const stdout = frames[request];
+    runs.push(stdout === undefined ? await audit(modules) : credited(stdout));
   }
   return runs;
 }
