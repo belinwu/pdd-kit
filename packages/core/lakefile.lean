@@ -56,6 +56,11 @@ lean_lib AttributeRules where
   srcDir := "src/backends/verus"
   roots := #[`«attribute-rules.types», `«attribute-rules.def», `«attribute-rules.spec», `«attribute-rules.proof», `«attribute-rules.test.def»]
 
+-- src/backends/lean-kit/audit-batch-rules.ts and its tests
+lean_lib AuditBatchRules where
+  srcDir := "src/backends/lean-kit"
+  roots := #[`«audit-batch-rules.types», `«audit-batch-rules.def», `«audit-batch-rules.proof», `«audit-batch-rules.test.types», `«audit-batch-rules.test.def», `«audit-batch-rules.test.proof»]
+
 -- src/backends/lean-kit/audit-rules.ts and its tests
 lean_lib AuditRules where
   srcDir := "src/backends/lean-kit"

@@ -36,6 +36,7 @@ import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 
+import { auditGroups, auditRequests } from "../lean-kit/audit-batch.ts";
 import { parseLeanAudit, type AuditedConstant } from "../lean-kit/audit-records.ts";
 import { isAllowedAxiom, isNativeAxiom, passesGate } from "../lean-kit/audit-rules.ts";
 import { legacyRoot } from "../layout.ts";
@@ -694,8 +695,9 @@ export type LemmascriptTrustOptions = {
   /** The soundness checks on the files, with how they ask lsc; by default every one (soundness.ts), as resolution runs them. */
   soundness?: (files: readonly string[], root: string, lsc: SoundnessLsc) => Promise<SoundnessProblem[]>;
   /**
-   * How many files' Lean runs go at once, 1 by default: one Lean run already keeps more than a core busy and takes
-   * 5 GiB or more, so on a 4-core, 16 GB machine more at once gain nothing and can run it out of memory.
+   * How many files' refute checks go at once, 1 by default: one Lean run already keeps more than a core busy and takes
+   * 5 GiB or more, so on a 4-core, 16 GB machine more at once gain nothing and can run it out of memory. Lean's audits
+   * of one Lake package's files run in one process, before them (audit-batch.ts).
    */
   jobs?: number;
 };
@@ -1205,11 +1207,22 @@ export async function lemmascriptTrust(options: LemmascriptTrustOptions): Promis
   const trust = matchTrusted(sites, [...sources.values()], () => true, root);
   for (const line of trust.lines) lines.push(/^(?:MISSING|STRAY) /.test(line) ? ledger.refusal(line) : line);
 
-  // Lean's own account of each file's modules, built first, one file at a time in each Lean run: a SPOT file's types
-  // declare the opaque functions its code file defines, so the two can't load into one environment. The builds come
-  // first, one package at a time; then the files' runs go side by side, at most `jobs` at once, and their lines come out
-  // in the files' order.
+  // Lean's own account of each file's modules, built first, one file at a time in each Lean environment: a SPOT file's
+  // types declare the opaque functions its code file defines, so the two can't load into one environment. The builds
+  // come first, one package at a time; then Lean's audits of each package's files, in one process for them all, each
+  // file's in an environment of its own (audit-batch.ts); then the files' refute checks go side by side, at most `jobs`
+  // at once, and their lines come out in the files' order.
   const proofs = await buildProofs(files.filter(file => extracted.has(file)), new Map([...sources].map(([file, source]) => [file, writtenText(source)])), root, run, env, show);
+  const built = files.flatMap(file => {
+    const proof = proofs.get(file);
+    return extracted.has(file) && proof !== undefined && !("problem" in proof) ? [{ file, proof }] : [];
+  });
+  const audits = new Map<string, RunResult>();
+  for (const group of auditGroups(built, entry => entry.proof.pkg, entry => entry.proof.modules)) {
+    const { pkg, lean } = group[0]!.proof;
+    const runs = await auditRequests(group.map(entry => entry.proof.modules), async args => run((await helpers.command("PddKitAudit", lean, options.auditProgram, args)).argv, pkg, lean.env));
+    for (const [at, entry] of group.entries()) audits.set(entry.file, runs[at]!);
+  }
   const accounts = await eachAtMost(files, options.jobs ?? 1, async file => {
     const account = { lines: [] as string[] };
     const failed = (line: string) => { account.lines.push(ledger.refusal(line)); };
@@ -1218,7 +1231,7 @@ export async function lemmascriptTrust(options: LemmascriptTrustOptions): Promis
     if (report === undefined || proof === undefined) return account;
     if ("problem" in proof) { failed(proof.problem); return account; }
     const { pkg, lean, modules } = proof;
-    const audit = await run((await helpers.command("PddKitAudit", lean, options.auditProgram, modules)).argv, pkg, lean.env);
+    const audit = audits.get(file)!;
     const parsed = parseLeanAudit(audit.stdout, modules);
     if (audit.code !== 0) failed(`PROBLEM    Lean's audit of ${show(file)} exited ${audit.code ?? "without starting"}: ${printedTail((audit.stderr || "").trim().split("\n").slice(-3).join(" "))}`);
     for (const problem of parsed.problems) failed(`PROBLEM    Lean's audit of ${show(file)}: ${problem}`);

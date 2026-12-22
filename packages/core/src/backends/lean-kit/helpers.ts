@@ -54,12 +54,12 @@ export const leanHelperPin = {
   toolchain: leanToolchainPin.toolchain,
   sources: {
     lakefile: "11d4a7951542ff521e499e247322c96eec892f288aef078a257944497aa25f89",
-    PddKitAudit: "873e605f041e1219fd47d92454c2a7f527d1d8c9884183652bc9e613ca8850c8",
+    PddKitAudit: "e22de47fa3ed7f818ed15b34920c3822f2c60af0110ee1aa9fb6d21919cd0e59",
     PddKitCommands: "e8c4405ce391a2e7e1510e011142eeec7643eb14a364b0a0738bb1bd64a59fe4",
   },
   binaries: {
     "linux-x64": {
-      PddKitAudit: "4a0e10263ffcdb08a9576009a0c8a35662d42b5651fc87d0f73d4351f4d1bea9",
+      PddKitAudit: "504967b8b28194d915b90aa35b1f0481d92afbcff1a8bf265b980460edf22879",
       PddKitCommands: "79fd4ef61c152cda33bbfba3148a7bd70e9735a9301185ed8ca517feb70980a0",
     },
   } as Readonly<Partial<Record<string, Readonly<Record<LeanHelperName, string>>>>>,

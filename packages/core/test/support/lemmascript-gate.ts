@@ -201,11 +201,18 @@ export function fakeRun(answers: { extract: Record<string, object>; audit: Recor
     }
     // The pinned toolchain's own lake, by its absolute path: never a lake PATH names.
     if (tool === pinnedLake()) {
-      const modules = argv.slice(5);
-      const stem = modules[0]!.replace(/^«|\.\w+»$/g, "");
-      const constants = answers.audit[stem] ?? [];
-      const counted = constants.filter(line => !Object.hasOwn(JSON.parse(line) as object, "states")).length;
-      return { code: 0, stdout: [...modules.map(module => JSON.stringify({ module })), ...constants, JSON.stringify({ constants: counted })].join("\n"), stderr: "" };
+      const audit = (modules: string[]) => {
+        const stem = modules[0]!.replace(/^«|\.\w+»$/g, "");
+        const constants = answers.audit[stem] ?? [];
+        const counted = constants.filter(line => !Object.hasOwn(JSON.parse(line) as object, "states")).length;
+        return [...modules.map(module => JSON.stringify({ module })), ...constants, JSON.stringify({ constants: counted })];
+      };
+      const args = argv.slice(5);
+      if (args[0] !== "--request") return { code: 0, stdout: audit(args).join("\n"), stderr: "" };
+      // One run for several requests, each framed (PddKitAudit.lean's auditBatch).
+      const requests = args.join("\0").split("--request").slice(1).map(part => part.split("\0").filter(Boolean));
+      const framed = requests.flatMap((modules, request) => [JSON.stringify({ modules, request, shared: true }), ...audit(modules), JSON.stringify({ replayed: request })]);
+      return { code: 0, stdout: [...framed, JSON.stringify({ requests: requests.length })].join("\n") + "\n", stderr: "" };
     }
     // git by the absolute path the gate finds on PATH, as it runs it: never by its name alone.
     if (isAbsolute(tool ?? "") && /^git(\.exe)?$/i.test(basename(tool ?? ""))) return { code: 0, stdout: (answers.files ?? []).join("\0"), stderr: "" };

@@ -42,7 +42,7 @@ function shapeOf(value: unknown): string {
 }
 
 /** A parsed value's own keys, the shape of each value and the text of each string value, as the audit rules read an object; nothing for any other value. */
-function fieldsOf(value: unknown): { keys: string[]; shapes: string[]; texts: string[] } {
+export function fieldsOf(value: unknown): { keys: string[]; shapes: string[]; texts: string[] } {
   if (!value || typeof value !== "object" || Array.isArray(value)) return { keys: [], shapes: [], texts: [] };
   const record = value as Record<string, unknown>;
   const keys = Object.keys(record);

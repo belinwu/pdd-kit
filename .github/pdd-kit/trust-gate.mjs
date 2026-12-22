@@ -271,7 +271,197 @@ function parseLeanAudit(stdout, requested) {
     }
     return { modules, constants, problems, states };
 }
-return { isAuditedConstant, parseLeanAudit };
+return { fieldsOf, isAuditedConstant, parseLeanAudit };
+})();
+
+// backends/lean-kit/audit-batch-rules.ts
+const module_backends_lean_kit_audit_batch_rules = (() => {
+/**
+ * The rules pdd-kit runs Lean's audit of several files in one process by (audit-batch.ts), and credits each file's
+ * audit from that one run by, as functions of plain values. One run of PddKitAudit.lean with `--request <modules>...`
+ * prints, for each request in turn, a line opening its frame (`{"modules":[...],"request":i,"shared":b}`), the lines an
+ * audit of those modules alone prints, then `{"replayed":i}` once Lean's kernel has checked that request's constants
+ * again; and `{"requests":n}` once every request is done. The frames are credited only when the whole run went through;
+ * otherwise each request is audited alone, in a run of its own, as it would be without the batch.
+ */
+/** Whether the audits of two files may run in one process: their Lake package's folders, and how many modules each audits. */
+function sharesProcess(pkg, otherPkg, modules, otherModules) {
+    // Two files' audits share a process only when they read the same Lake package, whose search path and build folder the process runs with, and each audits some module
+    //@ ensures \result <==> (pkg !== "" && pkg === otherPkg && modules > 0 && otherModules > 0)
+    return pkg !== "" && pkg === otherPkg && modules > 0 && otherModules > 0;
+}
+/**
+ * What one line of a batch run's output is, from its object's own keys and the JSON shape of each value (`integer`,
+ * `strings` for an array of strings only, `boolean`, ...), in the order the line holds them: `open` a frame, `close` it
+ * after the kernel's check, `end` the run, or a `body` line of the frame, which the audit reader reads.
+ */
+function batchLineKind(keys, shapes) {
+    //@ requires keys.length === shapes.length
+    //@ ensures \result === "open" <==> (keys.length === 3 && keys[0] === "modules" && shapes[0] === "strings" && keys[1] === "request" && shapes[1] === "integer" && keys[2] === "shared" && shapes[2] === "boolean")
+    //@ ensures \result === "close" <==> (keys.length === 1 && keys[0] === "replayed" && shapes[0] === "integer")
+    //@ ensures \result === "end" <==> (keys.length === 1 && keys[0] === "requests" && shapes[0] === "integer")
+    // A batch line is a frame's opening, its closing, the run's end, each only in exactly its shape, or a line of the audit in the frame
+    //@ ensures \result === "open" || \result === "close" || \result === "end" || \result === "body"
+    if (keys.length === 3 && keys[0] === "modules" && shapes[0] === "strings" && keys[1] === "request" && shapes[1] === "integer" && keys[2] === "shared" && shapes[2] === "boolean")
+        return "open";
+    if (keys.length === 1 && keys[0] === "replayed" && shapes[0] === "integer")
+        return "close";
+    if (keys.length === 1 && keys[0] === "requests" && shapes[0] === "integer")
+        return "end";
+    return "body";
+}
+/**
+ * Where the frame of request `request` stands after one more line of the run's output, read in order: `waiting` for its
+ * opening, `open` (reading its audit's lines), `closed` once the kernel checked it, or `broken` for good. `kind` is the
+ * line's kind (batchLineKind), `index` the request an `open` or `close` line names, and `sameModules` whether an `open`
+ * line names exactly the request's modules, in its order.
+ */
+function frameStep(state, kind, index, request, sameModules) {
+    //@ ensures \result === "waiting" || \result === "open" || \result === "closed" || \result === "broken"
+    // A broken frame never mends
+    //@ ensures state === "broken" ==> \result === "broken"
+    // A frame opens only on a line naming its request with exactly its modules
+    //@ ensures \result === "open" <==> ((state === "waiting" && kind === "open" && index === request && sameModules) || (state === "open" && kind === "body"))
+    // A frame closes only on its own replay line, straight after its audit's lines, and stays closed
+    //@ ensures \result === "closed" <==> ((state === "open" && kind === "close" && index === request) || (state === "closed" && !((kind === "open" || kind === "close") && index === request)))
+    // A frame waits for its opening while no line names its request
+    //@ ensures \result === "waiting" <==> (state === "waiting" && !((kind === "open" || kind === "close") && index === request))
+    if (state === "waiting") {
+        if (kind === "open" && index === request)
+            return sameModules ? "open" : "broken";
+        if (kind === "close" && index === request)
+            return "broken";
+        return "waiting";
+    }
+    if (state === "open") {
+        if (kind === "body")
+            return "open";
+        if (kind === "close" && index === request)
+            return "closed";
+        return "broken";
+    }
+    if (state === "closed") {
+        if ((kind === "open" || kind === "close") && index === request)
+            return "broken";
+        return "closed";
+    }
+    return "broken";
+}
+/**
+ * The requests the run says it finished after one more line: -1 until its `end` line, which names the count; -2 for good
+ * once a line follows that `end`, or a count below 0 is named.
+ */
+function endStep(ended, kind, count) {
+    // The run's end counts only as its last line, once
+    //@ ensures \result >= 0 <==> (ended === -1 && kind === "end" && count >= 0)
+    //@ ensures \result >= 0 ==> \result === count
+    //@ ensures \result === -1 <==> (ended === -1 && kind !== "end")
+    //@ ensures \result === -2 <==> (ended <= -2 || ended >= 0 || (ended === -1 && kind === "end" && count < 0))
+    if (ended === -1 && kind === "end")
+        return count >= 0 ? count : -2;
+    if (ended === -1)
+        return -1;
+    return -2;
+}
+/**
+ * Whether a batch run's frames are credited as its requests' audits, all of them or none: the run's exit code (-1 when
+ * it had none), whether its standard error is empty, how many requests it was given, how many of their frames are
+ * closed after the last line (frameStep), how many of them the audit reader read whole, with no problem, closing count
+ * included, and the requests the run says it finished (endStep).
+ */
+function batchCredited(exit, quiet, requests, closed, clean, ended) {
+    // A batch's frames stand for its files' audits only when the run exited 0 with nothing on standard error after ending every request it was given, and every frame was opened, read whole with its closing count, and closed by the kernel's check
+    //@ ensures \result <==> (exit === 0 && quiet && requests >= 2 && closed === requests && clean === requests && ended === requests)
+    return exit === 0 && quiet && requests >= 2 && closed === requests && clean === requests && ended === requests;
+}
+return { sharesProcess, batchLineKind, frameStep, endStep, batchCredited };
+})();
+
+// backends/lean-kit/audit-batch.ts
+const module_backends_lean_kit_audit_batch = (() => {
+/**
+ * Lean's audit of several files' modules in one process, where each file's audit reads exactly what an audit of its
+ * modules alone would read, and is credited as one only when the whole run went through. Lean's audit imports Lean's
+ * toolchain twice for each file it audits: once with the project, and once alone, as the clean base its kernel checks
+ * the project's constants again on. One run of PddKitAudit.lean with `--request <modules>...` per file imports the
+ * imports its files' first modules start with once for all of them, and the toolchain base once for each distinct list
+ * of toolchain modules; each file still gets an environment of its own, made only when it is the environment its own
+ * import would make (PddKitAudit.lean's `importedAlone`), and its own kernel check.
+ *
+ * It imports only Node's own modules and pdd-kit modules that do, since the committed trust gate carries it.
+ */
+const { fieldsOf, parseLeanAudit } = module_backends_lean_kit_audit_records;
+const { batchCredited, batchLineKind, endStep, frameStep, sharesProcess } = module_backends_lean_kit_audit_batch_rules;
+/**
+ * The lines each request's frame of a batch run holds, as the run of the audit on that request's modules alone would
+ * print them, when audit-batch-rules.ts credits the run's frames; undefined for each request otherwise.
+ */
+function creditedFrames(run, requests) {
+    const lines = run.stdout.split("\n");
+    if (lines.at(-1) === "")
+        lines.pop();
+    const states = requests.map(() => "waiting");
+    const bodies = requests.map(() => []);
+    let ended = -1;
+    for (const line of lines) {
+        let value;
+        try {
+            value = JSON.parse(line);
+        }
+        catch {
+            value = undefined;
+        }
+        const { keys, shapes } = fieldsOf(value);
+        const kind = batchLineKind(keys, shapes);
+        const record = value;
+        const index = kind === "open" ? record.request : kind === "close" ? record.replayed : -1;
+        ended = endStep(ended, kind, kind === "end" ? record.requests : 0);
+        for (const [request, modules] of requests.entries()) {
+            const named = kind === "open" ? record.modules : [];
+            const sameModules = named.length === modules.length && named.every((module, at) => module === modules[at]);
+            const before = states[request];
+            states[request] = frameStep(before, kind, index, request, sameModules);
+            if (before === "open" && states[request] === "open")
+                bodies[request].push(line);
+        }
+    }
+    const texts = bodies.map(lines => lines.map(line => `${line}\n`).join(""));
+    const closed = states.filter(state => state === "closed").length;
+    const clean = requests.filter((modules, request) => states[request] === "closed" && !parseLeanAudit(texts[request], modules).problems.length).length;
+    return batchCredited(run.code ?? -1, run.stderr === "", requests.length, closed, clean, ended) ? texts : requests.map(() => undefined);
+}
+/**
+ * Each request's audit, as a run of the audit on its modules alone gives it, in the requests' order. `audit(args)` runs
+ * PddKitAudit.lean on `args` in the Lake package every request reads. With two requests or more, one run audits them
+ * all; when its frames aren't credited, as when it failed, each request is audited alone after it, so its account is
+ * the one it always had, refusal and error included.
+ */
+async function auditRequests(requests, audit) {
+    const credited = requests.length >= 2 ? creditedFrames(await audit(requests.flatMap(modules => ["--request", ...modules])), requests) : requests.map(() => undefined);
+    const runs = [];
+    for (const [request, modules] of requests.entries()) {
+        const stdout = credited[request];
+        runs.push(stdout === undefined ? await audit(modules) : { code: 0, stdout, stderr: "" });
+    }
+    return runs;
+}
+/**
+ * The files whose audits run in one process, in groups, each in its files' order: the files `sharesProcess` lets
+ * share one with the group's first, in the order `files` gives them. `pkg` is a file's Lake package and `modules` the
+ * modules its audit reads.
+ */
+function auditGroups(files, pkg, modules) {
+    const groups = [];
+    for (const file of files) {
+        const group = groups.find(members => sharesProcess(pkg(members[0]), pkg(file), modules(members[0]).length, modules(file).length));
+        if (group === undefined)
+            groups.push([file]);
+        else
+            group.push(file);
+    }
+    return groups;
+}
+return { creditedFrames, auditRequests, auditGroups };
 })();
 
 // shell-words.ts
@@ -5042,12 +5232,12 @@ const leanHelperPin = {
     toolchain: leanToolchainPin.toolchain,
     sources: {
         lakefile: "11d4a7951542ff521e499e247322c96eec892f288aef078a257944497aa25f89",
-        PddKitAudit: "873e605f041e1219fd47d92454c2a7f527d1d8c9884183652bc9e613ca8850c8",
+        PddKitAudit: "e22de47fa3ed7f818ed15b34920c3822f2c60af0110ee1aa9fb6d21919cd0e59",
         PddKitCommands: "e8c4405ce391a2e7e1510e011142eeec7643eb14a364b0a0738bb1bd64a59fe4",
     },
     binaries: {
         "linux-x64": {
-            PddKitAudit: "4a0e10263ffcdb08a9576009a0c8a35662d42b5651fc87d0f73d4351f4d1bea9",
+            PddKitAudit: "504967b8b28194d915b90aa35b1f0481d92afbcff1a8bf265b980460edf22879",
             PddKitCommands: "79fd4ef61c152cda33bbfba3148a7bd70e9735a9301185ed8ca517feb70980a0",
         },
     },
@@ -11737,6 +11927,7 @@ const module_backends_lemmascript_trust = (() => {
  *
  * It imports only Node's own modules and pdd-kit modules that do, since the committed trust gate carries it.
  */
+const { auditGroups, auditRequests } = module_backends_lean_kit_audit_batch;
 const { parseLeanAudit } = module_backends_lean_kit_audit_records;
 const { isAllowedAxiom, isNativeAxiom, passesGate } = module_backends_lean_kit_audit_rules;
 const { legacyRoot } = module_backends_layout;
@@ -12988,11 +13179,23 @@ async function lemmascriptTrust(options) {
     const trust = matchTrusted(sites, [...sources.values()], () => true, root);
     for (const line of trust.lines)
         lines.push(/^(?:MISSING|STRAY) /.test(line) ? ledger.refusal(line) : line);
-    // Lean's own account of each file's modules, built first, one file at a time in each Lean run: a SPOT file's types
-    // declare the opaque functions its code file defines, so the two can't load into one environment. The builds come
-    // first, one package at a time; then the files' runs go side by side, at most `jobs` at once, and their lines come out
-    // in the files' order.
+    // Lean's own account of each file's modules, built first, one file at a time in each Lean environment: a SPOT file's
+    // types declare the opaque functions its code file defines, so the two can't load into one environment. The builds
+    // come first, one package at a time; then Lean's audits of each package's files, in one process for them all, each
+    // file's in an environment of its own (audit-batch.ts); then the files' refute checks go side by side, at most `jobs`
+    // at once, and their lines come out in the files' order.
     const proofs = await buildProofs(files.filter(file => extracted.has(file)), new Map([...sources].map(([file, source]) => [file, writtenText(source)])), root, run, env, show);
+    const built = files.flatMap(file => {
+        const proof = proofs.get(file);
+        return extracted.has(file) && proof !== undefined && !("problem" in proof) ? [{ file, proof }] : [];
+    });
+    const audits = new Map();
+    for (const group of auditGroups(built, entry => entry.proof.pkg, entry => entry.proof.modules)) {
+        const { pkg, lean } = group[0].proof;
+        const runs = await auditRequests(group.map(entry => entry.proof.modules), async (args) => run((await helpers.command("PddKitAudit", lean, options.auditProgram, args)).argv, pkg, lean.env));
+        for (const [at, entry] of group.entries())
+            audits.set(entry.file, runs[at]);
+    }
     const accounts = await eachAtMost(files, options.jobs ?? 1, async (file) => {
         const account = { lines: [] };
         const failed = (line) => { account.lines.push(ledger.refusal(line)); };
@@ -13005,7 +13208,7 @@ async function lemmascriptTrust(options) {
             return account;
         }
         const { pkg, lean, modules } = proof;
-        const audit = await run((await helpers.command("PddKitAudit", lean, options.auditProgram, modules)).argv, pkg, lean.env);
+        const audit = audits.get(file);
         const parsed = parseLeanAudit(audit.stdout, modules);
         if (audit.code !== 0)
             failed(`PROBLEM    Lean's audit of ${show(file)} exited ${audit.code ?? "without starting"}: ${printedTail((audit.stderr || "").trim().split("\n").slice(-3).join(" "))}`);

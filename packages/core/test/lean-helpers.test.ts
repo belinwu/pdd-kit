@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 
 import { leanAuditProgram } from "../src/backends/lean-kit/audit.ts";
+import { auditRequests } from "../src/backends/lean-kit/audit-batch.ts";
 import { elanLeanInstalled } from "../src/backends/lean-kit/elan.ts";
 import { installLeanHelpers, leanHelperTool, removeOtherLeanHelperBuilds } from "../src/backends/lean-kit/helper-build.ts";
 import { markLine } from "../src/backends/tool-mark.ts";
@@ -133,7 +134,7 @@ test("without a native build of its source, each program runs through Lean's int
   assert.equal(other.note, `PddKitAudit ran through Lean's interpreter: ${stale} isn't the source pdd-kit's native build of it is made from`);
 });
 
-test("the native audit and command reader print and exit exactly as lean --run of their sources does, for every answer and refusal", { skip: skipReal, timeout: 15 * 60_000 }, async () => {
+test("the native audit and command reader print and exit exactly as lean --run of their sources does, for every answer and refusal", { skip: skipReal, timeout: 30 * 60_000 }, async () => {
   if (realLean === undefined || "problem" in realLean) return;
   const tools = temporary("pdd-kit-lean-helper-tools-");
   const env = { ...realLean.env, PDD_KIT_TOOLS_HOME: tools, ATOMIC_OFFLINE: "", PI_OFFLINE: "" };
@@ -150,7 +151,7 @@ test("the native audit and command reader print and exit exactly as lean --run o
 
   const project = temporary("pdd-kit-lean-helper-project-");
   await writeFile(join(project, "lean-toolchain"), "leanprover/lean4:v4.34.0\n");
-  await writeFile(join(project, "lakefile.toml"), 'name = "fixture"\ndefaultTargets = ["Fixture"]\n\n[[lean_lib]]\nname = "Fixture"\nroots = ["Probe", "Unchecked"]\n');
+  await writeFile(join(project, "lakefile.toml"), 'name = "fixture"\ndefaultTargets = ["Fixture"]\n\n[[lean_lib]]\nname = "Fixture"\nroots = ["Probe", "Unchecked", "Other", "OrderA", "OrderB", "Bare"]\n');
   await writeFile(join(project, "Probe.lean"), [
     "def Probe.f (x : Nat) : Nat := x + 1",
     "def Probe.f.spec_triple : Prop := ∀ x, Probe.f x = x + 1",
@@ -172,6 +173,12 @@ test("the native audit and command reader print and exit exactly as lean --run o
     "run_meta addDecl (.thmDecl { name := `Unchecked.bad, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro })",
     "",
   ].join("\n"));
+  // Modules for Lean's audit of several files in one run: two that import the same modules in other orders, and one
+  // that imports nothing, not even Init, so it starts with no import any other does.
+  await writeFile(join(project, "Other.lean"), "def Other.g : Nat := 1\n");
+  await writeFile(join(project, "OrderA.lean"), "import Probe\nimport Other\ndef OrderA.a : Nat := Probe.f Other.g\n");
+  await writeFile(join(project, "OrderB.lean"), "import Other\nimport Probe\ndef OrderB.b : Nat := Other.g\n");
+  await writeFile(join(project, "Bare.lean"), "prelude\ndef Bare.x : Sort 2 := Sort 1\n");
   const signal = AbortSignal.timeout(10 * 60_000);
   const built = await runProcess([realLean.lake, "build"], { cwd: project, env, signal });
   assert.equal(processFailure(built), undefined, `${built.stdout}${built.stderr}`);
@@ -209,6 +216,40 @@ test("the native audit and command reader print and exit exactly as lean --run o
     const shown = `${name} ${args.join(" ")}`;
     assert.deepEqual({ code: fast!.exit_code, stdout: fast!.stdout, stderr: fast!.stderr }, { code: slow!.exit_code, stdout: slow!.stdout, stderr: slow!.stderr }, shown);
     assert.match(`${slow!.stdout}${slow!.stderr}`, expect, shown);
+  }
+
+  // Several requests in one run: natively and through the interpreter alike, and each request's audit, as auditRequests
+  // takes it from that run or from its own run alone, exactly what its own run alone gives.
+  const batches: [scope: string[], requests: string[][], expect: RegExp][] = [
+    [[], [["Probe"], ["OrderA"]], /"shared":true/],
+    // Two files whose modules import the same modules in other orders, then swapped.
+    [[], [["OrderA"], ["OrderB"]], /"request":1,"shared":true/],
+    [[], [["OrderB"], ["OrderA"]], /"request":1,"shared":true/],
+    // A module that starts with no import the other does: each imported on its own.
+    [[], [["Bare"], ["Probe"]], /"request":1,"shared":false/],
+    // The kernel rejects the second request after the first's frame closed, or the first before the second's opens.
+    [[], [["Probe"], ["Unchecked"]], /"replayed":0\}\n.*"request":1/s],
+    [[], [["Unchecked"], ["Probe"]], /^(?![\s\S]*"request":1)/],
+    [[], [["Probe"], ["Nope"]], /^$/],
+    [["--all-packages"], [["OrderA"], ["Probe", "Other"]], /"requests":2/],
+    [["--build-root", ".lake/build"], [["OrderB"], ["Other"]], /"requests":2/],
+    [[], [["Probe"]], /"requests":1/],
+  ];
+  for (const [scope, requests, expect] of batches) {
+    const args = [...scope, ...requests.flatMap(modules => ["--request", ...modules])];
+    const helpers = leanHelpers(env);
+    const native = await helpers.command("PddKitAudit", realLean, leanAuditProgram, args);
+    const interpreted: string[] = [realLean.lake, "env", realLean.lean, "--run", leanAuditProgram, ...args];
+    const [fast, slow] = await Promise.all([native.argv, interpreted].map(argv => runProcess(argv, { cwd: project, env, signal })));
+    const shown = args.join(" ");
+    assert.deepEqual({ code: fast!.exit_code, stdout: fast!.stdout, stderr: fast!.stderr }, { code: slow!.exit_code, stdout: slow!.stdout, stderr: slow!.stderr }, shown);
+    assert.match(slow!.stdout, expect, shown);
+    const audit = async (argv: readonly string[]) => {
+      const result = await runProcess((await helpers.command("PddKitAudit", realLean, leanAuditProgram, [...scope, ...argv])).argv, { cwd: project, env, signal });
+      return { code: result.exit_code, stdout: result.stdout, stderr: result.stderr };
+    };
+    const alone = await Promise.all(requests.map(modules => audit(modules)));
+    assert.deepEqual(await auditRequests(requests, audit), alone, shown);
   }
 
   // One byte of the installed build changed: it is no longer the program pdd-kit built, and the audit runs interpreted.

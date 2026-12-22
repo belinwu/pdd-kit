@@ -16,6 +16,14 @@ A compiled .olean is whatever wrote it, so loading one proves nothing: a declara
 was never kernel-checked. So, as lean4checker does, every printed constant and every constant outside Lean's own
 toolchain it reaches is then replayed through Lean's kernel with its default options, on top of the toolchain's own
 modules alone. If the kernel rejects any of them, the audit says why on standard error and exits 3.
+
+With `--request <modules...>` for each of several requests, one run audits each request's modules as a run on them
+alone would, in an environment of their own, and frames what it prints: a line naming the request and its modules,
+the lines that run would print, then `{"replayed":<request>}` once the kernel accepts its constants, and after the
+last request `{"requests":<count>}`. The imports the requests' first modules start with are imported once for all of
+them, and a request's environment made from them is used only when it is the one its own import makes; the
+toolchain's modules are imported once for each list of them the requests reach. It stops at the first request the
+kernel rejects, exiting 3, so a reader credits the frames only after the run exits 0 with its last line.
 -/
 import Lean
 open Lean Meta
@@ -24,12 +32,16 @@ instance : MonadEnv (StateM Environment) where
   getEnv := get
   modifyEnv := modify
 
+/-- Lean's toolchain modules `toolchain` alone, imported afresh, as the kernel's base for checking a project again. -/
+def toolchainBase (toolchain : Array Name) : IO Kernel.Environment :=
+  return (← importModules (toolchain.map fun module => { module := module }) {}).toKernelEnv
+
 /--
-Replays `names`, and every constant they reach that isn't in the `toolchain` modules, through Lean's kernel with its
-default options on top of those modules alone. Returns why the kernel rejects one, or none when it accepts them all.
+Replays `names`, and every constant they reach that isn't in `base`, Lean's toolchain modules alone
+(`toolchainBase`), through Lean's kernel with its default options on top of those modules. Returns why the kernel
+rejects one, or none when it accepts them all.
 -/
-def kernelRecheck (env : Environment) (toolchain : Array Name) (names : Array Name) : IO (Option String) := do
-  let base := (← importModules (toolchain.map fun module => { module := module }) {}).toKernelEnv
+def kernelRecheck (env : Environment) (base : Kernel.Environment) (names : Array Name) : IO (Option String) := do
   let mut pending := names
   let mut seen : NameSet := {}
   let mut constants : Std.HashMap Name ConstantInfo := {}
@@ -95,25 +107,35 @@ def statedTriple (env : Environment) (project : NameSet) (name : Name) (info : C
     | _ => none
   | _, _ => none
 
-/-- The `--build-root` directories, whether `--all-packages` was given, then the modules, from the arguments. -/
-def parseArgs : List String → Array String → Bool → Array String → Option (Array String × Bool × Array String)
-  | [], roots, all, modules => some (roots, all, modules)
-  | "--build-root" :: dir :: rest, roots, all, modules => parseArgs rest (roots.push dir) all modules
-  | "--build-root" :: [], _, _, _ => none
-  | "--all-packages" :: rest, roots, _, modules => parseArgs rest roots true modules
-  | module :: rest, roots, all, modules => parseArgs rest roots all (modules.push module)
+/-- What the arguments ask for: the `--build-root` directories, whether `--all-packages` was given, and the modules of each request. -/
+structure Args where
+  roots : Array String := #[]
+  allPackages : Bool := false
+  /-- One request, the modules the arguments name, or one for each `--request` and the modules after it. -/
+  requests : Array (Array String) := #[]
+  batch : Bool := false
 
-def main (args : List String) : IO UInt32 := do
-  let usage := "usage: lake env lean --run PddKitAudit.lean [--build-root <dir>... | --all-packages] <modules...>"
-  let some (rootArgs, allPackages, moduleArgs) := parseArgs args #[] false #[]
-    | IO.eprintln usage; return 2
-  if moduleArgs.isEmpty || (allPackages && !rootArgs.isEmpty) then
-    IO.eprintln usage
-    return 2
-  initSearchPath (← findSysroot)
-  let env ← importModules (moduleArgs.map fun module => { module := module.toName }) {}
+/-- The arguments read, or none when they don't read. -/
+def parseArgs : List String → Args → Option Args
+  | [], args => some args
+  | "--build-root" :: dir :: rest, args => parseArgs rest { args with roots := args.roots.push dir }
+  | "--build-root" :: [], _ => none
+  | "--all-packages" :: rest, args => parseArgs rest { args with allPackages := true }
+  | "--request" :: rest, args =>
+    if !args.batch && !args.requests.isEmpty then none
+    else parseArgs rest { args with batch := true, requests := args.requests.push #[] }
+  | module :: rest, args =>
+    if args.batch then parseArgs rest { args with requests := args.requests.modify (args.requests.size - 1) (·.push module) }
+    else parseArgs rest { args with requests := if args.requests.isEmpty then #[#[module]] else args.requests.modify 0 (·.push module) }
+
+/--
+Prints what the audit reads in `env`, the modules `imports` load: a line for each project module and each project
+constant, a `states` line after each theorem that states its triple, and the closing count. Returns the project's
+constants and the toolchain's modules, in the order `env` loads them, for the kernel to check again.
+-/
+def printAudit (env : Environment) (roots : Array String) (allPackages : Bool) : IO (Array Name × Array Name) := do
   let defaultRoot := (← IO.currentDir) / ".lake" / "build"
-  let rootDirs := if rootArgs.isEmpty then #[defaultRoot] else rootArgs.map System.FilePath.mk
+  let rootDirs := if roots.isEmpty then #[defaultRoot] else roots.map System.FilePath.mk
   let separator := System.FilePath.pathSeparator.toString
   let buildRoots ← rootDirs.mapM fun dir => return (← IO.FS.realPath dir).normalize.toString ++ separator
   let toolchain := (← IO.FS.realPath ((← findSysroot) / "lib" / "lean")).normalize.toString ++ separator
@@ -161,7 +183,118 @@ def main (args : List String) : IO UInt32 := do
       IO.println (Json.compress (Json.mkObj [("states", Json.mkObj [("theorem", toJson name), ("def", toJson triple)])]))
     printed := printed + 1
   IO.println (Json.compress (Json.mkObj [("constants", toJson printed)]))
-  match ← kernelRecheck env toolchainModules (owned.map (·.1)) with
+  return (owned.map (·.1), toolchainModules)
+
+/-- The imports the .olean of `module` names, as the import reads them to load what it needs. -/
+def headerImports (module : Name) : IO (Array Import) := do
+  let (data, _) ← readModuleData (← findOLean module)
+  return data.imports
+
+/-- The longest run of imports both `first` and `second` start with, flags and all. -/
+def commonStart (first second : Array Import) : Array Import := Id.run do
+  let mut common := #[]
+  for index in [0:min first.size second.size] do
+    if first[index]! == second[index]! then common := common.push first[index]! else break
+  return common
+
+/--
+The modules `importModules imports {}` loads, in its order, each with the import that first reaches it: Lean's
+`importModulesCore` at its default level (`private`) visits each import in turn, the imports of a module it hasn't
+loaded yet before that module, and loads each module once. `dataOf` gives each module's data; none when an import
+reaches a module it doesn't hold.
+-/
+partial def isolatedOrder (dataOf : Std.HashMap Name ModuleData) (imports : Array Import) : Option (Array Import) :=
+  (visit imports ({}, #[])).map (·.2)
+where
+  visit (imports : Array Import) : NameSet × Array Import → Option (NameSet × Array Import)
+    | (seen, order) => do
+      let mut seen := seen
+      let mut order := order
+      for i in imports do
+        if seen.contains i.module then continue
+        seen := seen.insert i.module
+        let data ← dataOf[i.module]?
+        (seen, order) ← visit data.imports (seen, order)
+        order := order.push i
+      return (seen, order)
+
+/--
+Whether `env`, which the import of `imports` went on to make from a state another import left, is the environment
+`importModules imports {}` makes from nothing: the same modules, in the same order, each reached by the same import
+and loaded at the level that one loads it at (everything, with its IR, as `private` loads every module).
+-/
+def importedAlone (env : Environment) (imports : Array Import) : Bool := Id.run do
+  let mut dataOf : Std.HashMap Name ModuleData := {}
+  for h : index in [0:env.header.moduleNames.size] do
+    dataOf := dataOf.insert env.header.moduleNames[index] env.header.moduleData[index]!
+  let some expected := isolatedOrder dataOf imports | return false
+  let modules := env.header.modules
+  if env.header.imports != imports || expected.size != modules.size || env.header.moduleNames.size != modules.size then return false
+  for h : index in [0:modules.size] do
+    let loaded := modules[index]
+    let wanted := expected[index]!
+    unless loaded.module == wanted.module && env.header.moduleNames[index]! == wanted.module && loaded.isMeta == wanted.isMeta
+        && loaded.importAll && !loaded.isExported && loaded.irPhases == .all && loaded.hasData do
+      return false
+  return true
+
+/--
+Audits each request's modules in turn, each framed by its own lines. The imports every request's first module starts
+with are imported once; a request's environment made on top of them is used only when it is the one an import of its
+modules alone makes (`importedAlone`), and its modules are imported on their own otherwise. Lean's toolchain modules,
+the kernel's base, are imported once for each distinct list of them. Stops at the first request the kernel rejects,
+exiting 3.
+-/
+def auditBatch (args : Args) : IO UInt32 := do
+  let requests := args.requests.map (·.map String.toName)
+  for request in requests do
+    for module in request do
+      if module matches .anonymous then
+        throw <| IO.userError "import failed, trying to import module with anonymous name"
+  let starts ← requests.mapM fun request => headerImports request[0]!
+  let common := starts.foldl (init := starts[0]!) commonStart
+  let shared ← if common.isEmpty then pure none else
+    some <$> withImporting (Prod.snd <$> (importModulesCore common).run)
+  let mut bases : Array (Array Name × Kernel.Environment) := #[]
+  for h : index in [0:requests.size] do
+    let imports := requests[index].map fun module => { module := module }
+    let branched ← match shared with
+      | none => pure none
+      | some state => do
+        let env ← withImporting do
+          let (_, s) ← (importModulesCore imports).run state
+          finalizeImport s imports {} 0 (leakEnv := false) (loadExts := false)
+        pure (if importedAlone env imports then some env else none)
+    let env ← match branched with
+      | some env => pure env
+      | none => importModules imports {}
+    IO.println (Json.compress (Json.mkObj [("request", toJson index), ("modules", toJson requests[index]), ("shared", toJson branched.isSome)]))
+    let (owned, toolchainModules) ← printAudit env args.roots args.allPackages
+    let base ← match bases.find? (·.1 == toolchainModules) with
+      | some (_, base) => pure base
+      | none => do
+        let base ← toolchainBase toolchainModules
+        bases := bases.push (toolchainModules, base)
+        pure base
+    if let some problem ← kernelRecheck env base owned then
+      IO.eprintln problem
+      return 3
+    IO.println (Json.compress (Json.mkObj [("replayed", toJson index)]))
+  IO.println (Json.compress (Json.mkObj [("requests", toJson requests.size)]))
+  return 0
+
+def main (args : List String) : IO UInt32 := do
+  let usage := "usage: lake env lean --run PddKitAudit.lean [--build-root <dir>... | --all-packages] (<modules...> | --request <modules...>...)"
+  let some parsed := parseArgs args {}
+    | IO.eprintln usage; return 2
+  if parsed.requests.isEmpty || parsed.requests.any (·.isEmpty) || (parsed.allPackages && !parsed.roots.isEmpty) then
+    IO.eprintln usage
+    return 2
+  initSearchPath (← findSysroot)
+  if parsed.batch then return ← auditBatch parsed
+  let env ← importModules (parsed.requests[0]!.map fun module => { module := module.toName }) {}
+  let (owned, toolchainModules) ← printAudit env parsed.roots parsed.allPackages
+  match ← kernelRecheck env (← toolchainBase toolchainModules) owned with
   | none => return 0
   | some problem =>
     IO.eprintln problem
