@@ -15632,7 +15632,10 @@ function inRealFolder(root, file) {
     const inside = relative(real(root), real(dirname(file)));
     return leavesFolder(inside) ? file : join(root, inside, basename(file));
 }
-/** The trust account of `files`, as lines ending with the verdict, and whether it holds. */
+/**
+ * The trust account of `files`, as lines ending with the verdict, whether it holds, and Lean's audit of each file the gate
+ * audited, by the file as the gate read it.
+ */
 async function lemmascriptTrust(options) {
     const run = options.run ?? spawnRun;
     const root = resolve(options.root);
@@ -16155,6 +16158,7 @@ async function lemmascriptTrust(options) {
         for (const [at, entry] of group.entries())
             audits.set(entry.file, runs[at]);
     }
+    const audited = new Map();
     const accounts = await eachAtMost(files, options.jobs ?? 1, async (file) => {
         const account = { lines: [] };
         const failed = (line) => { account.lines.push(ledger.refusal(line)); };
@@ -16175,6 +16179,7 @@ async function lemmascriptTrust(options) {
             failed(`PROBLEM    Lean's audit of ${show(file)}: ${problem}`);
         if (audit.code === 0 && !parsed.problems.length)
             ledger.evidence("audit", show(file), `Lean's audit of ${modules.length} module(s)`);
+        audited.set(file, { pkg, modules, stdout: audit.stdout, credited: audit.code === 0 && !parsed.problems.length });
         const byName = new Map(parsed.constants.map(constant => [constant.name, constant]));
         /** The axioms lsc writes for the externs it assumes, as `<module>\0<name>`. */
         const generated = new Set(report.externs.filter(extern => extern.requires.length || extern.ensures.length).map(extern => `${leanModule(leanBase(file, writtenText(sources.get(file))), "types")}\0${extern.flat}_spec`));
@@ -16213,7 +16218,7 @@ async function lemmascriptTrust(options) {
         lines.push(...account.lines);
     const verdict = ledger.verdict();
     lines.push(...verdict.lines);
-    return { text: lines.join("\n"), ok: verdict.justified, helpers: helpers.notes() };
+    return { text: lines.join("\n"), ok: verdict.justified, helpers: helpers.notes(), audits: audited };
 }
 /** Why one audited constant fails the gate, whatever comment the source has: `externAxioms` are the axioms lsc wrote for externs, and `externAxiom` whether the constant is one. */
 function escapes(constant, externAxioms, externAxiom) {
@@ -28736,7 +28741,8 @@ function sameText(a, b) {
 /**
  * Runs the gate `args` name, Lean's audit running `auditProgram`, PddKitAudit.lean, which an `--audit` must name, and
  * gives back what to print and the exit code, and for LemmaScript a line for each of Lean's programs that ran, saying
- * whether it ran natively or through Lean's interpreter (helpers.ts), which isn't part of the account.
+ * whether it ran natively or through Lean's interpreter (helpers.ts), which isn't part of the account, and Lean's audit of
+ * each file the gate audited (`audits`, by the file as the gate read it), which isn't either.
  */
 async function trustGate(args, auditProgram, signal) {
     const [backend, ...rest] = args;
@@ -28802,7 +28808,7 @@ async function trustGate(args, auditProgram, signal) {
         if (!words.length)
             return refused(backend, "trust-gate lemmascript needs the .ts files to check.");
         const result = await lemmascriptTrust({ files: words.map(file => resolve(file)), root: top, auditProgram: resolve(auditProgram) });
-        return { text: result.text, exitCode: result.ok ? 0 : 1, notes: result.helpers };
+        return { text: result.text, exitCode: result.ok ? 0 : 1, notes: result.helpers, audits: result.audits };
     }
     if (backend === "pulse-c") {
         const runs = [];

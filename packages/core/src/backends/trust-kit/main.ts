@@ -17,7 +17,7 @@
 import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 import { isAbsolute, resolve, sep } from "node:path";
 
-import { lemmascriptTrust } from "../lemmascript/trust.ts";
+import { lemmascriptTrust, type GateAudit } from "../lemmascript/trust.ts";
 import { resolveProgram, spawnProgramSync } from "../../program-launch.ts";
 import { palTrust, type PalRun } from "../pulse-c/trust.ts";
 import { csharpProjectFiles, palcsTrust } from "../pulse-csharp/trust.ts";
@@ -86,9 +86,10 @@ function sameText(a: string, b: string): boolean {
 /**
  * Runs the gate `args` name, Lean's audit running `auditProgram`, PddKitAudit.lean, which an `--audit` must name, and
  * gives back what to print and the exit code, and for LemmaScript a line for each of Lean's programs that ran, saying
- * whether it ran natively or through Lean's interpreter (helpers.ts), which isn't part of the account.
+ * whether it ran natively or through Lean's interpreter (helpers.ts), which isn't part of the account, and Lean's audit of
+ * each file the gate audited (`audits`, by the file as the gate read it), which isn't either.
  */
-export async function trustGate(args: readonly string[], auditProgram: string, signal?: AbortSignal): Promise<{ text: string; exitCode: number; notes?: string[] }> {
+export async function trustGate(args: readonly string[], auditProgram: string, signal?: AbortSignal): Promise<{ text: string; exitCode: number; notes?: string[]; audits?: Map<string, GateAudit> }> {
   const [backend, ...rest] = args;
   // Help is a call of its own: alone, or right after the backend. A gate's 0 means it checked, so a help word anywhere
   // else, an option's value or a file, makes the call a mistake rather than a pass.
@@ -140,7 +141,7 @@ export async function trustGate(args: readonly string[], auditProgram: string, s
     if (option !== undefined) return refused(backend, `trust-gate lemmascript has no option ${option}.`);
     if (!words.length) return refused(backend, "trust-gate lemmascript needs the .ts files to check.");
     const result = await lemmascriptTrust({ files: words.map(file => resolve(file)), root: top, auditProgram: resolve(auditProgram) });
-    return { text: result.text, exitCode: result.ok ? 0 : 1, notes: result.helpers };
+    return { text: result.text, exitCode: result.ok ? 0 : 1, notes: result.helpers, audits: result.audits };
   }
   if (backend === "pulse-c") {
     const runs: { files: string[]; specs: { file: string; out?: string }[]; out: string }[] = [];

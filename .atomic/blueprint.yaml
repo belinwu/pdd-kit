@@ -76,6 +76,7 @@ knowledge:
     contents: |
       pdd-kit tool lemmascript install
       pdd-kit tool lemmascript trust packages/setup/src/install-summary.ts packages/setup/src/install-summary.test.ts
+      pdd-kit tool lemmascript trust --report <files>  (the gate, then report --axioms of the same files from its own audits; "No report:" when a file changed during the run, so don't edit the worktree while it runs)
       For isolated mutation runs, restore the package's local .lake/package-overrides.json in each copy before lake build.
       To iterate on one core unit's proof: lsc gen --backend=lean <file>.ts, then in packages/core with the pinned toolchain's bin on PATH, lake build <LibName> (from lakefile.lean), or lake env lean <scratch>.lean with trace_state for goals. Building only «<file>.spec» doesn't rebuild «<file>.def».
       The tools folder's Mathlib doesn't prebuild Mathlib.Tactic.IntervalCases, so lake env lean can't import it; split a small Nat with rcases k with _ | _ | k instead.

@@ -550,6 +550,15 @@ async function runBackendTool(backend: ProofBackend, name: string, args: readonl
       const gate = backendGate(name, read.args, exitCode, local, recorded);
       if (gate === "trust-gate") await recordGateRun(root, { gate, backend: backend.id }, io, signal);
     }
+    // What the gate prints after its run is recorded, such as trust --report's report: its failure is said on stderr, and
+    // neither changes the gate's exit code.
+    if (typeof result !== "string" && result.after !== undefined) {
+      try {
+        io.out(`${await result.after(signal)}\n`);
+      } catch (error) {
+        io.err(`${backend.id} ${name} couldn't print what follows its verdict: ${error instanceof Error ? error.message : String(error)}\n`);
+      }
+    }
     return exitCode;
   } catch (error) {
     if (error instanceof UsageError) {

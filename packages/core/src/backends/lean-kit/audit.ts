@@ -93,21 +93,44 @@ export async function runLeanAudits(dir: string, options: LeanRunOptions & { req
     const result = await runProcess(argv, { cwd: dir, timeoutMs: options.timeoutMs, signal: options.signal, env: lean.env });
     return { ...result, code: processFailure(result, options.timeoutMs) === undefined ? 0 : result.exit_code === 0 ? -1 : result.exit_code };
   };
-  const runs = await auditRequests(options.requests, audit, stdout => ({ exit_code: 0, stdout, stderr: "", timed_out: false, code: 0 }));
+  const runs = await auditRequests(options.requests, audit, creditedRun);
   return Promise.all(options.requests.map(async (modules, at) => {
     const { argv: command } = await helpers.command("PddKitAudit", lean, leanAuditProgram, [...scope, ...modules]);
-    const result = runs[at]!;
-    const problem = processFailure(result, options.timeoutMs);
-    const parsed = parseLeanAudit(result.stdout, modules);
-    const problems = problem ? [`the audit ${problem}`, ...parsed.problems] : parsed.problems;
-    return {
-      command: command.join(" "),
-      exit_code: result.exit_code,
-      ...runOutput(result, problem ? "" : `${parsed.constants.length} constants in ${parsed.modules.join(", ")}`),
-      timed_out: result.timed_out,
-      ...parsed,
-      problems,
-      ok: !problems.length,
-    };
+    return auditOf(command.join(" "), runs[at]!, modules, options.timeoutMs);
+  }));
+}
+
+/** A run of the audit that printed `stdout` and exited 0 with all its output kept. */
+const creditedRun = (stdout: string): AuditProcess => ({ exit_code: 0, stdout, stderr: "", timed_out: false, code: 0 });
+
+/** What the audit of `modules` found, as `command`, the command that audits them alone, ran and ended with `result`. */
+function auditOf(command: string, result: ProcessResult, modules: readonly string[], timeoutMs?: number): LeanAudit {
+  const problem = processFailure(result, timeoutMs);
+  const parsed = parseLeanAudit(result.stdout, modules);
+  const problems = problem ? [`the audit ${problem}`, ...parsed.problems] : parsed.problems;
+  return {
+    command,
+    exit_code: result.exit_code,
+    ...runOutput(result, problem ? "" : `${parsed.constants.length} constants in ${parsed.modules.join(", ")}`),
+    timed_out: result.timed_out,
+    ...parsed,
+    problems,
+    ok: !problems.length,
+  };
+}
+
+/**
+ * The audits of the Lake project at `dir` that runs of the audit program in this process already made, each of
+ * `modules` printing `stdout` and exiting 0 with all its output kept, as runLeanAudits gives them, each command the one
+ * runLeanAudits would run for it: undefined when the pinned Lean there can't be found, as runLeanAudits would then run
+ * nothing.
+ */
+export async function leanAuditsFrom(dir: string, runs: readonly { modules: readonly string[]; stdout: string }[], env: NodeJS.ProcessEnv = process.env): Promise<LeanAudit[] | undefined> {
+  const lean = await pinnedLeanEnvironment(dir, env);
+  if ("problem" in lean) return undefined;
+  const helpers = leanHelpers(env);
+  return Promise.all(runs.map(async ({ modules, stdout }) => {
+    const { argv: command } = await helpers.command("PddKitAudit", lean, leanAuditProgram, modules);
+    return auditOf(command.join(" "), creditedRun(stdout), modules);
   }));
 }

@@ -164,7 +164,17 @@ export interface BackendGate {
   writesProject?: true;
   /** It hands the options its help doesn't list to the program it runs (TLC), so `pdd-kit tool` doesn't refuse them. */
   forwardsOptions?: true;
-  run(args: readonly string[], signal: AbortSignal, context?: ToolContext): Promise<{ text: string; exitCode: number }>;
+  run(args: readonly string[], signal: AbortSignal, context?: ToolContext): Promise<GateResult>;
+}
+
+/**
+ * What a gate judged: its text and exit code, and `after`, what to print once its run is recorded (its receipt left), such
+ * as a report of what it read, which never changes its verdict, its exit code or what it recorded.
+ */
+export interface GateResult {
+  text: string;
+  exitCode: number;
+  after?: (signal: AbortSignal) => Promise<string>;
 }
 
 /** One line of source a reader should look at, with the reason and the line itself. A hit is for an agent to read, never a verdict. */

@@ -782,8 +782,18 @@ function inRealFolder(root: string, file: string): string {
   return leavesFolder(inside) ? file : join(root, inside, basename(file));
 }
 
-/** The trust account of `files`, as lines ending with the verdict, and whether it holds. */
-export async function lemmascriptTrust(options: LemmascriptTrustOptions): Promise<{ text: string; ok: boolean; helpers: string[] }> {
+/**
+ * Lean's audit of one file's modules as the gate ran it in this process: the file's Lake package, the modules the audit
+ * read, in order, what it printed for them, and whether the gate credited it (it exited 0 and its records read whole),
+ * which `pdd-kit tool lemmascript trust --report` reads instead of auditing the file again (gate-report-rules.ts).
+ */
+export type GateAudit = { pkg: string; modules: string[]; stdout: string; credited: boolean };
+
+/**
+ * The trust account of `files`, as lines ending with the verdict, whether it holds, and Lean's audit of each file the gate
+ * audited, by the file as the gate read it.
+ */
+export async function lemmascriptTrust(options: LemmascriptTrustOptions): Promise<{ text: string; ok: boolean; helpers: string[]; audits: Map<string, GateAudit> }> {
   const run = options.run ?? spawnRun;
   const root = resolve(options.root);
   /** A file as the gate shows it: its path from the project's real top, the same for every way of naming it. */
@@ -1235,6 +1245,7 @@ export async function lemmascriptTrust(options: LemmascriptTrustOptions): Promis
     const runs = await auditRequests(group.map(entry => entry.proof.modules), async args => run((await helpers.command("PddKitAudit", lean, options.auditProgram, args)).argv, pkg, lean.env), stdout => ({ code: 0, stdout, stderr: "" }));
     for (const [at, entry] of group.entries()) audits.set(entry.file, runs[at]!);
   }
+  const audited = new Map<string, GateAudit>();
   const accounts = await eachAtMost(files, options.jobs ?? 1, async file => {
     const account = { lines: [] as string[] };
     const failed = (line: string) => { account.lines.push(ledger.refusal(line)); };
@@ -1248,6 +1259,7 @@ export async function lemmascriptTrust(options: LemmascriptTrustOptions): Promis
     if (audit.code !== 0) failed(`PROBLEM    Lean's audit of ${show(file)} exited ${audit.code ?? "without starting"}: ${printedTail((audit.stderr || "").trim().split("\n").slice(-3).join(" "))}`);
     for (const problem of parsed.problems) failed(`PROBLEM    Lean's audit of ${show(file)}: ${problem}`);
     if (audit.code === 0 && !parsed.problems.length) ledger.evidence("audit", show(file), `Lean's audit of ${modules.length} module(s)`);
+    audited.set(file, { pkg, modules, stdout: audit.stdout, credited: audit.code === 0 && !parsed.problems.length });
     const byName = new Map(parsed.constants.map(constant => [constant.name, constant]));
     /** The axioms lsc writes for the externs it assumes, as `<module>\0<name>`. */
     const generated = new Set(report.externs.filter(extern => extern.requires.length || extern.ensures.length).map(extern => `${leanModule(leanBase(file, writtenText(sources.get(file)!)), "types")}\0${extern.flat}_spec`));
@@ -1280,7 +1292,7 @@ export async function lemmascriptTrust(options: LemmascriptTrustOptions): Promis
   for (const account of accounts) lines.push(...account.lines);
   const verdict = ledger.verdict();
   lines.push(...verdict.lines);
-  return { text: lines.join("\n"), ok: verdict.justified, helpers: helpers.notes() };
+  return { text: lines.join("\n"), ok: verdict.justified, helpers: helpers.notes(), audits: audited };
 }
 
 /** Why one audited constant fails the gate, whatever comment the source has: `externAxioms` are the axioms lsc wrote for externs, and `externAxiom` whether the constant is one. */
