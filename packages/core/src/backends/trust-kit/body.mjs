@@ -351,6 +351,85 @@ function batchCredited(exit, quiet, requests, closed, clean, ended) {
 return { sharesProcess, batchLineKind, frameStep, endStep, batchCredited };
 })();
 
+// workflows/lib/printed-path.ts
+const module_workflows_lib_printed_path = (() => {
+/**
+ * How an account prints a path a project chose, and text a tool wrote. It imports nothing, since the committed trust
+ * gates carry it.
+ */
+/**
+ * A path as an account prints it: as it is, unless it holds a control character a terminal acts on (C0, DEL or C1) or
+ * starts with `"`. Then it is quoted as JSON writes a string, with DEL and each C1 control written as `\u00XX` too, so a
+ * name can't drive the terminal, and no two paths print alike.
+ */
+function printedPath(path) {
+    if (!/^"|[\u0000-\u001f\u007f-\u009f]/.test(path))
+        return path;
+    return JSON.stringify(path).replace(/[\u007f-\u009f]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
+}
+/**
+ * Text a tool wrote, in a log or its output, as a refusal or an account prints it: each C0 or C1 control as `\u{…}`,
+ * since a terminal acts on it (ESC and U+009B start a sequence, a newline starts a line the tool never wrote). DEL is
+ * left as it is: it starts no sequence, and JSON.stringify, which names a character a reader refuses, leaves it so too.
+ */
+const printedText = (text) => text.replace(/[\u0000-\u001f\u0080-\u009f]/g, char => `\\u{${char.charCodeAt(0).toString(16)}}`);
+/**
+ * The tail of what a tool wrote, as a refusal, an account or a message prints it: its line breaks (a line feed, or a
+ * carriage return right before one, as Windows ends a line) and tabs as they are, so a compiler's lines stay lines, and
+ * every other C0 or C1 control as `\u{…}`, as printedText writes it, since a terminal acts on it (ESC and U+009B start a
+ * sequence, any other carriage return writes over a line). DEL is left as it is, as printedText leaves it.
+ */
+const printedTail = (text) => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u0080-\u009f]|\r(?!\n)/g, char => `\\u{${char.charCodeAt(0).toString(16)}}`);
+return { printedPath, printedText, printedTail };
+})();
+
+// readers/lean-audit-batch.ts
+const module_readers_lean_audit_batch = (() => {
+/**
+ * The reader of what one run of Lean's audit over several requests prints (PddKitAudit.lean `--request <modules>...`):
+ * each line as audit-batch-rules.ts names it, a frame's opening, its closing, the run's end or a line of the audit in a
+ * frame, which the audit reader (audit-records.ts) reads. It reads the output whole: a line outside every frame that
+ * isn't an opening or the end, and an opening, closing or end whose number isn't a safe integer, is returned as unread,
+ * on which the caller credits nothing.
+ */
+const { fieldsOf } = module_backends_lean_kit_audit_records;
+const { batchLineKind } = module_backends_lean_kit_audit_batch_rules;
+const { printedText } = module_workflows_lib_printed_path;
+/** Reads the output `stdout` of a run of Lean's audit over several requests. */
+function readAuditBatch(stdout) {
+    const records = [];
+    const unread = [];
+    const lines = stdout.split("\n");
+    if (lines.at(-1) === "")
+        lines.pop();
+    let inFrame = false;
+    for (const text of lines) {
+        let value;
+        try {
+            value = JSON.parse(text);
+        }
+        catch {
+            value = undefined;
+        }
+        const { keys, shapes } = fieldsOf(value);
+        const kind = batchLineKind(keys, shapes);
+        const record = value;
+        const number = kind === "open" ? record.request : kind === "close" ? record.replayed : kind === "end" ? record.requests : 0;
+        if (!Number.isSafeInteger(number) || (kind === "body" && !inFrame)) {
+            unread.push(printedText(text));
+            continue;
+        }
+        if (kind === "open")
+            inFrame = true;
+        if (kind === "close" || kind === "end")
+            inFrame = false;
+        records.push({ kind, index: kind === "open" || kind === "close" ? number : -1, modules: kind === "open" ? record.modules : [], count: kind === "end" ? number : -1, text });
+    }
+    return { records, unread };
+}
+return { readAuditBatch };
+})();
+
 // backends/lean-kit/audit-batch.ts
 const module_backends_lean_kit_audit_batch = (() => {
 /**
@@ -364,58 +443,56 @@ const module_backends_lean_kit_audit_batch = (() => {
  *
  * It imports only Node's own modules and pdd-kit modules that do, since the committed trust gate carries it.
  */
-const { fieldsOf, parseLeanAudit } = module_backends_lean_kit_audit_records;
-const { batchCredited, batchLineKind, endStep, frameStep, sharesProcess } = module_backends_lean_kit_audit_batch_rules;
+const { parseLeanAudit } = module_backends_lean_kit_audit_records;
+const { batchCredited, endStep, frameStep, sharesProcess } = module_backends_lean_kit_audit_batch_rules;
+const { readAuditBatch } = module_readers_lean_audit_batch;
 /**
  * The lines each request's frame of a batch run holds, as the run of the audit on that request's modules alone would
- * print them, when audit-batch-rules.ts credits the run's frames; undefined for each request otherwise.
+ * print them, when audit-batch-rules.ts credits the run's frames; undefined for each request otherwise, and when the
+ * reader (readers/lean-audit-batch.ts) finds a line it can't read.
  */
 function creditedFrames(run, requests) {
-    const lines = run.stdout.split("\n");
-    if (lines.at(-1) === "")
-        lines.pop();
+    const none = requests.map(() => undefined);
+    const exit = run.code ?? -1;
+    const { records, unread } = readAuditBatch(run.stdout);
+    if (unread.length || !Number.isSafeInteger(exit))
+        return none;
     const states = requests.map(() => "waiting");
     const bodies = requests.map(() => []);
     let ended = -1;
-    for (const line of lines) {
-        let value;
-        try {
-            value = JSON.parse(line);
-        }
-        catch {
-            value = undefined;
-        }
-        const { keys, shapes } = fieldsOf(value);
-        const kind = batchLineKind(keys, shapes);
-        const record = value;
-        const index = kind === "open" ? record.request : kind === "close" ? record.replayed : -1;
-        ended = endStep(ended, kind, kind === "end" ? record.requests : 0);
+    for (const line of records) {
+        const count = line.kind === "end" ? line.count : 0;
+        if (!Number.isSafeInteger(ended) || !Number.isSafeInteger(line.index) || !Number.isSafeInteger(count))
+            return none;
+        ended = endStep(ended, line.kind, count);
         for (const [request, modules] of requests.entries()) {
-            const named = kind === "open" ? record.modules : [];
-            const sameModules = named.length === modules.length && named.every((module, at) => module === modules[at]);
+            const sameModules = line.modules.length === modules.length && line.modules.every((module, at) => module === modules[at]);
             const before = states[request];
-            states[request] = frameStep(before, kind, index, request, sameModules);
+            states[request] = frameStep(before, line.kind, line.index, request, sameModules);
             if (before === "open" && states[request] === "open")
-                bodies[request].push(line);
+                bodies[request].push(line.text);
         }
     }
     const texts = bodies.map(lines => lines.map(line => `${line}\n`).join(""));
     const closed = states.filter(state => state === "closed").length;
     const clean = requests.filter((modules, request) => states[request] === "closed" && !parseLeanAudit(texts[request], modules).problems.length).length;
-    return batchCredited(run.code ?? -1, run.stderr === "", requests.length, closed, clean, ended) ? texts : requests.map(() => undefined);
+    if (!Number.isSafeInteger(ended))
+        return none;
+    return batchCredited(exit, run.stderr === "", requests.length, closed, clean, ended) ? texts : none;
 }
 /**
  * Each request's audit, as a run of the audit on its modules alone gives it, in the requests' order. `audit(args)` runs
- * PddKitAudit.lean on `args` in the Lake package every request reads. With two requests or more, one run audits them
- * all; when its frames aren't credited, as when it failed, each request is audited alone after it, so its account is
- * the one it always had, refusal and error included.
+ * PddKitAudit.lean on `args` in the Lake package every request reads, and `credited(stdout)` is a run of it that printed
+ * `stdout` alone and exited 0. With two requests or more, one run audits them all; when its frames aren't credited, as
+ * when it failed, each request is audited alone after it, so its account is the one it always had, refusal and error
+ * included.
  */
-async function auditRequests(requests, audit) {
-    const credited = requests.length >= 2 ? creditedFrames(await audit(requests.flatMap(modules => ["--request", ...modules])), requests) : requests.map(() => undefined);
+async function auditRequests(requests, audit, credited) {
+    const frames = requests.length >= 2 ? creditedFrames(await audit(requests.flatMap(modules => ["--request", ...modules])), requests) : requests.map(() => undefined);
     const runs = [];
     for (const [request, modules] of requests.entries()) {
-        const stdout = credited[request];
-        runs.push(stdout === undefined ? await audit(modules) : { code: 0, stdout, stderr: "" });
+        const stdout = frames[request];
+        runs.push(stdout === undefined ? await audit(modules) : credited(stdout));
     }
     return runs;
 }
@@ -873,38 +950,6 @@ function spotBackslashParentOnWindows() {
     return fromRelative("..\\a.c", false, "\\");
 }
 return { slashedPrefix, fromRelative, spotFolderItself, spotPosixPath, spotWindowsSeparator, spotDotDotNameInside, spotParentOutside, spotParentItselfOutside, spotAbsoluteOutside, spotBackslashNameOnPosix, spotBackslashParentOnWindows };
-})();
-
-// workflows/lib/printed-path.ts
-const module_workflows_lib_printed_path = (() => {
-/**
- * How an account prints a path a project chose, and text a tool wrote. It imports nothing, since the committed trust
- * gates carry it.
- */
-/**
- * A path as an account prints it: as it is, unless it holds a control character a terminal acts on (C0, DEL or C1) or
- * starts with `"`. Then it is quoted as JSON writes a string, with DEL and each C1 control written as `\u00XX` too, so a
- * name can't drive the terminal, and no two paths print alike.
- */
-function printedPath(path) {
-    if (!/^"|[\u0000-\u001f\u007f-\u009f]/.test(path))
-        return path;
-    return JSON.stringify(path).replace(/[\u007f-\u009f]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
-}
-/**
- * Text a tool wrote, in a log or its output, as a refusal or an account prints it: each C0 or C1 control as `\u{…}`,
- * since a terminal acts on it (ESC and U+009B start a sequence, a newline starts a line the tool never wrote). DEL is
- * left as it is: it starts no sequence, and JSON.stringify, which names a character a reader refuses, leaves it so too.
- */
-const printedText = (text) => text.replace(/[\u0000-\u001f\u0080-\u009f]/g, char => `\\u{${char.charCodeAt(0).toString(16)}}`);
-/**
- * The tail of what a tool wrote, as a refusal, an account or a message prints it: its line breaks (a line feed, or a
- * carriage return right before one, as Windows ends a line) and tabs as they are, so a compiler's lines stay lines, and
- * every other C0 or C1 control as `\u{…}`, as printedText writes it, since a terminal acts on it (ESC and U+009B start a
- * sequence, any other carriage return writes over a line). DEL is left as it is, as printedText leaves it.
- */
-const printedTail = (text) => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u0080-\u009f]|\r(?!\n)/g, char => `\\u{${char.charCodeAt(0).toString(16)}}`);
-return { printedPath, printedText, printedTail };
 })();
 
 // workflows/lib/repository-paths.ts
@@ -13166,7 +13211,7 @@ async function lemmascriptTrust(options) {
     const audits = new Map();
     for (const group of auditGroups(built, entry => entry.proof.pkg, entry => entry.proof.modules)) {
         const { pkg, lean } = group[0].proof;
-        const runs = await auditRequests(group.map(entry => entry.proof.modules), async (args) => run((await helpers.command("PddKitAudit", lean, options.auditProgram, args)).argv, pkg, lean.env));
+        const runs = await auditRequests(group.map(entry => entry.proof.modules), async (args) => run((await helpers.command("PddKitAudit", lean, options.auditProgram, args)).argv, pkg, lean.env), stdout => ({ code: 0, stdout, stderr: "" }));
         for (const [at, entry] of group.entries())
             audits.set(entry.file, runs[at]);
     }

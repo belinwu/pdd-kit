@@ -9,46 +9,42 @@
  *
  * It imports only Node's own modules and pdd-kit modules that do, since the committed trust gate carries it.
  */
-import { fieldsOf, parseLeanAudit } from "./audit-records.ts";
-import { batchCredited, batchLineKind, endStep, frameStep, sharesProcess } from "./audit-batch-rules.ts";
+import { parseLeanAudit } from "./audit-records.ts";
+import { batchCredited, endStep, frameStep, sharesProcess } from "./audit-batch-rules.ts";
+import { readAuditBatch } from "../../readers/lean-audit-batch.ts";
 
 /** How one run of the audit ended and what it printed; a program that couldn't start ends with code null. */
 export type AuditRun = { code: number | null; stdout: string; stderr: string };
 
 /**
  * The lines each request's frame of a batch run holds, as the run of the audit on that request's modules alone would
- * print them, when audit-batch-rules.ts credits the run's frames; undefined for each request otherwise.
+ * print them, when audit-batch-rules.ts credits the run's frames; undefined for each request otherwise, and when the
+ * reader (readers/lean-audit-batch.ts) finds a line it can't read.
  */
 export function creditedFrames(run: AuditRun, requests: readonly (readonly string[])[]): (string | undefined)[] {
-  const lines = run.stdout.split("\n");
-  if (lines.at(-1) === "") lines.pop();
+  const none = requests.map(() => undefined);
+  const exit = run.code ?? -1;
+  const { records, unread } = readAuditBatch(run.stdout);
+  if (unread.length || !Number.isSafeInteger(exit)) return none;
   const states = requests.map(() => "waiting");
   const bodies = requests.map((): string[] => []);
   let ended = -1;
-  for (const line of lines) {
-    let value: unknown;
-    try {
-      value = JSON.parse(line);
-    } catch {
-      value = undefined;
-    }
-    const { keys, shapes } = fieldsOf(value);
-    const kind = batchLineKind(keys, shapes);
-    const record = value as Record<string, unknown>;
-    const index = kind === "open" ? record.request as number : kind === "close" ? record.replayed as number : -1;
-    ended = endStep(ended, kind, kind === "end" ? record.requests as number : 0);
+  for (const line of records) {
+    const count = line.kind === "end" ? line.count : 0;
+    if (!Number.isSafeInteger(ended) || !Number.isSafeInteger(line.index) || !Number.isSafeInteger(count)) return none;
+    ended = endStep(ended, line.kind, count);
     for (const [request, modules] of requests.entries()) {
-      const named = kind === "open" ? record.modules as string[] : [];
-      const sameModules = named.length === modules.length && named.every((module, at) => module === modules[at]);
+      const sameModules = line.modules.length === modules.length && line.modules.every((module, at) => module === modules[at]);
       const before = states[request]!;
-      states[request] = frameStep(before, kind, index, request, sameModules);
-      if (before === "open" && states[request] === "open") bodies[request]!.push(line);
+      states[request] = frameStep(before, line.kind, line.index, request, sameModules);
+      if (before === "open" && states[request] === "open") bodies[request]!.push(line.text);
     }
   }
   const texts = bodies.map(lines => lines.map(line => `${line}\n`).join(""));
   const closed = states.filter(state => state === "closed").length;
   const clean = requests.filter((modules, request) => states[request] === "closed" && !parseLeanAudit(texts[request]!, modules).problems.length).length;
-  return batchCredited(run.code ?? -1, run.stderr === "", requests.length, closed, clean, ended) ? texts : requests.map(() => undefined);
+  if (!Number.isSafeInteger(ended)) return none;
+  return batchCredited(exit, run.stderr === "", requests.length, closed, clean, ended) ? texts : none;
 }
 
 /**

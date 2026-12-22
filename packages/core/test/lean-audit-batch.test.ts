@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 import { auditGroups, auditRequests, creditedFrames, type AuditRun } from "../src/backends/lean-kit/audit-batch.ts";
+import { readAuditBatch } from "../src/readers/lean-audit-batch.ts";
 
 // What an audit of each request's modules alone prints: Lean's audit of a probe project, and of a module with no constants.
 const probe = await readFile(new URL("./fixtures/lean-audit/audit-output.jsonl", import.meta.url), "utf8");
@@ -53,6 +54,11 @@ test("a frame naming other modules, opened twice, or holding another frame's lin
   // A frame whose count disagrees with its constants, or with a line that isn't the audit's: no frame counts.
   assert.deepEqual(creditedFrames(ran(batch.replace('{"constants":0}', '{"constants":1}')), requests), [undefined, undefined]);
   assert.deepEqual(creditedFrames(ran(batch.replace('{"module":"Empty"}', '{"module":"Empty"}\nnot json')), requests), [undefined, undefined]);
+  // A line between the frames, or a request named by a number that isn't a safe integer, is a line the reader can't read.
+  assert.deepEqual(creditedFrames(ran(batch.replace(`${open(1)}\n`, `a line between them\n${open(1)}\n`)), requests), [undefined, undefined]);
+  assert.deepEqual(readAuditBatch(batch.replace(`${open(1)}\n`, `a line between them\n${open(1)}\n`)).unread, ["a line between them"]);
+  assert.equal(readAuditBatch(batch.replace('"request":1', '"request":9007199254740993')).unread[0], open(1).replace('"request":1', '"request":9007199254740993'));
+  assert.deepEqual(readAuditBatch(batch).unread, [], "the whole run reads");
 });
 
 test("auditRequests audits two requests or more in one run, and each request it can't credit from it alone, as before", async () => {
