@@ -15,7 +15,7 @@
  */
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, open, readFile, stat } from "node:fs/promises";
+import { access, lstat, open, readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 import { toolsHome } from "../tools-home.ts";
@@ -100,7 +100,7 @@ export async function nativeProgramDigest(path: string): Promise<{ digest: strin
   try {
     const opened = await handle.stat({ bigint: true });
     if (!opened.isFile()) return { problem: `${shown} isn't a regular file` };
-    if (process.platform !== "win32" && (opened.mode & 0o111n) === 0n) return { problem: `${shown} isn't executable` };
+    if (process.platform !== "win32" && !await access(path, constants.X_OK).then(() => true, () => false)) return { problem: `${shown} isn't executable` };
     const hash = createHash("sha256");
     const buffer = Buffer.alloc(1 << 22);
     for (let read = 1; read > 0;) {

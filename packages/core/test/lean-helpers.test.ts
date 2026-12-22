@@ -1,13 +1,14 @@
 import "./support/setup.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { chmod, copyFile, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 
 import { leanAuditProgram } from "../src/backends/lean-kit/audit.ts";
 import { elanLeanInstalled } from "../src/backends/lean-kit/elan.ts";
-import { installLeanHelpers, leanHelperTool } from "../src/backends/lean-kit/helper-build.ts";
+import { installLeanHelpers, leanHelperTool, removeOtherLeanHelperBuilds } from "../src/backends/lean-kit/helper-build.ts";
+import { markLine } from "../src/backends/tool-mark.ts";
 import { leanCommandsSource, leanHelperFolder, leanHelperLakefile, leanHelperPin, leanHelperPlatform, leanHelperProgram, leanHelpers, leanHelperVersion, nativeProgramDigest } from "../src/backends/lean-kit/helpers.ts";
 import { processFailure, runProcess } from "../src/workflows/lib/processes.ts";
 import { setVariables, temporary } from "./support/hermetic.ts";
@@ -52,6 +53,11 @@ test("a native program is read whole as the file at its name: a byte changed giv
   if (process.platform !== "win32") {
     await chmod(program, 0o644);
     assert.deepEqual(await nativeProgramDigest(program), { problem: `${program} isn't executable` });
+    // Others may run it, but not its owner, who runs the gate.
+    if (process.getuid?.() !== 0) {
+      await chmod(program, 0o655);
+      assert.deepEqual(await nativeProgramDigest(program), { problem: `${program} isn't executable` });
+    }
     await chmod(program, 0o755);
   }
   const linked = join(dir, "linked");
@@ -68,6 +74,30 @@ test("the native programs build with the pinned toolchain's environment alone: a
   assert.equal(merged.LEAN_CC, undefined);
   assert.equal(merged.LAKE_HOME, undefined);
   assert.deepEqual(Object.entries(merged).filter(([, value]) => value !== undefined), [["PATH", "/toolchain/bin"], ["LEAN_SYSROOT", "/toolchain"]]);
+});
+
+test("an install removes the native builds an earlier one left for another toolchain or source, only folders that hold PDD Kit's own mark for them, never through a link", async t => {
+  const tools = temporary("pdd-kit-lean-helper-tools-");
+  setVariables(t, { PDD_KIT_TOOLS_HOME: tools });
+  const home = join(tools, "lean-helpers");
+  const folder = async (name: string, mark: string | "link" | undefined) => {
+    await mkdir(join(home, name, "bin"), { recursive: true });
+    await writeFile(join(home, name, "bin", "PddKitAudit"), "built");
+    const file = join(home, name, ".pdd-kit-tool.json");
+    if (mark === "link") {
+      const elsewhere = join(temporary("pdd-kit-lean-helper-mark-"), ".pdd-kit-tool.json");
+      await writeFile(elsewhere, markLine("lean-helpers", name, "4e5f"));
+      await symlink(elsewhere, file);
+    } else if (mark !== undefined) await writeFile(file, mark);
+  };
+  await folder("4.33.0-0123456789abcdef", markLine("lean-helpers", "4.33.0-0123456789abcdef", "4e5f"));
+  await folder(leanHelperVersion, markLine("lean-helpers", leanHelperVersion, "4e5f"));
+  await folder("4.32.0-fedcba9876543210", "link");
+  await folder("4.31.0-00112233445566aa", undefined);
+  await folder("4.30.0-aabbccddeeff0011", markLine("lean-helpers", "4.29.0-aabbccddeeff0011", "4e5f"));
+  await folder("someone's", markLine("lean-helpers", "someone's", "4e5f"));
+  await removeOtherLeanHelperBuilds();
+  assert.deepEqual((await readdir(home)).sort(), ["4.30.0-aabbccddeeff0011", "4.31.0-00112233445566aa", "4.32.0-fedcba9876543210", leanHelperVersion, "someone's"].sort());
 });
 
 test("without a native build of its source, each program runs through Lean's interpreter, decided before it runs, and says why", async () => {

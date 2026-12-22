@@ -4,7 +4,7 @@
  * Lake package of its own, with the pinned toolchain's own `lake` by absolute path, never with a project's lakefile or
  * its plugins, and takes the folder only when each program's SHA-256 is the one `leanHelperPin` pins for the platform.
  */
-import { readFile, readdir, rm } from "node:fs/promises";
+import { lstat, readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -68,13 +68,15 @@ export function leanHelperTool(lean: { lake: string; env: NodeJS.ProcessEnv }, s
 
 /**
  * Removes the native programs an earlier install made for another toolchain or source: each folder beside the current
- * one under `<tools>/lean-helpers` that holds PDD Kit's mark for it. Anything else there stays.
+ * one under `<tools>/lean-helpers` that holds PDD Kit's mark for it, as a regular file, never through a link. Anything
+ * else there stays.
  */
-async function removeOtherBuilds(): Promise<void> {
+export async function removeOtherLeanHelperBuilds(): Promise<void> {
   const home = join(toolsHome(), "lean-helpers");
   for (const entry of await readdir(home, { withFileTypes: true }).catch(() => [])) {
     if (!entry.isDirectory() || entry.name === leanHelperVersion || !/^[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{16}$/.test(entry.name)) continue;
-    const mark = await readFile(join(home, entry.name, ".pdd-kit-tool.json"), "latin1").catch(() => undefined);
+    const markFile = join(home, entry.name, ".pdd-kit-tool.json");
+    const mark = (await lstat(markFile).catch(() => undefined))?.isFile() ? await readFile(markFile, "latin1").catch(() => undefined) : undefined;
     if (mark !== undefined && isMarkFor(mark, "lean-helpers", entry.name)) await rm(join(home, entry.name), { recursive: true, force: true }).catch(() => undefined);
   }
 }
@@ -97,6 +99,6 @@ export async function installLeanHelpers(signal: AbortSignal): Promise<string | 
     if (signal.aborted || !(error instanceof ToolInstallStop)) throw error;
     return `pdd-kit didn't build the native Lean audit and command reader, so they run through Lean's interpreter: ${error.message}`;
   }
-  await removeOtherBuilds();
+  await removeOtherLeanHelperBuilds();
   return undefined;
 }

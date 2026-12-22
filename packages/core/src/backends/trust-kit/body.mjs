@@ -5058,7 +5058,7 @@ async function nativeProgramDigest(path) {
         const opened = await handle.stat({ bigint: true });
         if (!opened.isFile())
             return { problem: `${shown} isn't a regular file` };
-        if (process.platform !== "win32" && (opened.mode & 73n) === 0n)
+        if (process.platform !== "win32" && !await access(path, constants.X_OK).then(() => true, () => false))
             return { problem: `${shown} isn't executable` };
         const hash = createHash("sha256");
         const buffer = Buffer.alloc(1 << 22);
