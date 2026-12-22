@@ -8,7 +8,6 @@ import { repositoryTop } from "../contained.ts";
 import { containedFolder } from "../contained-writes.ts";
 import { pinnedToolHome, ToolInstallStop } from "../install.ts";
 import { elanLeanInstalled } from "../lean-kit/elan.ts";
-import { installLeanHelpers } from "../lean-kit/helper-build.ts";
 import { leanToolchainPin } from "../lean-kit/pins.ts";
 import { programOnPath } from "../path-program.ts";
 import { verifierText, verifierTool } from "../verifier-archives.ts";
@@ -99,6 +98,8 @@ export async function installLemmaScript(cwd: string, signal: AbortSignal, setup
   if ("problem" in installed && !("missing" in installed)) throw new ToolInstallStop(lean.tool, lean.version, installed.problem);
   await pinnedLsc(signal);
   if ("missing" in installed) await pinnedToolHome(lean, signal);
+  // The native Lean audit and command reader: loaded only to install, so commands that load the backends don't load it.
+  const { installLeanHelpers } = await import("../lean-kit/helper-build.ts");
   const helpers = await installLeanHelpers(signal);
   if (helpers !== undefined) process.stderr.write(`${printedTail(helpers)}\n`);
   const top = await repositoryTop(cwd) ?? cwd;
