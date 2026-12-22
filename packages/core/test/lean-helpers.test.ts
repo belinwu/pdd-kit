@@ -2,15 +2,15 @@ import "./support/setup.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { chmod, copyFile, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 
 import { leanAuditProgram } from "../src/backends/lean-kit/audit.ts";
 import { elanLeanInstalled } from "../src/backends/lean-kit/elan.ts";
-import { installLeanHelpers } from "../src/backends/lean-kit/helper-build.ts";
-import { leanCommandsSource, leanHelperFolder, leanHelperLakefile, leanHelperPin, leanHelperPlatform, leanHelperProgram, leanHelpers, nativeProgramDigest } from "../src/backends/lean-kit/helpers.ts";
+import { installLeanHelpers, leanHelperTool } from "../src/backends/lean-kit/helper-build.ts";
+import { leanCommandsSource, leanHelperFolder, leanHelperLakefile, leanHelperPin, leanHelperPlatform, leanHelperProgram, leanHelpers, leanHelperVersion, nativeProgramDigest } from "../src/backends/lean-kit/helpers.ts";
 import { processFailure, runProcess } from "../src/workflows/lib/processes.ts";
-import { temporary } from "./support/hermetic.ts";
+import { setVariables, temporary } from "./support/hermetic.ts";
 import { personalHomes } from "./support/setup.ts";
 
 const sha256 = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -60,6 +60,16 @@ test("a native program is read whole as the file at its name: a byte changed giv
   assert.deepEqual(await nativeProgramDigest(join(dir, "missing")), { problem: `no native build is installed at ${join(dir, "missing")}` });
 });
 
+test("the native programs build with the pinned toolchain's environment alone: a variable it leaves out, such as a compiler Lake would take, is masked over pdd-kit's own", t => {
+  setVariables(t, { LEAN_CC: "/elsewhere/cc", LAKE_HOME: "/elsewhere/lake" });
+  const tool = leanHelperTool({ lake: lean.lake, env: { PATH: "/toolchain/bin", LEAN_SYSROOT: "/toolchain" } }, {});
+  // As the install runs each command: the tool's environment over the process's.
+  const merged = { ...process.env, ...tool.env?.("/staging") };
+  assert.equal(merged.LEAN_CC, undefined);
+  assert.equal(merged.LAKE_HOME, undefined);
+  assert.deepEqual(Object.entries(merged).filter(([, value]) => value !== undefined), [["PATH", "/toolchain/bin"], ["LEAN_SYSROOT", "/toolchain"]]);
+});
+
 test("without a native build of its source, each program runs through Lean's interpreter, decided before it runs, and says why", async () => {
   const tools = temporary("pdd-kit-lean-helper-tools-");
   const env = { ...process.env, PDD_KIT_TOOLS_HOME: tools };
@@ -71,6 +81,9 @@ test("without a native build of its source, each program runs through Lean's int
     return;
   }
   assert.match(missing.note, /^PddKitAudit ran through Lean's interpreter: no native build is installed at .+: pdd-kit tool lemmascript install builds it$/);
+  // Lake runs the program in the unit's own package: a relative tools folder still names the one file that was hashed.
+  const relative = await leanHelpers({ ...process.env, PDD_KIT_TOOLS_HOME: "tools" }).command("PddKitAudit", lean, leanAuditProgram, ["«a.def»"]);
+  assert.ok(relative.note.includes(`no native build is installed at ${leanHelperProgram(resolve("tools", "lean-helpers", leanHelperVersion), "PddKitAudit")}`), relative.note);
 
   // A program at the native build's place that isn't the build pdd-kit pins: one written there by any other hand.
   const program = leanHelperProgram(leanHelperFolder(env), "PddKitAudit");

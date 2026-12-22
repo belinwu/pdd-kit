@@ -16,7 +16,7 @@
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, open, readFile, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { toolsHome } from "../tools-home.ts";
 import { printedPath } from "../../workflows/lib/printed-path.ts";
@@ -73,8 +73,11 @@ const sha256 = (bytes: string | Uint8Array) => createHash("sha256").update(bytes
  */
 export const leanHelperVersion = `${leanToolchainPin.version}-${sha256(JSON.stringify([leanHelperPin.toolchain, leanHelperPin.sources])).slice(0, 16)}`;
 
-/** The folder the native programs are installed in, under the tools folder `env` names. */
-export const leanHelperFolder = (env: NodeJS.ProcessEnv = process.env) => join(toolsHome(env), "lean-helpers", leanHelperVersion);
+/**
+ * The folder the native programs are installed in, under the tools folder `env` names, as an absolute path: Lake runs
+ * a program in the unit's own package, so a relative tools folder would name another file there than the one hashed.
+ */
+export const leanHelperFolder = (env: NodeJS.ProcessEnv = process.env) => resolve(toolsHome(env), "lean-helpers", leanHelperVersion);
 
 /** The platform's key in `leanHelperPin.binaries`, as Node names it: `linux-x64`, `darwin-arm64`, `win32-x64`. */
 export const leanHelperPlatform = (platform: NodeJS.Platform = process.platform, arch: string = process.arch) => `${platform}-${arch}`;

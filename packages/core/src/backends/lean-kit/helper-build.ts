@@ -60,7 +60,9 @@ export function leanHelperTool(lean: { lake: string; env: NodeJS.ProcessEnv }, s
       { argv: [lean.lake, "build", ...names] },
       { argv: [process.execPath, "-e", keepPrograms, ...files] },
     ],
-    env: () => lean.env,
+    // The install runs its commands with this over pdd-kit's own environment: what the pinned environment leaves out,
+    // such as LEAN_CC, is masked, so the build sees the pinned environment alone.
+    env: () => ({ ...Object.fromEntries(Object.keys(process.env).map(name => [name, undefined])), ...lean.env }),
   };
 }
 

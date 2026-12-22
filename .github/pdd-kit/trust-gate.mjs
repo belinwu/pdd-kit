@@ -5058,8 +5058,11 @@ const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
  * and the start of a SHA-256 of the pinned sources, so each toolchain and each change of the sources has a folder of its own.
  */
 const leanHelperVersion = `${leanToolchainPin.version}-${sha256(JSON.stringify([leanHelperPin.toolchain, leanHelperPin.sources])).slice(0, 16)}`;
-/** The folder the native programs are installed in, under the tools folder `env` names. */
-const leanHelperFolder = (env = process.env) => join(toolsHome(env), "lean-helpers", leanHelperVersion);
+/**
+ * The folder the native programs are installed in, under the tools folder `env` names, as an absolute path: Lake runs
+ * a program in the unit's own package, so a relative tools folder would name another file there than the one hashed.
+ */
+const leanHelperFolder = (env = process.env) => resolve(toolsHome(env), "lean-helpers", leanHelperVersion);
 /** The platform's key in `leanHelperPin.binaries`, as Node names it: `linux-x64`, `darwin-arm64`, `win32-x64`. */
 const leanHelperPlatform = (platform = process.platform, arch = process.arch) => `${platform}-${arch}`;
 /** Where the native program `name` is installed in `folder`. */
