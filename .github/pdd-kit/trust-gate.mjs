@@ -5089,10 +5089,12 @@ async function nativeProgramDigest(path) {
             read = (await handle.read(buffer, 0, buffer.length, null)).bytesRead;
             hash.update(buffer.subarray(0, read));
         }
-        // The program that runs is the file that was read: the name still leads to it, unchanged.
-        const named = await stat(path, { bigint: true }).catch(() => undefined);
+        // The program that runs is the file that was read: the name, no link (which Windows opens through), still holds it, unchanged.
+        const named = await lstat(path, { bigint: true }).catch(() => undefined);
         const still = await handle.stat({ bigint: true });
-        if (named === undefined || named.dev !== opened.dev || named.ino !== opened.ino || still.size !== opened.size || still.mtimeNs !== opened.mtimeNs || still.ctimeNs !== opened.ctimeNs)
+        if (named?.isSymbolicLink())
+            return { problem: `${shown} is a link, not the program pdd-kit built` };
+        if (named === undefined || !named.isFile() || named.dev !== opened.dev || named.ino !== opened.ino || still.size !== opened.size || still.mtimeNs !== opened.mtimeNs || still.ctimeNs !== opened.ctimeNs)
             return { problem: `${shown} changed while it was read` };
         return { digest: hash.digest("hex") };
     }
