@@ -45,7 +45,7 @@ async function auditsRun(cwd: string): Promise<number> {
   return count;
 }
 
-const header = (files: string) => `The report of these files, as pdd-kit tool lemmascript report --axioms ${files} prints it, read from the files the gate read and the audits it credited; it decides nothing:\n`;
+const header = (files: string) => `The report of these files, as pdd-kit tool lemmascript report --axioms ${files.split(" ").map(file => `'${file}'`).join(" ")} prints it, read from the files the gate read and the audits it credited; it decides nothing:\n`;
 
 /**
  * Runs the gate, then the standalone report with --axioms, then the gate with --report, in the project at `cwd`, and
@@ -136,7 +136,7 @@ test("trust --report prints no report when a file changes while the gate runs, e
         await writeFile(join(cwd, "fake-audit-edits.txt"), `${edit}\n`);
         const combined = await tool("trust", "--report", "src/clamp.ts");
         assert.equal(combined.code, trust.code);
-        assert.equal(combined.out, `${trust.out}No report: the project's files changed, or a file of the unit was written, while the gate and the report read them, so its lines could describe files the gate didn't audit. pdd-kit tool lemmascript report --axioms src/clamp.ts reports on the files as they are now.\n`, edit);
+        assert.equal(combined.out, `${trust.out}No report: the project's files changed, or a file of the unit was written, while the gate and the report read them, so its lines could describe files the gate didn't audit. pdd-kit tool lemmascript report --axioms 'src/clamp.ts' reports on the files as they are now.\n`, edit);
       }
     });
   } finally {
@@ -160,7 +160,7 @@ test("trust --report prints no report where the files' fingerprint can't be read
         const trust = await tool("trust", "src/clamp.ts");
         const combined = await tool("trust", "--report", "src/clamp.ts");
         assert.equal(combined.code, trust.code);
-        assert.equal(combined.out, `${trust.out}No report: ${why}. pdd-kit tool lemmascript report --axioms src/clamp.ts reports on the files as they are now.\n`);
+        assert.equal(combined.out, `${trust.out}No report: ${why}. pdd-kit tool lemmascript report --axioms 'src/clamp.ts' reports on the files as they are now.\n`);
       });
     }
   } finally {
