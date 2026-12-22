@@ -69,3 +69,11 @@ prove_correct spotUncleanBody by
 prove_correct spotOneFrameOpen by
   velvet_vcgen [spotOneFrameOpen] with (expose_names; try finish)
   all_goals (simp only [Pure.spotOneFrameOpen] at *; grind)
+
+prove_correct spotRequestPastTheEnd by
+  velvet_vcgen [spotRequestPastTheEnd] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotRequestPastTheEnd] at *; grind)
+
+prove_correct spotForeignFrame by
+  velvet_vcgen [spotForeignFrame] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotForeignFrame] at *; grind)

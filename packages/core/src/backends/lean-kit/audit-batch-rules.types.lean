@@ -9,7 +9,7 @@ def sharesProcess (pkg : String) (otherPkg : String) (modules : Int) (otherModul
   pkg ≠ "" ∧ pkg = otherPkg ∧ modules > 0 ∧ otherModules > 0
 
 def batchLineKind (keys : Array String) (shapes : Array String) : String :=
-  if keys.size = 3 ∧ keys[0]! = "modules" ∧ shapes[0]! = "strings" ∧ keys[1]! = "request" ∧ shapes[1]! = "integer" ∧ keys[2]! = "shared" ∧ shapes[2]! = "boolean" then
+  if keys.size = 2 ∧ keys[0]! = "modules" ∧ shapes[0]! = "strings" ∧ keys[1]! = "request" ∧ shapes[1]! = "integer" then
     "open"
   else
     if keys.size = 1 ∧ keys[0]! = "replayed" ∧ shapes[0]! = "integer" then
@@ -62,7 +62,10 @@ def endStep (ended : Int) (kind : String) (count : Int) : Int :=
     else
       -2
 
-def batchCredited (exit : Int) (quiet : Bool) (requests : Int) (closed : Int) (clean : Int) (ended : Int) : Bool :=
-  exit = 0 ∧ quiet ∧ requests ≥ 2 ∧ closed = requests ∧ clean = requests ∧ ended = requests
+def knownRequest (index : Int) (requests : Int) : Bool :=
+  index ≥ 0 ∧ index < requests
+
+def batchCredited (exit : Int) (quiet : Bool) (requests : Int) (closed : Int) (clean : Int) (ended : Int) (foreign : Int) : Bool :=
+  exit = 0 ∧ quiet ∧ requests ≥ 2 ∧ closed = requests ∧ clean = requests ∧ ended = requests ∧ foreign = 0
 
 end Pure

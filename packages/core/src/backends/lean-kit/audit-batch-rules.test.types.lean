@@ -7,7 +7,7 @@ opaque sharesProcess (pkg : String) (otherPkg : String) (modules : Int) (otherMo
 @[grind] axiom sharesProcess_spec (pkg : String) (otherPkg : String) (modules : Int) (otherModules : Int) : (sharesProcess pkg otherPkg modules otherModules ↔ pkg ≠ "" ∧ pkg = otherPkg ∧ modules > 0 ∧ otherModules > 0)
 
 opaque batchLineKind (keys : Array String) (shapes : Array String) : String
-@[grind] axiom batchLineKind_spec (keys : Array String) (shapes : Array String) : (keys.size = shapes.size) → (batchLineKind keys shapes = "open" ↔ keys.size = 3 ∧ keys[0]! = "modules" ∧ shapes[0]! = "strings" ∧ keys[1]! = "request" ∧ shapes[1]! = "integer" ∧ keys[2]! = "shared" ∧ shapes[2]! = "boolean") ∧ (batchLineKind keys shapes = "close" ↔ keys.size = 1 ∧ keys[0]! = "replayed" ∧ shapes[0]! = "integer") ∧ (batchLineKind keys shapes = "end" ↔ keys.size = 1 ∧ keys[0]! = "requests" ∧ shapes[0]! = "integer") ∧ (batchLineKind keys shapes = "open" ∨ batchLineKind keys shapes = "close" ∨ batchLineKind keys shapes = "end" ∨ batchLineKind keys shapes = "body")
+@[grind] axiom batchLineKind_spec (keys : Array String) (shapes : Array String) : (keys.size = shapes.size) → (batchLineKind keys shapes = "open" ↔ keys.size = 2 ∧ keys[0]! = "modules" ∧ shapes[0]! = "strings" ∧ keys[1]! = "request" ∧ shapes[1]! = "integer") ∧ (batchLineKind keys shapes = "close" ↔ keys.size = 1 ∧ keys[0]! = "replayed" ∧ shapes[0]! = "integer") ∧ (batchLineKind keys shapes = "end" ↔ keys.size = 1 ∧ keys[0]! = "requests" ∧ shapes[0]! = "integer") ∧ (batchLineKind keys shapes = "open" ∨ batchLineKind keys shapes = "close" ∨ batchLineKind keys shapes = "end" ∨ batchLineKind keys shapes = "body")
 
 opaque frameStep (state : String) (kind : String) (index : Int) (request : Int) (sameModules : Bool) : String
 @[grind] axiom frameStep_spec (state : String) (kind : String) (index : Int) (request : Int) (sameModules : Bool) : (frameStep state kind index request sameModules = "waiting" ∨ frameStep state kind index request sameModules = "open" ∨ frameStep state kind index request sameModules = "closed" ∨ frameStep state kind index request sameModules = "broken") ∧ (state = "broken" → frameStep state kind index request sameModules = "broken") ∧ (frameStep state kind index request sameModules = "open" ↔ state = "waiting" ∧ kind = "open" ∧ index = request ∧ sameModules ∨ state = "open" ∧ kind = "body") ∧ (frameStep state kind index request sameModules = "closed" ↔ state = "open" ∧ kind = "close" ∧ index = request ∨ state = "closed" ∧ ¬((kind = "open" ∨ kind = "close") ∧ index = request)) ∧ (frameStep state kind index request sameModules = "waiting" ↔ state = "waiting" ∧ ¬((kind = "open" ∨ kind = "close") ∧ index = request))
@@ -15,8 +15,11 @@ opaque frameStep (state : String) (kind : String) (index : Int) (request : Int) 
 opaque endStep (ended : Int) (kind : String) (count : Int) : Int
 @[grind] axiom endStep_spec (ended : Int) (kind : String) (count : Int) : (endStep ended kind count ≥ 0 ↔ ended = -1 ∧ kind = "end" ∧ count ≥ 0) ∧ (endStep ended kind count ≥ 0 → endStep ended kind count = count) ∧ (endStep ended kind count = -1 ↔ ended = -1 ∧ kind ≠ "end") ∧ (endStep ended kind count = -2 ↔ ended ≤ -2 ∨ ended ≥ 0 ∨ ended = -1 ∧ kind = "end" ∧ count < 0)
 
-opaque batchCredited (exit : Int) (quiet : Bool) (requests : Int) (closed : Int) (clean : Int) (ended : Int) : Bool
-@[grind] axiom batchCredited_spec (exit : Int) (quiet : Bool) (requests : Int) (closed : Int) (clean : Int) (ended : Int) : (batchCredited exit quiet requests closed clean ended ↔ exit = 0 ∧ quiet ∧ requests ≥ 2 ∧ closed = requests ∧ clean = requests ∧ ended = requests)
+opaque batchCredited (exit : Int) (quiet : Bool) (requests : Int) (closed : Int) (clean : Int) (ended : Int) (foreign : Int) : Bool
+@[grind] axiom batchCredited_spec (exit : Int) (quiet : Bool) (requests : Int) (closed : Int) (clean : Int) (ended : Int) (foreign : Int) : (batchCredited exit quiet requests closed clean ended foreign ↔ exit = 0 ∧ quiet ∧ requests ≥ 2 ∧ closed = requests ∧ clean = requests ∧ ended = requests ∧ foreign = 0)
+
+opaque knownRequest (index : Int) (requests : Int) : Bool
+@[grind] axiom knownRequest_spec (index : Int) (requests : Int) : (knownRequest index requests ↔ index ≥ 0 ∧ index < requests)
 
 namespace Pure
 
@@ -27,7 +30,7 @@ def spotOtherPackageAlone  : Bool :=
   sharesProcess "/work/app" "/work/lib" 3 3
 
 def spotOpenLine  : String :=
-  batchLineKind #["modules", "request", "shared"] #["strings", "integer", "boolean"]
+  batchLineKind #["modules", "request"] #["strings", "integer"]
 
 def spotCountIsBody  : String :=
   batchLineKind #["constants"] #["integer"]
@@ -58,20 +61,26 @@ def spotLineAfterEnd  : Int :=
   endStep 2 "body" 0
 
 def spotCredited  : Bool :=
-  batchCredited 0 true 2 2 2 2
+  batchCredited 0 true 2 2 2 2 0
 
 def spotLateRejection  : Bool :=
   let notEnded := -1
-  batchCredited 3 false 2 1 1 notEnded
+  batchCredited 3 false 2 1 1 notEnded 0
 
 def spotTruncated  : Bool :=
   let notEnded := -1
-  batchCredited 0 true 2 2 2 notEnded
+  batchCredited 0 true 2 2 2 notEnded 0
 
 def spotUncleanBody  : Bool :=
-  batchCredited 0 true 2 2 1 2
+  batchCredited 0 true 2 2 1 2 0
 
 def spotOneFrameOpen  : Bool :=
-  batchCredited 0 true 2 1 1 2
+  batchCredited 0 true 2 1 1 2 0
+
+def spotRequestPastTheEnd  : Bool :=
+  knownRequest 2 2
+
+def spotForeignFrame  : Bool :=
+  batchCredited 0 true 2 2 2 2 1
 
 end Pure

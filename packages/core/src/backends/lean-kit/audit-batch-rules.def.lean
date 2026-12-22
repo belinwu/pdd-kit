@@ -13,7 +13,7 @@ method sharesProcess (pkg : String) (otherPkg : String) (modules : Int) (otherMo
 
 method batchLineKind (keys : Array String) (shapes : Array String) returns (res : String)
   requires require_1: (keys.size = shapes.size : Prop)
-  ensures ensures_1: (res = "open" ↔ keys.size = 3 ∧ keys[0]! = "modules" ∧ shapes[0]! = "strings" ∧ keys[1]! = "request" ∧ shapes[1]! = "integer" ∧ keys[2]! = "shared" ∧ shapes[2]! = "boolean" : Prop)
+  ensures ensures_1: (res = "open" ↔ keys.size = 2 ∧ keys[0]! = "modules" ∧ shapes[0]! = "strings" ∧ keys[1]! = "request" ∧ shapes[1]! = "integer" : Prop)
   ensures ensures_2: (res = "close" ↔ keys.size = 1 ∧ keys[0]! = "replayed" ∧ shapes[0]! = "integer" : Prop)
   ensures ensures_3: (res = "end" ↔ keys.size = 1 ∧ keys[0]! = "requests" ∧ shapes[0]! = "integer" : Prop)
   ensures ensures_4: (res = "open" ∨ res = "close" ∨ res = "end" ∨ res = "body" : Prop)
@@ -37,7 +37,12 @@ method endStep (ended : Int) (kind : String) (count : Int) returns (res : Int)
   do
     return Pure.endStep ended kind count
 
-method batchCredited (exit : Int) (quiet : Bool) (requests : Int) (closed : Int) (clean : Int) (ended : Int) returns (res : Bool)
-  ensures ensures_1: (res ↔ exit = 0 ∧ quiet ∧ requests ≥ 2 ∧ closed = requests ∧ clean = requests ∧ ended = requests : Prop)
+method knownRequest (index : Int) (requests : Int) returns (res : Bool)
+  ensures ensures_1: (res ↔ index ≥ 0 ∧ index < requests : Prop)
   do
-    return Pure.batchCredited exit quiet requests closed clean ended
+    return Pure.knownRequest index requests
+
+method batchCredited (exit : Int) (quiet : Bool) (requests : Int) (closed : Int) (clean : Int) (ended : Int) (foreign : Int) returns (res : Bool)
+  ensures ensures_1: (res ↔ exit = 0 ∧ quiet ∧ requests ≥ 2 ∧ closed = requests ∧ clean = requests ∧ ended = requests ∧ foreign = 0 : Prop)
+  do
+    return Pure.batchCredited exit quiet requests closed clean ended foreign

@@ -90,3 +90,13 @@ method spotOneFrameOpen  returns (res : Bool)
   ensures ensures_1: (res = false : Prop)
   do
     return Pure.spotOneFrameOpen
+
+method spotRequestPastTheEnd  returns (res : Bool)
+  ensures ensures_1: (res = false : Prop)
+  do
+    return Pure.spotRequestPastTheEnd
+
+method spotForeignFrame  returns (res : Bool)
+  ensures ensures_1: (res = false : Prop)
+  do
+    return Pure.spotForeignFrame

@@ -21,9 +21,12 @@ With `--request <modules...>` for each of several requests, one run audits each 
 alone would, in an environment of their own, and frames what it prints: a line naming the request and its modules,
 the lines that run would print, then `{"replayed":<request>}` once the kernel accepts its constants, and after the
 last request `{"requests":<count>}`. The imports the requests' first modules start with are imported once for all of
-them, and a request's environment made from them is used only when it is the one its own import makes; the
-toolchain's modules are imported once for each list of them the requests reach. It stops at the first request the
-kernel rejects, exiting 3, so a reader credits the frames only after the run exits 0 with its last line.
+them, and each request's environment is made from them, used only when it is the one its own import makes; the
+toolchain's modules are imported once for each list of them the requests reach. A run whose requests start with no
+import in common, or a request whose environment isn't the one its own import makes, exits 4 before printing its
+frame, so that each request is audited in a run of its own instead, which frees what it imported when it ends. It
+stops at the first request the kernel rejects, exiting 3, so a reader credits the frames only after the run exits 0
+with its last line.
 -/
 import Lean
 open Lean Meta
@@ -240,9 +243,11 @@ def importedAlone (env : Environment) (imports : Array Import) : Bool := Id.run 
 
 /--
 Audits each request's modules in turn, each framed by its own lines. The imports every request's first module starts
-with are imported once; a request's environment made on top of them is used only when it is the one an import of its
-modules alone makes (`importedAlone`), and its modules are imported on their own otherwise. Lean's toolchain modules,
-the kernel's base, are imported once for each distinct list of them. Stops at the first request the kernel rejects,
+with are imported once, and each request's environment is made on top of them, used only when it is the one an import
+of its modules alone makes (`importedAlone`). Lean's toolchain modules, the kernel's base, are imported once for each
+distinct list of them. Exits 4 when the requests start with no import in common, or a request's environment isn't the
+one its own import makes: each request is then audited in a run of its own, which frees what it imported when it
+ends, where this run would keep every request's imports until its end. Stops at the first request the kernel rejects,
 exiting 3.
 -/
 def auditBatch (args : Args) : IO UInt32 := do
@@ -253,22 +258,20 @@ def auditBatch (args : Args) : IO UInt32 := do
         throw <| IO.userError "import failed, trying to import module with anonymous name"
   let starts ← requests.mapM fun request => headerImports request[0]!
   let common := starts.foldl (init := starts[0]!) commonStart
-  let shared ← if common.isEmpty then pure none else
-    some <$> withImporting (Prod.snd <$> (importModulesCore common).run)
+  if common.isEmpty then
+    IO.eprintln "the requests' first modules start with no import in common: audit each in a run of its own"
+    return 4
+  let (_, shared) ← withImporting (importModulesCore common).run
   let mut bases : Array (Array Name × Kernel.Environment) := #[]
   for h : index in [0:requests.size] do
     let imports := requests[index].map fun module => { module := module }
-    let branched ← match shared with
-      | none => pure none
-      | some state => do
-        let env ← withImporting do
-          let (_, s) ← (importModulesCore imports).run state
-          finalizeImport s imports {} 0 (leakEnv := false) (loadExts := false)
-        pure (if importedAlone env imports then some env else none)
-    let env ← match branched with
-      | some env => pure env
-      | none => importModules imports {}
-    IO.println (Json.compress (Json.mkObj [("request", toJson index), ("modules", toJson requests[index]), ("shared", toJson branched.isSome)]))
+    let env ← withImporting do
+      let (_, s) ← (importModulesCore imports).run shared
+      finalizeImport s imports {} 0 (leakEnv := false) (loadExts := false)
+    unless importedAlone env imports do
+      IO.eprintln s!"request {index}'s environment isn't the one an import of its modules alone makes: audit each in a run of its own"
+      return 4
+    IO.println (Json.compress (Json.mkObj [("request", toJson index), ("modules", toJson requests[index])]))
     let (owned, toolchainModules) ← printAudit env args.roots args.allPackages
     let base ← match bases.find? (·.1 == toolchainModules) with
       | some (_, base) => pure base

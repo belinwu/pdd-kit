@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { batchCredited, batchLineKind, endStep, frameStep, sharesProcess } from "./audit-batch-rules.ts";
+import { batchCredited, batchLineKind, endStep, frameStep, knownRequest, sharesProcess } from "./audit-batch-rules.ts";
 
 // pdd_spot: A source file and its SPOT file, whose proofs one Lake package builds, are audited in one process.
 //@ ensures \result === true
@@ -19,7 +19,7 @@ test("spotOtherPackageAlone", () => assert.equal(spotOtherPackageAlone(), false)
 // pdd_spot: The line opening a frame is read as one, in the order Lean prints its keys.
 //@ ensures \result === "open"
 export function spotOpenLine(): string {
-  return batchLineKind(["modules", "request", "shared"], ["strings", "integer", "boolean"]);
+  return batchLineKind(["modules", "request"], ["strings", "integer"]);
 }
 test("spotOpenLine", () => assert.equal(spotOpenLine(), "open"));
 
@@ -90,7 +90,7 @@ test("spotLineAfterEnd", () => assert.equal(spotLineAfterEnd(), -2));
 // pdd_spot: A run that exited 0, quietly, after ending both requests, both frames closed and read whole, is credited.
 //@ ensures \result === true
 export function spotCredited(): boolean {
-  return batchCredited(0, true, 2, 2, 2, 2);
+  return batchCredited(0, true, 2, 2, 2, 2, 0);
 }
 test("spotCredited", () => assert.equal(spotCredited(), true));
 
@@ -98,7 +98,7 @@ test("spotCredited", () => assert.equal(spotCredited(), true));
 //@ ensures \result === false
 export function spotLateRejection(): boolean {
   const notEnded = -1;
-  return batchCredited(3, false, 2, 1, 1, notEnded);
+  return batchCredited(3, false, 2, 1, 1, notEnded, 0);
 }
 test("spotLateRejection", () => assert.equal(spotLateRejection(), false));
 
@@ -106,36 +106,50 @@ test("spotLateRejection", () => assert.equal(spotLateRejection(), false));
 //@ ensures \result === false
 export function spotTruncated(): boolean {
   const notEnded = -1;
-  return batchCredited(0, true, 2, 2, 2, notEnded);
+  return batchCredited(0, true, 2, 2, 2, notEnded, 0);
 }
 test("spotTruncated", () => assert.equal(spotTruncated(), false));
 
 // pdd_spot: When one frame's audit lines don't read whole, such as a count that disagrees, no frame is credited.
 //@ ensures \result === false
 export function spotUncleanBody(): boolean {
-  return batchCredited(0, true, 2, 2, 1, 2);
+  return batchCredited(0, true, 2, 2, 1, 2, 0);
 }
 
 // pdd_spot: When one frame never closes, as when it was nested in another, no frame is credited, the closed one included.
 //@ ensures \result === false
 export function spotOneFrameOpen(): boolean {
-  return batchCredited(0, true, 2, 1, 1, 2);
+  return batchCredited(0, true, 2, 1, 1, 2, 0);
 }
 test("spotUncleanBody", () => assert.equal(spotUncleanBody(), false));
 test("spotOneFrameOpen", () => assert.equal(spotOneFrameOpen(), false));
+
+// pdd_spot: A frame line naming a request past those the run was given is a foreign one.
+//@ ensures \result === false
+export function spotRequestPastTheEnd(): boolean {
+  return knownRequest(2, 2);
+}
+test("spotRequestPastTheEnd", () => assert.equal(spotRequestPastTheEnd(), false));
+
+// pdd_spot: Two closed frames and the run's end don't earn credit when another line framed a request the run wasn't given.
+//@ ensures \result === false
+export function spotForeignFrame(): boolean {
+  return batchCredited(0, true, 2, 2, 2, 2, 1);
+}
+test("spotForeignFrame", () => assert.equal(spotForeignFrame(), false));
 
 // pdd_refute: count_alone_credits
 //@ skip
 //@ ensures \result === true
 export function refuteCountAloneCredits(): boolean {
-  return batchCredited(0, true, 2, 0, 2, 2);
+  return batchCredited(0, true, 2, 0, 2, 2, 0);
 }
 
 // pdd_refute: failed_run_credits
 //@ skip
 //@ ensures \result === true
 export function refuteFailedRunCredits(): boolean {
-  return batchCredited(3, true, 2, 2, 2, 2);
+  return batchCredited(3, true, 2, 2, 2, 2, 0);
 }
 
 // pdd_refute: swapped_modules_open
@@ -159,9 +173,16 @@ export function refuteReopenedFrameStaysClosed(): string {
   return frameStep("closed", "open", 0, 0, true);
 }
 
+// pdd_refute: foreign_frame_credits
+//@ skip
+//@ ensures \result === true
+export function refuteForeignFrameCredits(): boolean {
+  return batchCredited(0, true, 2, 2, 2, 2, 1);
+}
+
 // pdd_refute: single_request_credits
 //@ skip
 //@ ensures \result === true
 export function refuteSingleRequestCredits(): boolean {
-  return batchCredited(0, true, 1, 1, 1, 1);
+  return batchCredited(0, true, 1, 1, 1, 1, 0);
 }

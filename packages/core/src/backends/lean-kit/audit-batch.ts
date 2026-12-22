@@ -10,7 +10,7 @@
  * It imports only Node's own modules and pdd-kit modules that do, since the committed trust gate carries it.
  */
 import { parseLeanAudit } from "./audit-records.ts";
-import { batchCredited, endStep, frameStep, sharesProcess } from "./audit-batch-rules.ts";
+import { batchCredited, endStep, frameStep, knownRequest, sharesProcess } from "./audit-batch-rules.ts";
 import { readAuditBatch } from "../../readers/lean-audit-batch.ts";
 
 /** How one run of the audit ended and what it printed; a program that couldn't start ends with code null. */
@@ -29,10 +29,12 @@ export function creditedFrames(run: AuditRun, requests: readonly (readonly strin
   const states = requests.map(() => "waiting");
   const bodies = requests.map((): string[] => []);
   let ended = -1;
+  let foreign = 0;
   for (const line of records) {
     const count = line.kind === "end" ? line.count : 0;
     if (!Number.isSafeInteger(ended) || !Number.isSafeInteger(line.index) || !Number.isSafeInteger(count)) return none;
     ended = endStep(ended, line.kind, count);
+    if ((line.kind === "open" || line.kind === "close") && !knownRequest(line.index, requests.length)) foreign++;
     for (const [request, modules] of requests.entries()) {
       const sameModules = line.modules.length === modules.length && line.modules.every((module, at) => module === modules[at]);
       const before = states[request]!;
@@ -44,7 +46,7 @@ export function creditedFrames(run: AuditRun, requests: readonly (readonly strin
   const closed = states.filter(state => state === "closed").length;
   const clean = requests.filter((modules, request) => states[request] === "closed" && !parseLeanAudit(texts[request]!, modules).problems.length).length;
   if (!Number.isSafeInteger(ended)) return none;
-  return batchCredited(exit, run.stderr === "", requests.length, closed, clean, ended) ? texts : none;
+  return batchCredited(exit, run.stderr === "", requests.length, closed, clean, ended, foreign) ? texts : none;
 }
 
 /**

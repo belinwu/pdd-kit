@@ -10,7 +10,7 @@ import { readAuditBatch } from "../src/readers/lean-audit-batch.ts";
 const probe = await readFile(new URL("./fixtures/lean-audit/audit-output.jsonl", import.meta.url), "utf8");
 const empty = '{"module":"Empty"}\n{"constants":0}\n';
 const requests = [["Probe"], ["Empty"]];
-const open = (request: number, modules = requests[request]!) => JSON.stringify({ modules, request, shared: true });
+const open = (request: number, modules = requests[request]!) => JSON.stringify({ modules, request });
 const replayed = (request: number) => JSON.stringify({ replayed: request });
 /** PddKitAudit.lean's output for both requests, each framed, then its end. */
 const batch = [open(0), probe.trimEnd(), replayed(0), open(1), empty.trimEnd(), replayed(1), JSON.stringify({ requests: 2 })].join("\n") + "\n";
@@ -59,6 +59,11 @@ test("a frame naming other modules, opened twice, or holding another frame's lin
   assert.deepEqual(readAuditBatch(batch.replace(`${open(1)}\n`, `a line between them\n${open(1)}\n`)).unread, ["a line between them"]);
   assert.equal(readAuditBatch(batch.replace('"request":1', '"request":9007199254740993')).unread[0], open(1).replace('"request":1', '"request":9007199254740993'));
   assert.deepEqual(readAuditBatch(batch).unread, [], "the whole run reads");
+  // A frame line naming a request the run wasn't given, alone or around lines nothing reads.
+  const end = JSON.stringify({ requests: 2 });
+  assert.deepEqual(creditedFrames(ran(batch.replace(end, `${replayed(2)}\n${end}`)), requests), [undefined, undefined]);
+  assert.deepEqual(creditedFrames(ran(batch.replace(end, `${open(2, ["Other"])}\nnot json\n${replayed(2)}\n${end}`)), requests), [undefined, undefined]);
+  assert.deepEqual(creditedFrames(ran(batch.replace(end, `${open(-1, ["Other"])}\n${replayed(-1)}\n${end}`)), requests), [undefined, undefined]);
 });
 
 test("auditRequests audits two requests or more in one run, and each request it can't credit from it alone, as before", async () => {

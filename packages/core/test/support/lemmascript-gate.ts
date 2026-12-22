@@ -211,7 +211,7 @@ export function fakeRun(answers: { extract: Record<string, object>; audit: Recor
       if (args[0] !== "--request") return { code: 0, stdout: audit(args).join("\n"), stderr: "" };
       // One run for several requests, each framed (PddKitAudit.lean's auditBatch).
       const requests = args.join("\0").split("--request").slice(1).map(part => part.split("\0").filter(Boolean));
-      const framed = requests.flatMap((modules, request) => [JSON.stringify({ modules, request, shared: true }), ...audit(modules), JSON.stringify({ replayed: request })]);
+      const framed = requests.flatMap((modules, request) => [JSON.stringify({ modules, request }), ...audit(modules), JSON.stringify({ replayed: request })]);
       return { code: 0, stdout: [...framed, JSON.stringify({ requests: requests.length })].join("\n") + "\n", stderr: "" };
     }
     // git by the absolute path the gate finds on PATH, as it runs it: never by its name alone.

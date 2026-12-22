@@ -7,10 +7,10 @@ import { spawnProgramSync, thisNode } from "../../packages/core/src/program-laun
 const usage = `Checks that Lean's native audit and command reader give the trust gate the same account as lean --run: on the
 project pdd-status-trial.ts builds, and on copies of it changed to reach the gate's refusals, it runs
 \`pdd-kit tool lemmascript trust\` with a tools folder whose Lean programs run through the interpreter and with one
-whose native builds are installed, and the committed trust gate this checkout writes with the native one, and
-compares what each prints and its exit code. With a reference checkout, an earlier pdd-kit that audits each file in a
-run of its own, its \`trust\` with the native tools gives the same account too, and the same standard error but for the
-lines saying how Lean's programs ran.
+whose native builds are installed, and the committed trust gate this checkout writes with the native one. It compares
+the exit code and stdout of each, and stderr but for the lines saying how Lean's programs ran. With a reference
+checkout, an earlier pdd-kit that audits each file in a run of its own, its \`trust\` with the native tools must give
+the same too.
 
 Usage:
   node tests/support/lean-helper-parity.ts <trial> <interpreted tools> <native tools> <work> [<reference checkout>]
@@ -81,7 +81,7 @@ try {
     const errors = (stderr: string) => stderr.split("\n").filter(line => !/^(?:PddKitAudit|PddKitCommands) ran /.test(line)).join("\n");
     const ranAsChosen = variant.refusedFirst ? !/ran (natively|through)/.test(`${slow.stderr}${fast.stderr}${committed.stderr}`) : /PddKitAudit ran natively/.test(fast.stderr) && /PddKitAudit ran natively/.test(committed.stderr) && /PddKitAudit ran through Lean's interpreter/.test(slow.stderr);
     const same = slow.code === fast.code && slow.stdout === fast.stdout && fast.code === committed.code && fast.stdout === committed.stdout
-      && errors(slow.stderr) === errors(fast.stderr) && (earlier === undefined || (earlier.code === fast.code && earlier.stdout === fast.stdout && errors(earlier.stderr) === errors(fast.stderr)));
+      && errors(slow.stderr) === errors(fast.stderr) && errors(fast.stderr) === errors(committed.stderr) && (earlier === undefined || (earlier.code === fast.code && earlier.stdout === fast.stdout && errors(earlier.stderr) === errors(fast.stderr)));
     const expected = variant.expect.test(slow.stdout);
     console.log(`${same && expected && ranAsChosen ? "same" : "DIFFERENT"}  ${variant.name}: exit ${slow.code}/${fast.code}/${committed.code}${earlier === undefined ? "" : `/${earlier.code}`}, interpreted ${slow.seconds.toFixed(1)} s, native ${fast.seconds.toFixed(1)} s, committed gate native ${committed.seconds.toFixed(1)} s${earlier === undefined ? "" : `, reference ${earlier.seconds.toFixed(1)} s`}`);
     if (!same || !expected || !ranAsChosen) {

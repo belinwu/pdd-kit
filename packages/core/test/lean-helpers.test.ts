@@ -221,12 +221,13 @@ test("the native audit and command reader print and exit exactly as lean --run o
   // Several requests in one run: natively and through the interpreter alike, and each request's audit, as auditRequests
   // takes it from that run or from its own run alone, exactly what its own run alone gives.
   const batches: [scope: string[], requests: string[][], expect: RegExp][] = [
-    [[], [["Probe"], ["OrderA"]], /"shared":true/],
+    [[], [["Probe"], ["OrderA"]], /"request":1\}/],
     // Two files whose modules import the same modules in other orders, then swapped.
-    [[], [["OrderA"], ["OrderB"]], /"request":1,"shared":true/],
-    [[], [["OrderB"], ["OrderA"]], /"request":1,"shared":true/],
-    // A module that starts with no import the other does: each imported on its own.
-    [[], [["Bare"], ["Probe"]], /"request":1,"shared":false/],
+    [[], [["OrderA"], ["OrderB"]], /"request":1\}/],
+    [[], [["OrderB"], ["OrderA"]], /"request":1\}/],
+    // A module that starts with no import the other does: the run exits 4 before it imports anything, and each request
+    // is audited in a run of its own.
+    [[], [["Bare"], ["Probe"]], /^$/],
     // The kernel rejects the second request after the first's frame closed, or the first before the second's opens.
     [[], [["Probe"], ["Unchecked"]], /"replayed":0\}\n.*"request":1/s],
     [[], [["Unchecked"], ["Probe"]], /^(?![\s\S]*"request":1)/],
@@ -244,6 +245,7 @@ test("the native audit and command reader print and exit exactly as lean --run o
     const shown = args.join(" ");
     assert.deepEqual({ code: fast!.exit_code, stdout: fast!.stdout, stderr: fast!.stderr }, { code: slow!.exit_code, stdout: slow!.stdout, stderr: slow!.stderr }, shown);
     assert.match(slow!.stdout, expect, shown);
+    if (requests[0]![0] === "Bare") assert.equal(slow!.exit_code, 4, shown);
     const audit = async (argv: readonly string[]) => {
       const result = await runProcess((await helpers.command("PddKitAudit", realLean, leanAuditProgram, [...scope, ...argv])).argv, { cwd: project, env, signal });
       return { code: result.exit_code, stdout: result.stdout, stderr: result.stderr };

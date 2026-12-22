@@ -1,7 +1,7 @@
 /**
  * The rules pdd-kit runs Lean's audit of several files in one process by (audit-batch.ts), and credits each file's
  * audit from that one run by, as functions of plain values. One run of PddKitAudit.lean with `--request <modules>...`
- * prints, for each request in turn, a line opening its frame (`{"modules":[...],"request":i,"shared":b}`), the lines an
+ * prints, for each request in turn, a line opening its frame (`{"modules":[...],"request":i}`), the lines an
  * audit of those modules alone prints, then `{"replayed":i}` once Lean's kernel has checked that request's constants
  * again; and `{"requests":n}` once every request is done. The frames are credited only when the whole run went through;
  * otherwise each request is audited alone, in a run of its own, as it would be without the batch.
@@ -21,12 +21,12 @@ export function sharesProcess(pkg: string, otherPkg: string, modules: number, ot
  */
 export function batchLineKind(keys: string[], shapes: string[]): string {
   //@ requires keys.length === shapes.length
-  //@ ensures \result === "open" <==> (keys.length === 3 && keys[0] === "modules" && shapes[0] === "strings" && keys[1] === "request" && shapes[1] === "integer" && keys[2] === "shared" && shapes[2] === "boolean")
+  //@ ensures \result === "open" <==> (keys.length === 2 && keys[0] === "modules" && shapes[0] === "strings" && keys[1] === "request" && shapes[1] === "integer")
   //@ ensures \result === "close" <==> (keys.length === 1 && keys[0] === "replayed" && shapes[0] === "integer")
   //@ ensures \result === "end" <==> (keys.length === 1 && keys[0] === "requests" && shapes[0] === "integer")
   // A batch line is a frame's opening, its closing, the run's end, each only in exactly its shape, or a line of the audit in the frame
   //@ ensures \result === "open" || \result === "close" || \result === "end" || \result === "body"
-  if (keys.length === 3 && keys[0] === "modules" && shapes[0] === "strings" && keys[1] === "request" && shapes[1] === "integer" && keys[2] === "shared" && shapes[2] === "boolean") return "open";
+  if (keys.length === 2 && keys[0] === "modules" && shapes[0] === "strings" && keys[1] === "request" && shapes[1] === "integer") return "open";
   if (keys.length === 1 && keys[0] === "replayed" && shapes[0] === "integer") return "close";
   if (keys.length === 1 && keys[0] === "requests" && shapes[0] === "integer") return "end";
   return "body";
@@ -80,14 +80,22 @@ export function endStep(ended: number, kind: string, count: number): number {
   return -2;
 }
 
+/** Whether an opening or closing line naming request `index` names one of the `requests` the run was given. */
+export function knownRequest(index: number, requests: number): boolean {
+  // A frame's line names a request the run was given, numbered from 0
+  //@ ensures \result <==> (index >= 0 && index < requests)
+  return index >= 0 && index < requests;
+}
+
 /**
  * Whether a batch run's frames are credited as its requests' audits, all of them or none: the run's exit code (-1 when
  * it had none), whether its standard error is empty, how many requests it was given, how many of their frames are
  * closed after the last line (frameStep), how many of them the audit reader read whole, with no problem, closing count
- * included, and the requests the run says it finished (endStep).
+ * included, the requests the run says it finished (endStep), and how many opening or closing lines name a request it
+ * wasn't given (knownRequest).
  */
-export function batchCredited(exit: number, quiet: boolean, requests: number, closed: number, clean: number, ended: number): boolean {
-  // A batch's frames stand for its files' audits only when the run exited 0 with nothing on standard error after ending every request it was given, and every frame was opened, read whole with its closing count, and closed by the kernel's check
-  //@ ensures \result <==> (exit === 0 && quiet && requests >= 2 && closed === requests && clean === requests && ended === requests)
-  return exit === 0 && quiet && requests >= 2 && closed === requests && clean === requests && ended === requests;
+export function batchCredited(exit: number, quiet: boolean, requests: number, closed: number, clean: number, ended: number, foreign: number): boolean {
+  // A batch's frames stand for its files' audits only when the run exited 0 with nothing on standard error after ending every request it was given, every frame was opened, read whole with its closing count, and closed by the kernel's check, and no line framed a request it wasn't given
+  //@ ensures \result <==> (exit === 0 && quiet && requests >= 2 && closed === requests && clean === requests && ended === requests && foreign === 0)
+  return exit === 0 && quiet && requests >= 2 && closed === requests && clean === requests && ended === requests && foreign === 0;
 }

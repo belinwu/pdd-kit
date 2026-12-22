@@ -253,7 +253,7 @@ const module_backends_lean_kit_audit_batch_rules = (() => {
 /**
  * The rules pdd-kit runs Lean's audit of several files in one process by (audit-batch.ts), and credits each file's
  * audit from that one run by, as functions of plain values. One run of PddKitAudit.lean with `--request <modules>...`
- * prints, for each request in turn, a line opening its frame (`{"modules":[...],"request":i,"shared":b}`), the lines an
+ * prints, for each request in turn, a line opening its frame (`{"modules":[...],"request":i}`), the lines an
  * audit of those modules alone prints, then `{"replayed":i}` once Lean's kernel has checked that request's constants
  * again; and `{"requests":n}` once every request is done. The frames are credited only when the whole run went through;
  * otherwise each request is audited alone, in a run of its own, as it would be without the batch.
@@ -271,12 +271,12 @@ function sharesProcess(pkg, otherPkg, modules, otherModules) {
  */
 function batchLineKind(keys, shapes) {
     //@ requires keys.length === shapes.length
-    //@ ensures \result === "open" <==> (keys.length === 3 && keys[0] === "modules" && shapes[0] === "strings" && keys[1] === "request" && shapes[1] === "integer" && keys[2] === "shared" && shapes[2] === "boolean")
+    //@ ensures \result === "open" <==> (keys.length === 2 && keys[0] === "modules" && shapes[0] === "strings" && keys[1] === "request" && shapes[1] === "integer")
     //@ ensures \result === "close" <==> (keys.length === 1 && keys[0] === "replayed" && shapes[0] === "integer")
     //@ ensures \result === "end" <==> (keys.length === 1 && keys[0] === "requests" && shapes[0] === "integer")
     // A batch line is a frame's opening, its closing, the run's end, each only in exactly its shape, or a line of the audit in the frame
     //@ ensures \result === "open" || \result === "close" || \result === "end" || \result === "body"
-    if (keys.length === 3 && keys[0] === "modules" && shapes[0] === "strings" && keys[1] === "request" && shapes[1] === "integer" && keys[2] === "shared" && shapes[2] === "boolean")
+    if (keys.length === 2 && keys[0] === "modules" && shapes[0] === "strings" && keys[1] === "request" && shapes[1] === "integer")
         return "open";
     if (keys.length === 1 && keys[0] === "replayed" && shapes[0] === "integer")
         return "close";
@@ -337,18 +337,25 @@ function endStep(ended, kind, count) {
         return -1;
     return -2;
 }
+/** Whether an opening or closing line naming request `index` names one of the `requests` the run was given. */
+function knownRequest(index, requests) {
+    // A frame's line names a request the run was given, numbered from 0
+    //@ ensures \result <==> (index >= 0 && index < requests)
+    return index >= 0 && index < requests;
+}
 /**
  * Whether a batch run's frames are credited as its requests' audits, all of them or none: the run's exit code (-1 when
  * it had none), whether its standard error is empty, how many requests it was given, how many of their frames are
  * closed after the last line (frameStep), how many of them the audit reader read whole, with no problem, closing count
- * included, and the requests the run says it finished (endStep).
+ * included, the requests the run says it finished (endStep), and how many opening or closing lines name a request it
+ * wasn't given (knownRequest).
  */
-function batchCredited(exit, quiet, requests, closed, clean, ended) {
-    // A batch's frames stand for its files' audits only when the run exited 0 with nothing on standard error after ending every request it was given, and every frame was opened, read whole with its closing count, and closed by the kernel's check
-    //@ ensures \result <==> (exit === 0 && quiet && requests >= 2 && closed === requests && clean === requests && ended === requests)
-    return exit === 0 && quiet && requests >= 2 && closed === requests && clean === requests && ended === requests;
+function batchCredited(exit, quiet, requests, closed, clean, ended, foreign) {
+    // A batch's frames stand for its files' audits only when the run exited 0 with nothing on standard error after ending every request it was given, every frame was opened, read whole with its closing count, and closed by the kernel's check, and no line framed a request it wasn't given
+    //@ ensures \result <==> (exit === 0 && quiet && requests >= 2 && closed === requests && clean === requests && ended === requests && foreign === 0)
+    return exit === 0 && quiet && requests >= 2 && closed === requests && clean === requests && ended === requests && foreign === 0;
 }
-return { sharesProcess, batchLineKind, frameStep, endStep, batchCredited };
+return { sharesProcess, batchLineKind, frameStep, endStep, knownRequest, batchCredited };
 })();
 
 // workflows/lib/printed-path.ts
@@ -444,7 +451,7 @@ const module_backends_lean_kit_audit_batch = (() => {
  * It imports only Node's own modules and pdd-kit modules that do, since the committed trust gate carries it.
  */
 const { parseLeanAudit } = module_backends_lean_kit_audit_records;
-const { batchCredited, endStep, frameStep, sharesProcess } = module_backends_lean_kit_audit_batch_rules;
+const { batchCredited, endStep, frameStep, knownRequest, sharesProcess } = module_backends_lean_kit_audit_batch_rules;
 const { readAuditBatch } = module_readers_lean_audit_batch;
 /**
  * The lines each request's frame of a batch run holds, as the run of the audit on that request's modules alone would
@@ -460,11 +467,14 @@ function creditedFrames(run, requests) {
     const states = requests.map(() => "waiting");
     const bodies = requests.map(() => []);
     let ended = -1;
+    let foreign = 0;
     for (const line of records) {
         const count = line.kind === "end" ? line.count : 0;
         if (!Number.isSafeInteger(ended) || !Number.isSafeInteger(line.index) || !Number.isSafeInteger(count))
             return none;
         ended = endStep(ended, line.kind, count);
+        if ((line.kind === "open" || line.kind === "close") && !knownRequest(line.index, requests.length))
+            foreign++;
         for (const [request, modules] of requests.entries()) {
             const sameModules = line.modules.length === modules.length && line.modules.every((module, at) => module === modules[at]);
             const before = states[request];
@@ -478,7 +488,7 @@ function creditedFrames(run, requests) {
     const clean = requests.filter((modules, request) => states[request] === "closed" && !parseLeanAudit(texts[request], modules).problems.length).length;
     if (!Number.isSafeInteger(ended))
         return none;
-    return batchCredited(exit, run.stderr === "", requests.length, closed, clean, ended) ? texts : none;
+    return batchCredited(exit, run.stderr === "", requests.length, closed, clean, ended, foreign) ? texts : none;
 }
 /**
  * Each request's audit, as a run of the audit on its modules alone gives it, in the requests' order. `audit(args)` runs
@@ -5251,12 +5261,12 @@ const leanHelperPin = {
     toolchain: leanToolchainPin.toolchain,
     sources: {
         lakefile: "11d4a7951542ff521e499e247322c96eec892f288aef078a257944497aa25f89",
-        PddKitAudit: "e22de47fa3ed7f818ed15b34920c3822f2c60af0110ee1aa9fb6d21919cd0e59",
+        PddKitAudit: "7a6a5517d1a1a1bb01847c42835ca61786408fa065b54332f49ed20beb5dfc5a",
         PddKitCommands: "e8c4405ce391a2e7e1510e011142eeec7643eb14a364b0a0738bb1bd64a59fe4",
     },
     binaries: {
         "linux-x64": {
-            PddKitAudit: "504967b8b28194d915b90aa35b1f0481d92afbcff1a8bf265b980460edf22879",
+            PddKitAudit: "ab12d81bfdfedd3a850a717c0a13bfd994e5a7b29e97395dbcbbf6bbda51b496",
             PddKitCommands: "79fd4ef61c152cda33bbfba3148a7bd70e9735a9301185ed8ca517feb70980a0",
         },
     },

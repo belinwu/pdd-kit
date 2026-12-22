@@ -63,7 +63,7 @@ test("runLeanAudits audits a package's files in one run, each as runLeanAudit wo
   const dir = await scratch();
   await writeFile(join(dir, "lean-toolchain"), "leanprover/lean4:v4.34.0\n");
   await writeFile(join(dir, "printed.txt"), captured);
-  const frame = (request: number) => [JSON.stringify({ modules: ["Probe"], request, shared: true }), captured.trimEnd(), JSON.stringify({ replayed: request })];
+  const frame = (request: number) => [JSON.stringify({ modules: ["Probe"], request }), captured.trimEnd(), JSON.stringify({ replayed: request })];
   await writeFile(join(dir, "batch.txt"), [...frame(0), ...frame(1), JSON.stringify({ requests: 2 }), ""].join("\n"));
   const runs = join(dir, "runs.txt");
   // lake env <lean> --run <program> <args>: the whole batch for --request, else one audit alone.

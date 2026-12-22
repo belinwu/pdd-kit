@@ -17,5 +17,8 @@ prove_correct endStep by
   velvet_vcgen [endStep] with (expose_names; try finish)
   all_goals (simp only [Pure.endStep] at *; split_ifs <;> grind)
 
+prove_correct knownRequest by
+  velvet_vcgen [knownRequest] with finish [Pure.knownRequest]
+
 prove_correct batchCredited by
   velvet_vcgen [batchCredited] with finish [Pure.batchCredited]
