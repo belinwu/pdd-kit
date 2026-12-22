@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 
-import { leanAuditProgram, parseLeanAudit, runLeanAudit, type LeanAudit } from "../src/backends/lean-kit/audit.ts";
+import { leanAuditProgram, parseLeanAudit, runLeanAudit, runLeanAudits, type LeanAudit } from "../src/backends/lean-kit/audit.ts";
 import { temporary } from "./support/hermetic.ts";
 import { fakeElanHome } from "./support/lemmascript-project.ts";
 import { programFile, writeStandIn } from "./support/stand-in.ts";
@@ -57,4 +57,25 @@ test("runLeanAudit reads the audit program's whole output and fails on a nonzero
   assert.equal((await readFile(join(dir, "args.txt"), "utf8")).trim(), `env ${join(elanHome, "toolchains", "leanprover--lean4---v4.34.0", "bin", programFile("lean"))} --run ${leanAuditProgram} Probe`);
   const failed = await runLeanAudit(dir, { ...options, env: { ...process.env, ELAN_HOME: elanHome, PATH: `${bin}${delimiter}${process.env.PATH}`, FAKE_EXIT: "1" } });
   assert.deepEqual([failed.ok, failed.problems], [false, ["the audit exited 1"]]);
+});
+
+test("runLeanAudits audits a package's files in one run, each as runLeanAudit would alone, and alone after a run it can't credit", async () => {
+  const dir = await scratch();
+  await writeFile(join(dir, "lean-toolchain"), "leanprover/lean4:v4.34.0\n");
+  await writeFile(join(dir, "printed.txt"), captured);
+  const frame = (request: number) => [JSON.stringify({ modules: ["Probe"], request }), captured.trimEnd(), JSON.stringify({ replayed: request })];
+  await writeFile(join(dir, "batch.txt"), [...frame(0), ...frame(1), JSON.stringify({ requests: 2 }), ""].join("\n"));
+  const runs = join(dir, "runs.txt");
+  // lake env <lean> --run <program> <args>: the whole batch for --request, else one audit alone.
+  const elanHome = await fakeElanHome(`#!/bin/sh\necho "$5" >> ${JSON.stringify(runs)}\nif [ "$5" = --request ]; then cat ${JSON.stringify(join(dir, "batch.txt"))}; exit \${BATCH_EXIT:-0}; fi\ncat ${JSON.stringify(join(dir, "printed.txt"))}\n`);
+  const options = { signal: AbortSignal.timeout(30_000), timeoutMs: 10_000 };
+  const env = { ...process.env, ELAN_HOME: elanHome };
+  const alone = await runLeanAudit(dir, { ...options, modules: ["Probe"], env });
+  assert.equal(alone.ok, true, alone.problems.join("\n"));
+  await writeFile(runs, "");
+  assert.deepEqual(await runLeanAudits(dir, { ...options, requests: [["Probe"], ["Probe"]], env }), [alone, alone]);
+  assert.deepEqual((await readFile(runs, "utf8")).trim().split("\n"), ["--request"], "one run for both");
+  await writeFile(runs, "");
+  assert.deepEqual(await runLeanAudits(dir, { ...options, requests: [["Probe"], ["Probe"]], env: { ...env, BATCH_EXIT: "3" } }), [alone, alone]);
+  assert.deepEqual((await readFile(runs, "utf8")).trim().split("\n"), ["--request", "Probe", "Probe"], "the run exited 3, so each audit ran alone");
 });

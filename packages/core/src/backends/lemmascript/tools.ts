@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 
 import { runProcess, tail } from "../../workflows/lib/processes.ts";
+import { runLeanAudits, type LeanAudit } from "../lean-kit/audit.ts";
+import { auditGroups } from "../lean-kit/audit-batch.ts";
 import { describeAxioms } from "../lean-kit/axioms.ts";
 import { pinnedLeanEnvironment, pinnedLeanInstalled } from "../lean-kit/elan.ts";
 import { leanMarkers } from "../lean-kit/markers.ts";
@@ -93,9 +95,11 @@ async function reportUnit(args: readonly string[], signal: AbortSignal): Promise
     translated.set(file, "problem" in extracted ? [] : extracted.report.functions);
   }
   const lsc = typedInfoOnce(cwd, signal);
+  const axioms = args.includes("--axioms");
+  const audits = axioms ? await auditsTogether(named, cwd, signal) : new Map<string, LeanAudit>();
   for (const [index, shown] of names.entries()) {
     if (names.length > 1) lines.push(`== ${shown}`);
-    lines.push(...await reportFile(named[index]!, shown, unit, translated, extractOf, lsc, args.includes("--axioms"), cwd, signal));
+    lines.push(...await reportFile(named[index]!, shown, unit, translated, extractOf, lsc, axioms, audits, cwd, signal));
   }
   return lines.join("\n");
 }
@@ -122,7 +126,29 @@ function typedInfoOnce(cwd: string, signal: AbortSignal): LscRunner {
  * The report on one file of `unit`, the files the backend's check reads together, after the lsc version line, with
  * `translated` the functions lsc extracts from each of them.
  */
-async function reportFile(file: string, shown: string, unit: readonly string[], translated: ReadonlyMap<string, readonly ExtractedFunction[]>, extractOf: (file: string) => ReturnType<typeof lscExtract>, lsc: LscRunner, axioms: boolean, cwd: string, signal: AbortSignal): Promise<string[]> {
+/** The Lean modules written for `file`, named as lsc names its modules, that are there: its types, def, spec and proof. */
+async function leanModulesPresent(file: string): Promise<string[]> {
+  const base = leanBase(file, await read(file) ?? "");
+  return (await Promise.all((["types", "def", "spec", "proof"] as const).map(async part => await read(leanFile(base, part)) === undefined ? undefined : leanModule(base, part)))).filter((module): module is string => module !== undefined);
+}
+
+/**
+ * Lean's audit of each of `files` whose Lake package holds another of them, by file: the files of one package audited in
+ * one run, each in an environment of its own, as each would be alone (runLeanAudits).
+ */
+async function auditsTogether(files: readonly string[], cwd: string, signal: AbortSignal): Promise<Map<string, LeanAudit>> {
+  const root = await projectRoot(cwd, signal);
+  const found = await Promise.all(files.map(async file => ({ file, pkg: await lakePackage(file, root) ?? "", modules: await leanModulesPresent(file) })));
+  const audits = new Map<string, LeanAudit>();
+  for (const group of auditGroups(found, entry => entry.pkg, entry => entry.modules)) {
+    if (group.length < 2) continue;
+    const run = await runLeanAudits(group[0]!.pkg, { signal, requests: group.map(entry => entry.modules) });
+    for (const [at, entry] of group.entries()) audits.set(entry.file, run[at]!);
+  }
+  return audits;
+}
+
+async function reportFile(file: string, shown: string, unit: readonly string[], translated: ReadonlyMap<string, readonly ExtractedFunction[]>, extractOf: (file: string) => ReturnType<typeof lscExtract>, lsc: LscRunner, axioms: boolean, audits: ReadonlyMap<string, LeanAudit>, cwd: string, signal: AbortSignal): Promise<string[]> {
   const lines: string[] = [];
   // The pinned toolchain's own lake, run in the unit's own Lake package as its build is: the package the build finds from
   // the project's root, whose lean-toolchain must name that toolchain (see pinnedLeanEnvironment). Never a lake on PATH.
@@ -183,11 +209,11 @@ async function reportFile(file: string, shown: string, unit: readonly string[], 
     for (const entry of extracted.report.functions) lines.push(proof !== undefined && hasProveCorrect(proof, entry.name) ? `${entry.name}: has a prove_correct` : `NO PROOF ${entry.name}: ${printedPath(base.name)}.proof.lean has no prove_correct ${entry.name}`);
   }
   if (axioms) {
-    const present = (await Promise.all((["types", "def", "spec", "proof"] as const).map(async part => await read(leanFile(base, part)) === undefined ? undefined : leanModule(base, part)))).filter((module): module is string => module !== undefined);
+    const present = await leanModulesPresent(file);
     lines.push(...pkg === undefined ? [`No Lake package for ${shown}: no lakefile beside its package.json, so no axiom audit.`]
       : !present.length ? [`No Lean modules beside ${shown}, so no axiom audit.`]
       : "problem" in lean ? [`PROBLEM no axiom audit: ${lean.problem}`]
-      : await describeAxioms(pkg, present, signal));
+      : await describeAxioms(pkg, present, signal, { audit: audits.get(file) }));
   }
   return lines;
 }

@@ -15,6 +15,8 @@
   "packages/core/src/backends/install-lock-rules.ts": 73,
   "packages/core/src/backends/install-rules.test.ts": 54,
   "packages/core/src/backends/install-rules.ts": 54,
+  "packages/core/src/backends/lean-kit/audit-batch-rules.test.ts": 80,
+  "packages/core/src/backends/lean-kit/audit-batch-rules.ts": 80,
   "packages/core/src/backends/lean-kit/audit-rules.test.ts": 172,
   "packages/core/src/backends/lean-kit/audit-rules.ts": 99,
   "packages/core/src/backends/lean-kit/helper-rules.test.ts": 80,

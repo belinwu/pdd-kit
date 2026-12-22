@@ -337,6 +337,13 @@
   },
   {
     "rule": "TR-3",
+    "file": "packages/core/src/backends/lean-kit/audit-batch.ts",
+    "symbol": "creditedFrames",
+    "count": 1,
+    "reason": "reads the output of Lean's audit its caller passes in, which runs as the audit of one file runs, without LC_ALL=C, so that each file's frame is byte for byte what that audit prints: Lean prints JSON whose keys, numbers and names no locale changes"
+  },
+  {
+    "rule": "TR-3",
     "file": "packages/core/src/backends/lean-kit/axioms.ts",
     "symbol": "describeAxioms",
     "count": 2,

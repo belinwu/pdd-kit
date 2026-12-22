@@ -108,7 +108,9 @@ knowledge:
     contents: |
       node packages/core/scripts/lean-helpers.ts pins   (pins for the native Lean audit and command reader, this platform; ~10 s)
       PDD_KIT_REAL_LEAN=1 node --import ./packages/core/test/support/hermetic.ts --test --test-force-exit packages/core/test/lean-helpers.test.ts
-      node tests/support/lean-helper-parity.ts <trial> <tools without lean-helpers> <tools with lean-helpers> <work folder>
+      node tests/support/lean-helper-parity.ts <trial> <tools without lean-helpers> <tools with lean-helpers> <work folder> [<reference checkout>]
+      A reference checkout (an earlier branch, run git worktree add then npm install in it; a symlinked node_modules resolves the workspace packages back to this checkout) must give the same trust accounts; both versions' helpers can share one tools folder, since each installs under its own source digest: run node packages/core/scripts/lean-helpers.ts install in each with that PDD_KIT_TOOLS_HOME.
+      PddKitAudit.lean --request <modules>... audits several files' modules in one run (lean-kit/audit-batch.ts); after any edit to it, rerun pins, copy them into leanHelperPin, and regenerate both trust gates.
       Lean native builds are reproducible across folders, toolchain paths and HOME, so binary SHA-256s are pinned in lean-kit/helpers.ts. A tools folder for experiments: cp -al ~/.pdd-kit/tools/lemmascript into a folder on the same filesystem.
   - name: trust-gate
     contents: |

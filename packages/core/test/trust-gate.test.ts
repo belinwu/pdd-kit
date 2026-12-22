@@ -2040,14 +2040,26 @@ async function lemmascriptAblations(t: TestContext, ablations: readonly Lemmascr
   /** Each variant the account still justified, or whose lines or count of problems weren't the ones it causes. */
   const held: string[] = [];
   for (const ablation of process.platform === "win32" ? ablations.filter(entry => entry.windows) : ablations) {
-    if (ablation.run !== undefined) assert.ok(whole.includes(ablation.run), `${ablation.name}: the account runs ${ablation.run}; it ran ${whole.join(", ")}`);
+    if (ablation.run !== undefined) assert.ok(whole.includes(ablation.run) || (ablation.run.startsWith("audit ") && whole.includes("audit --request")), `${ablation.name}: the account runs ${ablation.run}; it ran ${whole.join(", ")}`);
     const path = ablation.source === undefined ? undefined : join(root, ablation.source.file);
     const text = path === undefined ? undefined : await readFile(path, "utf8");
     if (path !== undefined) await writeFile(path, ablation.source!.change(text!));
     let applied = 0;
     const result = await account(async (argv, cwd, env) => {
       const answer = await fakeRun({ ...lemmascriptAnswers, ...ablation.answers })(argv, cwd, env);
-      if (ablation.run === undefined || lemmascriptRunKey(asLsc(argv)) !== ablation.run) return answer;
+      const key = lemmascriptRunKey(asLsc(argv));
+      // One run audits every file's modules, each in a frame of its own (audit-batch.ts): a change to one file's audit is
+      // made to its frame there, and to the run of its audit alone, which comes when the frames aren't credited.
+      if (key === "audit --request" && ablation.run?.startsWith("audit ")) {
+        const lines = answer.stdout.split("\n").filter(line => line.trim());
+        const opened = lines.findIndex(line => (JSON.parse(line) as { modules?: string[] }).modules?.[0] === ablation.run!.slice("audit ".length));
+        if (opened < 0) return answer;
+        const closed = lines.findIndex((line, at) => at > opened && Object.hasOwn(JSON.parse(line) as object, "replayed"));
+        const changed = ablation.change!({ code: 0, stdout: lines.slice(opened + 1, closed).join("\n"), stderr: "" }, env);
+        applied++;
+        return { code: changed.code === 0 ? answer.code : changed.code, stdout: [...lines.slice(0, opened + 1), ...changed.stdout.split("\n").filter(line => line.trim()), ...lines.slice(closed)].join("\n"), stderr: `${answer.stderr}${changed.stderr}` };
+      }
+      if (ablation.run === undefined || key !== ablation.run) return answer;
       applied++;
       return ablation.change!(answer, env);
     }, ablation.options);
@@ -2964,9 +2976,8 @@ test("LemmaScript: each Lake package's modules are built before Lean's audit rea
   assert.deepEqual(built.lakeRuns.map(argv => argv.slice(1)), [
     ["build", "+«a.def»", "+«a.proof»", "+«b.types»", "+«b.def»", "+«b.proof»"],
     // Lean by the name this system gives its program: lean.exe on Windows.
-    ["env", join(dirname(pinnedLake()), programFile("lean")), "--run", "PddKitAudit.lean", "«a.def»", "«a.proof»"],
-    ["env", join(dirname(pinnedLake()), programFile("lean")), "--run", "PddKitAudit.lean", "«b.types»", "«b.def»", "«b.proof»"],
-  ], "one build of the package's modules, then each file's audit");
+    ["env", join(dirname(pinnedLake()), programFile("lean")), "--run", "PddKitAudit.lean", "--request", "«a.def»", "«a.proof»", "--request", "«b.types»", "«b.def»", "«b.proof»"],
+  ], "one build of the package's modules, then one run auditing each file's modules in an environment of its own");
 
   const broken = await gate({ code: 1, stdout: "✖ [3/5] Building «b.proof»\nerror: ././src/b.proof.lean:6:2: unsolved goals\nx : Int\n⊢ False\nerror: build failed", stderr: "" });
   assert.equal(broken.ok, false);
@@ -3215,7 +3226,7 @@ test("LemmaScript: a test file whose name is near the system's 255-byte limit st
   assert.deepEqual((await readdir(join(root, "src"))).filter(name => name.includes("pdd-kit")), [], "the scratch files are gone");
 });
 
-test("LemmaScript: files' Lean runs go side by side, but one lsc gen at a time, with only its own scratch copy there; every file reports and the lines keep the files' order, whatever jobs says; a run that throws stops the rest only after the runs started end", { skip: needsTypeScript }, async t => {
+test("LemmaScript: Lean's audits of a package's files go in one run first; their refute checks go side by side, but one lsc gen at a time, with only its own scratch copy there; every file reports and the lines keep the files' order, whatever jobs says; a run that throws stops the rest only after the runs started end", { skip: needsTypeScript }, async t => {
   const spots = (module: string) => [
     "import { clamp } from \"./clamp\";", `//@ lean-module ${module}`, "",
     "// pdd_spot: inside", "//@ ensures \\result === 5", "export function inside(): number {", "  return clamp(5, 0, 10);", "}", "",
@@ -3270,26 +3281,59 @@ test("LemmaScript: files' Lean runs go side by side, but one lsc gen at a time, 
   }
   assert.deepEqual((await readdir(join(root, "src"))).filter(name => name.includes("pdd-kit-refute")), [], "the scratch files are gone");
 
-  // When one file's run throws, no file's run starts after it, and the gate throws only once the runs already started
-  // have ended.
+  // Lean's audits of the package's files go in one run, before any refute check: when it throws, no refute check starts.
   let active = 0;
-  const audited: string[] = [];
-  const crashing: Run = async (argv, cwd, env) => {
+  const crashing = (crashOn: (argv: readonly string[]) => Promise<boolean>, seen: string[]): Run => async (argv, cwd, env) => {
     active++;
     try {
-      const audit = argv[0] === pinnedLake() && argv[1] === "env";
-      if (audit) audited.push(argv.at(-1)!);
-      if (audit && argv.some(arg => arg.includes("firstspots"))) throw new Error("the audit crashed");
-      // The other file's audit takes its time, so the crash comes while it runs.
-      if (audit) for (let turn = 0; turn < 50; turn++) await new Promise(done => setImmediate(done));
+      const [program, command] = asLsc(argv);
+      if (program === "lsc" && command === "gen" && env?.PDD_KIT_LSC_GEN_NONCE === undefined) seen.push(await readFile(argv.at(-1)!, "utf8"));
+      if (await crashOn(argv)) throw new Error("the run crashed");
+      // Every other run takes its time, so the crash comes while the runs beside it go on.
+      for (let turn = 0; turn < 50; turn++) await new Promise(done => setImmediate(done));
       return await fake(argv, cwd, env);
     } finally {
       active--;
     }
   };
-  await assert.rejects(lemmascriptTrust({ files: files.map(file => join(root, file)), root, auditProgram: "PddKitAudit.lean", typescript: typescript!, run: crashing, jobs: 2 }), /the audit crashed/);
+  const refuteGens: string[] = [];
+  const auditing = async (argv: readonly string[]) => argv[0] === pinnedLake() && argv[1] === "env" && argv.includes("--request");
+  await assert.rejects(lemmascriptTrust({ files: files.map(file => join(root, file)), root, auditProgram: "PddKitAudit.lean", typescript: typescript!, run: crashing(auditing, refuteGens), jobs: 2 }), /the run crashed/);
   assert.equal(active, 0, "every run already started has ended");
-  assert.ok(!audited.some(module => module.includes("secondspots")), `no file's run starts after the crash: ${audited.join(", ")}`);
+  assert.deepEqual(refuteGens, [], "no refute check starts after the audits' run crashed");
+
+  // When one file's refute check throws, no file's starts after it, and the gate throws only once the checks already
+  // started have ended.
+  const third = await project(t, {
+    "package.json": "{}\n", "lakefile.lean": "", "tsconfig.json": sharedTsconfig,
+    "src/clamp.ts": "export function clamp(x: number, lo: number, hi: number): number { return x; }\n",
+    "src/clamp.def.lean": "", "src/clamp.proof.lean": "",
+    ...Object.fromEntries(["first", "second", "third"].flatMap(name => [[`src/${name}.test.ts`, spots(`${name}spots`)], [`src/${name}spots.def.lean`, ""], [`src/${name}spots.proof.lean`, proof(`${name}spots`)]])),
+  });
+  const thirdFiles = ["src/first.test.ts", "src/second.test.ts", "src/third.test.ts"];
+  const started: string[] = [];
+  const firstGen = async (argv: readonly string[]) => {
+    const [program, command] = asLsc(argv);
+    return program === "lsc" && command === "gen" && (await readFile(argv.at(-1)!, "utf8").catch(() => "")).includes("lean-module firstspots");
+  };
+  const thirdAnswers = { ...answers, extract: { ...answers.extract, "third.test.ts": answers.extract["first.test.ts"] }, audit: { ...answers.audit, thirdspots: provedAudit("thirdspots", "inside") }, files: thirdFiles };
+  const thirdFake = fakeRun(thirdAnswers);
+  const thirdRun: Run = async (argv, cwd, env) => {
+    active++;
+    try {
+      const [program, command] = asLsc(argv);
+      if (program === "lsc" && command === "gen" && env?.PDD_KIT_LSC_GEN_NONCE === undefined) started.push(await readFile(argv.at(-1)!, "utf8"));
+      if (await firstGen(argv)) throw new Error("the refute check crashed");
+      for (let turn = 0; turn < 50; turn++) await new Promise(done => setImmediate(done));
+      return await thirdFake(argv, cwd, env);
+    } finally {
+      active--;
+    }
+  };
+  await assert.rejects(lemmascriptTrust({ files: thirdFiles.map(file => join(third, file)), root: third, auditProgram: "PddKitAudit.lean", typescript: typescript!, run: thirdRun, jobs: 2 }), /the refute check crashed/);
+  assert.equal(active, 0, "every run already started has ended");
+  assert.ok(started.some(text => text.includes("lean-module firstspots")), "the first file's refute check ran");
+  assert.ok(!started.some(text => text.includes("lean-module thirdspots")), "no file's refute check starts after the crash");
 });
 
 test("LemmaScript: the refuted-SPOT check's copy changes only its //@ skip and //@ lean-module directive lines, so the pinned lsc extracts every clause byte for byte as the test file states it, a string holding the directive's text included; a //@ lean-module <name> anywhere else stops it", { skip: needsTypeScript }, async t => {
