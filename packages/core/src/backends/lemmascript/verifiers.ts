@@ -2,12 +2,13 @@ import { stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
 import { completeGitList } from "../../readers/git-list.ts";
-import { printedPath } from "../../workflows/lib/printed-path.ts";
+import { printedPath, printedTail } from "../../workflows/lib/printed-path.ts";
 import { runProcess } from "../../workflows/lib/processes.ts";
 import { repositoryTop } from "../contained.ts";
 import { containedFolder } from "../contained-writes.ts";
 import { pinnedToolHome, ToolInstallStop } from "../install.ts";
 import { elanLeanInstalled } from "../lean-kit/elan.ts";
+import { installLeanHelpers } from "../lean-kit/helper-build.ts";
 import { leanToolchainPin } from "../lean-kit/pins.ts";
 import { programOnPath } from "../path-program.ts";
 import { verifierText, verifierTool } from "../verifier-archives.ts";
@@ -98,6 +99,8 @@ export async function installLemmaScript(cwd: string, signal: AbortSignal, setup
   if ("problem" in installed && !("missing" in installed)) throw new ToolInstallStop(lean.tool, lean.version, installed.problem);
   await pinnedLsc(signal);
   if ("missing" in installed) await pinnedToolHome(lean, signal);
+  const helpers = await installLeanHelpers(signal);
+  if (helpers !== undefined) process.stderr.write(`${printedTail(helpers)}\n`);
   const top = await repositoryTop(cwd) ?? cwd;
   if (await built(join(top, ".pdd-kit", "vendor"))) return;
   const roots = new Set<string>();

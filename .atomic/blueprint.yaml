@@ -98,6 +98,12 @@ knowledge:
     contents: |
       node tests/support/pdd-status-trial.ts ~/dev/sandbox/pdd-status-trial [--force] [--skip-mutation]
       Builds a TypeScript refunds project there and records every /pdd-status step with the real tools and a real LemmaScript proof, one git commit per step. About 5 minutes with --skip-mutation, much longer with mutation testing. Then: cd <dir> && pdd-kit tool progress watch.
+  - name: lean-helpers
+    contents: |
+      node packages/core/scripts/lean-helpers.ts pins   (pins for the native Lean audit and command reader, this platform; ~10 s)
+      PDD_KIT_REAL_LEAN=1 node --import ./packages/core/test/support/hermetic.ts --test --test-force-exit packages/core/test/lean-helpers.test.ts
+      node tests/support/lean-helper-parity.ts <trial> <tools without lean-helpers> <tools with lean-helpers> <work folder>
+      Lean native builds are reproducible across folders, toolchain paths and HOME, so binary SHA-256s are pinned in lean-kit/helpers.ts. A tools folder for experiments: cp -al ~/.pdd-kit/tools/lemmascript into a folder on the same filesystem.
   - name: trust-gate
     contents: |
       node packages/core/scripts/trust-gate.ts
