@@ -51,7 +51,8 @@ def spotLaterFrameKeepsClosed  : String :=
   frameStep "closed" "open" 1 0 true
 
 def spotEndCounts  : Int :=
-  endStep (-1) "end" 2
+  let notEnded := -1
+  endStep notEnded "end" 2
 
 def spotLineAfterEnd  : Int :=
   endStep 2 "body" 0
@@ -60,10 +61,12 @@ def spotCredited  : Bool :=
   batchCredited 0 true 2 2 2 2
 
 def spotLateRejection  : Bool :=
-  batchCredited 3 false 2 1 1 (-1)
+  let notEnded := -1
+  batchCredited 3 false 2 1 1 notEnded
 
 def spotTruncated  : Bool :=
-  batchCredited 0 true 2 2 2 (-1)
+  let notEnded := -1
+  batchCredited 0 true 2 2 2 notEnded
 
 def spotUncleanBody  : Bool :=
   batchCredited 0 true 2 2 1 2

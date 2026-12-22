@@ -75,7 +75,8 @@ test("spotLaterFrameKeepsClosed", () => assert.equal(spotLaterFrameKeepsClosed()
 // pdd_spot: The run's end line names how many requests it finished.
 //@ ensures \result === 2
 export function spotEndCounts(): number {
-  return endStep(-1, "end", 2);
+  const notEnded = -1;
+  return endStep(notEnded, "end", 2);
 }
 test("spotEndCounts", () => assert.equal(spotEndCounts(), 2));
 
@@ -96,14 +97,16 @@ test("spotCredited", () => assert.equal(spotCredited(), true));
 // pdd_spot: When the kernel rejects the second request, the run exits 3, and the first request's closed frame isn't credited either.
 //@ ensures \result === false
 export function spotLateRejection(): boolean {
-  return batchCredited(3, false, 2, 1, 1, -1);
+  const notEnded = -1;
+  return batchCredited(3, false, 2, 1, 1, notEnded);
 }
 test("spotLateRejection", () => assert.equal(spotLateRejection(), false));
 
 // pdd_spot: Output cut before the run's end isn't credited, even with exit 0 and both frames closed.
 //@ ensures \result === false
 export function spotTruncated(): boolean {
-  return batchCredited(0, true, 2, 2, 2, -1);
+  const notEnded = -1;
+  return batchCredited(0, true, 2, 2, 2, notEnded);
 }
 test("spotTruncated", () => assert.equal(spotTruncated(), false));
 
