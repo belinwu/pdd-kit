@@ -1,7 +1,7 @@
 import { lstat, readFile } from "node:fs/promises";
 import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 
-import { defaultMaxStdoutBytes, runProcess, tail } from "../../workflows/lib/processes.ts";
+import { defaultMaxStdoutBytes, runProcess, shellQuote, tail } from "../../workflows/lib/processes.ts";
 import { leanAuditsFrom, runLeanAudits, type LeanAudit } from "../lean-kit/audit.ts";
 import { auditGroups } from "../lean-kit/audit-batch.ts";
 import { describeAxioms } from "../lean-kit/axioms.ts";
@@ -349,7 +349,8 @@ async function snapshot(root: string, inputs: readonly string[], signal: AbortSi
  * there is none.
  */
 async function gateReport(names: readonly string[], root: string, inputs: readonly string[], before: string, audits: ReadonlyMap<string, GateAudit>, signal: AbortSignal): Promise<string> {
-  const standalone = `pdd-kit tool lemmascript report --axioms ${names.join(" ")}`;
+  // The command as a shell runs it, each file one word whatever it holds.
+  const standalone = `pdd-kit tool lemmascript report --axioms ${names.map(shellQuote).join(" ")}`;
   const present = (await Promise.all(inputs.map(async path => await lstat(path).then(() => true, () => false) ? [path] : []))).flat();
   const paths = present.map(path => {
     const from = relative(root, path);

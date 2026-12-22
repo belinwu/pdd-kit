@@ -77,6 +77,7 @@ test("trust --report prints the gate's account and exit code unchanged, then the
     assert.equal(separate, 2, "trust and report --axioms each audit the unit");
     assert.equal(combined, 1, "trust --report audits it once");
     await inProject(cwd, async () => {
+      assert.equal((await tool("trust", "src/clamp.ts")).code, 0);
       const without = (await readReceipt(cwd, "lemmascript", "trust"))?.runs[0];
       assert.equal((await tool("trust", "--report", "src/clamp.ts")).code, 0);
       const withReport = (await readReceipt(cwd, "lemmascript", "trust"))?.runs[0];
@@ -193,4 +194,18 @@ test("the gate's runner reads a character whose bytes two reads split as itself,
   const ran = await spawnRun([process.execPath, "-e", "process.stdout.write('a'.repeat(65535) + '«'.repeat(4))"], process.cwd());
   assert.equal(ran.code, 0);
   assert.equal(ran.stdout, `${"a".repeat(65535)}${"«".repeat(4)}`);
+});
+
+test("trust --report names the standalone report's files as a shell reads them, each one word", { skip }, async () => {
+  const restore = await fakeTools();
+  const cwd = await committed({ files: { "src/my clamp.ts": "export const x = 1;\n" }, units: { "src/my clamp.ts": { report: { functions: [], externs: [] }, gen: {} } } }, false);
+  try {
+    await inProject(cwd, async () => {
+      const combined = await tool("trust", "--report", "src/my clamp.ts");
+      assert.match(combined.out, /\. pdd-kit tool lemmascript report --axioms 'src\/my clamp\.ts' reports on the files as they are now\.\n$/);
+    });
+  } finally {
+    restore();
+    await rm(cwd, { recursive: true, force: true });
+  }
 });
