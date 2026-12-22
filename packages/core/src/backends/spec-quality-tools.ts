@@ -610,6 +610,10 @@ const mutate = (pins: readonly ToolPin[]): BackendTool => ({
         const scratch = await physicalPath(resolve(work));
         if (inside(root, scratch)) throw new UsageError(`--work ${printedPath(scratch)} is inside the project ${printedPath(root)}: put it outside, since mutate copies the project into it.\n${usage}`);
         if (inside(scratch, root) && madeInWork.test(relative(scratch, root).split(sep)[0] ?? "")) throw new UsageError(`The project ${printedPath(root)} is where mutate makes its copies in --work ${printedPath(scratch)}: choose another --work.\n${usage}`);
+        // Loaded as mutate starts, not with the backends, which plan check loads too.
+        const { onWindowsDrives, windowsDriveWarning } = await import("../windows-drive.ts");
+        const drive = windowsDriveWarning(onWindowsDrives([{ what: "work", path: scratch }]));
+        if (drive !== undefined) process.stderr.write(drive);
         const seed = optionValue(args, "--seed") ?? "pdd-kit";
         const max = wholeNumber(maxArgument) ?? specQualityThresholds.mutants[kind] * 3;
         const limit = seconds(optionValue(args, "--timeout"));
