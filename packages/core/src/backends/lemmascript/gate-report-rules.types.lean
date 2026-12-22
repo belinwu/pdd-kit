@@ -5,8 +5,8 @@ import LemmaScript
 
 namespace Pure
 
-def gateReportAudit (credited : Bool) (samePackage : Bool) (sameModules : Bool) : String :=
-  if credited ∧ samePackage ∧ sameModules then
+def gateReportAudit (credited : Bool) (kept : Bool) (samePackage : Bool) (sameModules : Bool) : String :=
+  if credited ∧ kept ∧ samePackage ∧ sameModules then
     "gate"
   else
     "own"

@@ -63,7 +63,8 @@ export type ProcessOptions = {
   gate?: (pid: number) => Promise<void>;
 };
 
-const defaultMaxStdoutBytes = 64 * 1024 * 1024;
+/** The most bytes of a command's stdout runProcess keeps unless a caller says otherwise. */
+export const defaultMaxStdoutBytes = 64 * 1024 * 1024;
 const stderrKept = 8_000;
 const ownGroup = process.platform !== "win32";
 const outputGraceMs = 1_000;

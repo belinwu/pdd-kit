@@ -1,7 +1,7 @@
-import { readFile } from "node:fs/promises";
+import { lstat, readFile } from "node:fs/promises";
 import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 
-import { runProcess, tail } from "../../workflows/lib/processes.ts";
+import { defaultMaxStdoutBytes, runProcess, tail } from "../../workflows/lib/processes.ts";
 import { leanAuditsFrom, runLeanAudits, type LeanAudit } from "../lean-kit/audit.ts";
 import { auditGroups } from "../lean-kit/audit-batch.ts";
 import { describeAxioms } from "../lean-kit/axioms.ts";
@@ -154,7 +154,8 @@ const identity = (path: string) => {
  * Lean's audit of each of `files` whose Lake package holds another of them, by file: the files of one package audited in
  * one run, each in an environment of its own, as each would be alone (runLeanAudits). With `gate`, the audits the trust
  * gate ran in this process, a file's audit is the gate's where gate-report-rules.ts says so: the gate credited it, in the
- * package the report finds for the file, of exactly the modules the report would audit. Every other file is audited
+ * package the report finds for the file, of exactly the modules the report would audit, its output no longer than
+ * runProcess keeps of the report's own audit, which would cut a longer one and say so. Every other file is audited
  * as without `gate`.
  */
 async function auditsTogether(files: readonly string[], cwd: string, signal: AbortSignal, gate?: ReadonlyMap<string, GateAudit>): Promise<Map<string, LeanAudit>> {
@@ -167,7 +168,8 @@ async function auditsTogether(files: readonly string[], cwd: string, signal: Abo
   for (const entry of found) {
     const audit = gateAudits.get(identity(entry.file));
     const sameModules = audit !== undefined && audit.modules.length === entry.modules.length && audit.modules.every((module, at) => module === entry.modules[at]);
-    if (gateReportAudit(audit?.credited === true, audit?.pkg === entry.pkg, sameModules) !== "gate") own.push(entry);
+    const kept = audit !== undefined && Buffer.byteLength(audit.stdout, "utf8") <= defaultMaxStdoutBytes;
+    if (gateReportAudit(audit?.credited === true, kept, audit?.pkg === entry.pkg, sameModules) !== "gate") own.push(entry);
     else fromGate.set(entry.pkg, [...fromGate.get(entry.pkg) ?? [], { file: entry.file, modules: entry.modules, stdout: audit!.stdout }]);
   }
   for (const [pkg, entries] of fromGate) {
@@ -289,13 +291,15 @@ const trust: BackendGate = {
   run: async (args, signal, context) => {
     if (!args.includes("--report")) return trustAlone.run(args, signal, context);
     const words = args.filter(word => word !== "--report");
-    // The project's files as they are before the gate reads any of them, which the report must find them still to be.
+    const names = fileWords(words);
+    // The project as it is before the gate reads any of it, which the report must find it still to be.
     const cwd = process.cwd();
     const root = await projectRoot(cwd, signal);
-    const before = await worktreeState(root, signal) ?? "";
+    const inputs = await unitInputs(names.map(name => resolve(cwd, name)));
+    const before = await snapshot(root, inputs, signal);
     const result = await trustAlone.run(words, signal, context) as GateResult & { audits?: Map<string, GateAudit> };
     const audits = result.audits ?? new Map<string, GateAudit>();
-    return { text: result.text, exitCode: result.exitCode, after: async signal => gateReport(fileWords(words), cwd, root, before, audits, signal) };
+    return { text: result.text, exitCode: result.exitCode, after: async signal => gateReport(names, root, inputs, before, audits, signal) };
   },
 };
 
@@ -306,30 +310,62 @@ function fileWords(words: readonly string[]): string[] {
 }
 
 /**
- * What `pdd-kit tool lemmascript trust --report` prints after the gate's account: the report `report --axioms` prints of
- * `names`, the files the gate was given, read from `cwd`, with Lean's audit of each file the gate credited read from
- * `audits`, the gate's own run in this process, where gate-report-rules.ts says it may be, and every other file audited
- * again as the standalone report audits it. The report is printed only when the files of the project at `root` read the
- * same as `before`, read before the gate began, both once the gate has ended and once the report is written, and each
- * file named is one that reading covers (gate-report-rules.ts); otherwise a line says why there is none.
+ * The files of the unit `files` make that the report reads and Lean's audit reads the build of, whether or not each is
+ * there: each file, the code file beside a SPOT file, as the report adds it, and the `.types`, `.def`, `.spec` and
+ * `.proof` Lean files of each, named as lsc names them.
  */
-async function gateReport(names: readonly string[], cwd: string, root: string, before: string, audits: ReadonlyMap<string, GateAudit>, signal: AbortSignal): Promise<string> {
+async function unitInputs(files: readonly string[]): Promise<string[]> {
+  const sources = [...new Set(files.flatMap(file => {
+    const code = file.replace(/\.test(\.[cm]?[jt]sx?)$/, "$1");
+    return code === file ? [file] : [file, code];
+  }))];
+  const lean = await Promise.all(sources.map(async file => {
+    const base = leanBase(file, await read(file) ?? "");
+    return (["types", "def", "spec", "proof"] as const).map(part => leanFile(base, part));
+  }));
+  return [...new Set([...sources, ...lean.flat()])];
+}
+
+/**
+ * The project at `root` as the report must find it unchanged: the files' fingerprint (worktreeState, as receipts read
+ * it), which tells their content, and of each of `inputs`, the unit's files, its device, inode, size, and modification
+ * and change times, or that it isn't there, so a file written while the gate or the report ran reads as changed even
+ * when it was put back as it was. "" when the fingerprint can't be read.
+ */
+async function snapshot(root: string, inputs: readonly string[], signal: AbortSignal): Promise<string> {
+  const tree = await worktreeState(root, signal);
+  if (tree === undefined) return "";
+  const stats = await Promise.all(inputs.map(path => lstat(path, { bigint: true }).then(stat => `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`, () => "not there")));
+  return [tree, ...inputs.map((path, at) => `${path}\0${stats[at]}`)].join("\n");
+}
+
+/**
+ * What `pdd-kit tool lemmascript trust --report` prints after the gate's account: the report `report --axioms` prints of
+ * `names`, the files the gate was given, with Lean's audit of each file the gate credited read from `audits`, the gate's
+ * own run in this process, where gate-report-rules.ts says it may be, and every other file audited again as the
+ * standalone report audits it. The report is printed only when the project at `root` reads as `before`, its snapshot
+ * taken before the gate began, both once the gate has ended and once the report is written, and the snapshot's
+ * fingerprint reads each of `inputs`, the unit's files, that is there (gate-report-rules.ts); otherwise a line says why
+ * there is none.
+ */
+async function gateReport(names: readonly string[], root: string, inputs: readonly string[], before: string, audits: ReadonlyMap<string, GateAudit>, signal: AbortSignal): Promise<string> {
   const standalone = `pdd-kit tool lemmascript report --axioms ${names.join(" ")}`;
-  const paths = names.map(name => {
-    const from = relative(root, resolve(cwd, name));
+  const present = (await Promise.all(inputs.map(async path => await lstat(path).then(() => true, () => false) ? [path] : []))).flat();
+  const paths = present.map(path => {
+    const from = relative(root, path);
     return fromRelative(from, isAbsolute(from), sep);
   });
   const covered = paths.every(path => path !== undefined && path !== ".") && await inFingerprint(root, paths as string[], signal);
   const refusal = (after: string) => {
     const why = before === "" || after === "" ? "the project's files' fingerprint, which reads git's index and the files it lists as changed, can't be read, so whether they changed while the gate and the report read them can't be told"
-      : !covered ? `the project's files' fingerprint doesn't read ${names.length === 1 ? "the file named" : "every file named"} (one outside the project at ${printedPath(root)}, one git doesn't list, or one reached through a link), so whether it changed while the gate and the report read it can't be told`
-      : "the project's files changed while the gate and the report read them, so its lines could describe files the gate didn't audit";
+      : !covered ? `the project's files' fingerprint doesn't read every file of the unit, its TypeScript files and their Lean files (one is outside the project at ${printedPath(root)}, git doesn't list it, or it is reached through a link), so whether one changed while the gate and the report read them can't be told`
+      : "the project's files changed, or a file of the unit was written, while the gate and the report read them, so its lines could describe files the gate didn't audit";
     return `No report: ${why}. ${standalone} reports on the files as they are now.`;
   };
-  const ended = await worktreeState(root, signal) ?? "";
+  const ended = await snapshot(root, inputs, signal);
   if (!gateReportShown(before, ended, covered)) return refusal(ended);
   const text = await withSharedLscPrograms(() => reportUnit(names, signal, audits));
-  const after = await worktreeState(root, signal) ?? "";
+  const after = await snapshot(root, inputs, signal);
   if (!gateReportShown(before, after, covered)) return refusal(after);
   return `The report of these files, as ${standalone} prints it, read from the files the gate read and the audits it credited; it decides nothing:\n${text}`;
 }

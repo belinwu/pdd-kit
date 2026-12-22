@@ -26,6 +26,11 @@ method spotOtherModulesRun  returns (res : String)
   do
     return Pure.spotOtherModulesRun
 
+method spotOversizedAuditRuns  returns (res : String)
+  ensures ensures_1: (res = "own" : Prop)
+  do
+    return Pure.spotOversizedAuditRuns
+
 method spotUnchangedShown  returns (res : Bool)
   ensures ensures_1: (res = true : Prop)
   do

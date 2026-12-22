@@ -3,8 +3,8 @@
 -/
 import LemmaScript
 
-opaque gateReportAudit (credited : Bool) (samePackage : Bool) (sameModules : Bool) : String
-@[grind] axiom gateReportAudit_spec (credited : Bool) (samePackage : Bool) (sameModules : Bool) : (gateReportAudit credited samePackage sameModules = "gate" ↔ credited ∧ samePackage ∧ sameModules) ∧ (gateReportAudit credited samePackage sameModules = "own" ↔ ¬(credited ∧ samePackage ∧ sameModules))
+opaque gateReportAudit (credited : Bool) (kept : Bool) (samePackage : Bool) (sameModules : Bool) : String
+@[grind] axiom gateReportAudit_spec (credited : Bool) (kept : Bool) (samePackage : Bool) (sameModules : Bool) : (gateReportAudit credited kept samePackage sameModules = "gate" ↔ credited ∧ kept ∧ samePackage ∧ sameModules) ∧ (gateReportAudit credited kept samePackage sameModules = "own" ↔ ¬(credited ∧ kept ∧ samePackage ∧ sameModules))
 
 opaque gateReportShown (before : String) (after : String) (covered : Bool) : Bool
 @[grind] axiom gateReportShown_spec (before : String) (after : String) (covered : Bool) : (gateReportShown before after covered ↔ covered ∧ before ≠ "" ∧ before = after)
@@ -12,16 +12,19 @@ opaque gateReportShown (before : String) (after : String) (covered : Bool) : Boo
 namespace Pure
 
 def spotCreditedAuditReused  : String :=
-  gateReportAudit true true true
+  gateReportAudit true true true true
 
 def spotUncreditedAuditRuns  : String :=
-  gateReportAudit false true true
+  gateReportAudit false true true true
 
 def spotOtherPackageRuns  : String :=
-  gateReportAudit true false true
+  gateReportAudit true true false true
 
 def spotOtherModulesRun  : String :=
-  gateReportAudit true true false
+  gateReportAudit true true true false
+
+def spotOversizedAuditRuns  : String :=
+  gateReportAudit true false true true
 
 def spotUnchangedShown  : Bool :=
   gateReportShown "9f2c4e1a7b3d" "9f2c4e1a7b3d" true

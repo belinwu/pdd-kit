@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { readReceipt } from "../src/progress/receipts.ts";
+import { spawnRun } from "../src/backends/lemmascript/trust.ts";
 import { runTool } from "../src/backends/tool-cli.ts";
 import { auditRecord, clampReport, fakeTools, inProject, lemmascriptProject, type FakeUnit } from "./support/lemmascript-project.ts";
 import { needsNativeAddon } from "./support/native-addon.ts";
@@ -124,16 +125,18 @@ test("trust --report runs the audit itself, as the standalone report does, for a
   }
 });
 
-test("trust --report prints no report when a file changes while the gate runs, and the gate's account and exit code stay its own", { skip }, async () => {
+test("trust --report prints no report when a file changes while the gate runs, even one written back as it was, and the gate's account and exit code stay its own", { skip }, async () => {
   const restore = await fakeTools();
   const cwd = await committed({ files: { "src/other.ts": "export const other = 1;\n" } });
   try {
     await inProject(cwd, async () => {
       const trust = await tool("trust", "src/clamp.ts");
-      await writeFile(join(cwd, "fake-audit-edits.txt"), "src/other.ts\n");
-      const combined = await tool("trust", "--report", "src/clamp.ts");
-      assert.equal(combined.code, trust.code);
-      assert.equal(combined.out, `${trust.out}No report: the project's files changed while the gate and the report read them, so its lines could describe files the gate didn't audit. pdd-kit tool lemmascript report --axioms src/clamp.ts reports on the files as they are now.\n`);
+      for (const edit of ["append src/other.ts", "rewrite src/clamp.proof.lean"]) {
+        await writeFile(join(cwd, "fake-audit-edits.txt"), `${edit}\n`);
+        const combined = await tool("trust", "--report", "src/clamp.ts");
+        assert.equal(combined.code, trust.code);
+        assert.equal(combined.out, `${trust.out}No report: the project's files changed, or a file of the unit was written, while the gate and the report read them, so its lines could describe files the gate didn't audit. pdd-kit tool lemmascript report --axioms src/clamp.ts reports on the files as they are now.\n`, edit);
+      }
     });
   } finally {
     restore();
@@ -141,14 +144,16 @@ test("trust --report prints no report when a file changes while the gate runs, a
   }
 });
 
-test("trust --report prints no report where the files' fingerprint can't be read or doesn't read the file named", { skip }, async () => {
+test("trust --report prints no report where the files' fingerprint can't be read, or doesn't read a file of the unit, as a TypeScript file or a proof git ignores", { skip }, async () => {
   const restore = await fakeTools();
   const outside = await committed({}, false);
   const ignored = await committed({ files: { ".gitignore": "*.log\nsrc/clamp.ts\n" } });
+  const ignoredProof = await committed({ files: { ".gitignore": "*.log\n*.proof.lean\n" } });
   try {
     for (const [cwd, why] of [
       [outside, "the project's files' fingerprint, which reads git's index and the files it lists as changed, can't be read, so whether they changed while the gate and the report read them can't be told"],
-      [ignored, `the project's files' fingerprint doesn't read the file named (one outside the project at ${realpathSync(ignored)}, one git doesn't list, or one reached through a link), so whether it changed while the gate and the report read it can't be told`],
+      [ignored, `the project's files' fingerprint doesn't read every file of the unit, its TypeScript files and their Lean files (one is outside the project at ${realpathSync(ignored)}, git doesn't list it, or it is reached through a link), so whether one changed while the gate and the report read them can't be told`],
+      [ignoredProof, `the project's files' fingerprint doesn't read every file of the unit, its TypeScript files and their Lean files (one is outside the project at ${realpathSync(ignoredProof)}, git doesn't list it, or it is reached through a link), so whether one changed while the gate and the report read them can't be told`],
     ] as const) {
       await inProject(cwd, async () => {
         const trust = await tool("trust", "src/clamp.ts");
@@ -161,6 +166,7 @@ test("trust --report prints no report where the files' fingerprint can't be read
     restore();
     await rm(outside, { recursive: true, force: true });
     await rm(ignored, { recursive: true, force: true });
+    await rm(ignoredProof, { recursive: true, force: true });
   }
 });
 
@@ -180,4 +186,11 @@ test("trust --report with two files reads each file's credited audit, and names 
     restore();
     await rm(cwd, { recursive: true, force: true });
   }
+});
+
+test("the gate's runner reads a character whose bytes two reads split as itself, as the standalone report's runner does, so the audit it hands the report is the one the report would read", async () => {
+  // A pipe hands Node.js at most 64 KiB a read: the « starting at byte 65535 has its bytes split between two reads.
+  const ran = await spawnRun([process.execPath, "-e", "process.stdout.write('a'.repeat(65535) + '«'.repeat(4))"], process.cwd());
+  assert.equal(ran.code, 0);
+  assert.equal(ran.stdout, `${"a".repeat(65535)}${"«".repeat(4)}`);
 });

@@ -18,6 +18,10 @@ prove_correct spotOtherModulesRun by
   velvet_vcgen [spotOtherModulesRun] with (expose_names; try finish)
   all_goals (simp only [Pure.spotOtherModulesRun] at *; grind [gateReportAudit_spec])
 
+prove_correct spotOversizedAuditRuns by
+  velvet_vcgen [spotOversizedAuditRuns] with (expose_names; try finish)
+  all_goals (simp only [Pure.spotOversizedAuditRuns] at *; grind [gateReportAudit_spec])
+
 prove_correct spotUnchangedShown by
   velvet_vcgen [spotUnchangedShown] with (expose_names; try finish)
   all_goals (simp only [Pure.spotUnchangedShown] at *; grind [gateReportShown_spec])

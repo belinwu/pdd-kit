@@ -11976,18 +11976,22 @@ const { lscHome, lscPackage } = module_backends_lemmascript_lsc_package;
 const { lscPin } = module_backends_lemmascript_pins;
 const { soundnessProblems } = module_backends_lemmascript_soundness;
 const { printedTail } = module_workflows_lib_printed_path;
-/** Node's own process runner, as the committed trust gate has it. */
+/**
+ * Node's own process runner, as the committed trust gate has it. Each stream is read as UTF-8 once it is whole, so a
+ * character whose bytes two reads split, such as a « in a module's name, reads as itself.
+ */
 const spawnRun = (argv, cwd, env) => new Promise(done => {
     const file = commandProgram(argv[0], cwd, env ?? process.env);
     if (file === undefined)
         return done({ code: null, stdout: "", stderr: notOnPath(argv[0]) });
     const child = spawnProgram(file, argv.slice(1), { cwd, env: env ?? process.env, stdio: ["ignore", "pipe", "pipe"] });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", chunk => { stdout += String(chunk); });
-    child.stderr.on("data", chunk => { stderr += String(chunk); });
-    child.on("error", error => done({ code: null, stdout, stderr: `${stderr}${error.message}` }));
-    child.on("close", code => done({ code, stdout, stderr }));
+    const stdout = [];
+    const stderr = [];
+    const text = (chunks) => Buffer.concat(chunks).toString("utf8");
+    child.stdout.on("data", (chunk) => { stdout.push(chunk); });
+    child.stderr.on("data", (chunk) => { stderr.push(chunk); });
+    child.on("error", error => done({ code: null, stdout: text(stdout), stderr: `${text(stderr)}${error.message}` }));
+    child.on("close", code => done({ code, stdout: text(stdout), stderr: text(stderr) }));
 });
 /**
  * What lsc assumes of every extern beside its contract: it writes the extern as an opaque Lean function of its

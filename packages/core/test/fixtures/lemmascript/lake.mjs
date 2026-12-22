@@ -1,5 +1,5 @@
-// A fake `lake`: `--version`, which names the lean-toolchain of its working directory as elan would pick it, `build` (which fails with the text of fake-lake-fail.txt in its working directory when that exists), and the audit program, which answers with fake-audit.jsonl and counts its records, not its `states` lines. Each audit adds a line of its modules to fake-audit-calls.log, and when fake-audit-edits.txt names a file, from the working directory, appends a line to that file, as an edit made while the audit runs.
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+// A fake `lake`: `--version`, which names the lean-toolchain of its working directory as elan would pick it, `build` (which fails with the text of fake-lake-fail.txt in its working directory when that exists), and the audit program, which answers with fake-audit.jsonl and counts its records, not its `states` lines. Each audit adds a line of its modules to fake-audit-calls.log, and when fake-audit-edits.txt says `append <file>` or `rewrite <file>`, from the working directory, appends a line to that file or writes it again as it is, as an edit made while the audit runs.
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const cwd = process.cwd();
@@ -18,7 +18,11 @@ if (command === "--version") {
   const constants = readFileSync(join(cwd, "fake-audit.jsonl"), "utf8").split("\n").filter(Boolean);
   const counted = constants.filter(line => !Object.hasOwn(JSON.parse(line), "states")).length;
   appendFileSync(join(cwd, "fake-audit-calls.log"), `${rest.slice(3).join(" ")}\n`);
-  if (existsSync(join(cwd, "fake-audit-edits.txt"))) appendFileSync(join(cwd, readFileSync(join(cwd, "fake-audit-edits.txt"), "utf8").trim()), "// edited while the audit ran\n");
+  if (existsSync(join(cwd, "fake-audit-edits.txt"))) {
+    const [how, path] = readFileSync(join(cwd, "fake-audit-edits.txt"), "utf8").trim().split(" ");
+    if (how === "rewrite") writeFileSync(join(cwd, path), readFileSync(join(cwd, path)));
+    else appendFileSync(join(cwd, path), "// edited while the audit ran\n");
+  }
   process.stdout.write([...modules.map(module => JSON.stringify({ module })), ...constants, JSON.stringify({ constants: counted })].map(line => `${line}\n`).join(""));
 } else {
   process.stderr.write(`the fake lake doesn't run: lake ${[command, ...rest].join(" ")}\n`);

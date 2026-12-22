@@ -62,17 +62,21 @@ export type RunResult = { code: number | null; stdout: string; stderr: string };
 /** Runs `argv` in `cwd` and gives back how it ended and what it printed; a program that can't start ends with code null. */
 export type Run = (argv: readonly string[], cwd: string, env?: NodeJS.ProcessEnv) => Promise<RunResult>;
 
-/** Node's own process runner, as the committed trust gate has it. */
+/**
+ * Node's own process runner, as the committed trust gate has it. Each stream is read as UTF-8 once it is whole, so a
+ * character whose bytes two reads split, such as a « in a module's name, reads as itself.
+ */
 export const spawnRun: Run = (argv, cwd, env) => new Promise(done => {
   const file = commandProgram(argv[0]!, cwd, env ?? process.env);
   if (file === undefined) return done({ code: null, stdout: "", stderr: notOnPath(argv[0]!) });
   const child = spawnProgram(file, argv.slice(1), { cwd, env: env ?? process.env, stdio: ["ignore", "pipe", "pipe"] });
-  let stdout = "";
-  let stderr = "";
-  child.stdout.on("data", chunk => { stdout += String(chunk); });
-  child.stderr.on("data", chunk => { stderr += String(chunk); });
-  child.on("error", error => done({ code: null, stdout, stderr: `${stderr}${error.message}` }));
-  child.on("close", code => done({ code, stdout, stderr }));
+  const stdout: Buffer[] = [];
+  const stderr: Buffer[] = [];
+  const text = (chunks: Buffer[]) => Buffer.concat(chunks).toString("utf8");
+  child.stdout.on("data", (chunk: Buffer) => { stdout.push(chunk); });
+  child.stderr.on("data", (chunk: Buffer) => { stderr.push(chunk); });
+  child.on("error", error => done({ code: null, stdout: text(stdout), stderr: `${text(stderr)}${error.message}` }));
+  child.on("close", code => done({ code, stdout: text(stdout), stderr: text(stderr) }));
 });
 
 /**

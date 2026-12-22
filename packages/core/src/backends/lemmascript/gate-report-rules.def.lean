@@ -6,11 +6,11 @@ import «gate-report-rules.types»
 
 set_option velvet.semantics.termination "total"
 
-method gateReportAudit (credited : Bool) (samePackage : Bool) (sameModules : Bool) returns (res : String)
-  ensures ensures_1: (res = "gate" ↔ credited ∧ samePackage ∧ sameModules : Prop)
-  ensures ensures_2: (res = "own" ↔ ¬(credited ∧ samePackage ∧ sameModules) : Prop)
+method gateReportAudit (credited : Bool) (kept : Bool) (samePackage : Bool) (sameModules : Bool) returns (res : String)
+  ensures ensures_1: (res = "gate" ↔ credited ∧ kept ∧ samePackage ∧ sameModules : Prop)
+  ensures ensures_2: (res = "own" ↔ ¬(credited ∧ kept ∧ samePackage ∧ sameModules) : Prop)
   do
-    return Pure.gateReportAudit credited samePackage sameModules
+    return Pure.gateReportAudit credited kept samePackage sameModules
 
 method gateReportShown (before : String) (after : String) (covered : Bool) returns (res : Bool)
   ensures ensures_1: (res ↔ covered ∧ before ≠ "" ∧ before = after : Prop)
